@@ -388,6 +388,7 @@ export function ProgressBar({
   const theme = getUiTheme();
   const isGlass = theme === 'glass';
   const isDarkGlass = theme === 'darkglass';
+  const isRelief = theme === 'relief';
   const isSketch = theme === 'sketch';
   const isCelestial = theme === 'celestial';
   const isUkiyoe = theme === 'ukiyoe';
@@ -396,6 +397,51 @@ export function ProgressBar({
   const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
   const floorPct = minPct ?? (variant === 'rail' ? 5 : variant === 'goal' ? 3 : 0);
   const pct = clamped <= 0 && floorPct === 0 ? 0 : Math.min(100, Math.max(floorPct, Math.round(clamped * 100)));
+
+  if (isRelief) {
+    // Sculpted carved-in plaster groove + raised bronze-copper bas-relief fill bar
+    const h = height ?? (variant === 'goal' ? 18 : variant === 'rail' ? 13 : 14);
+    const W = 280;
+    const H = h;
+    const r = Math.max(4, H / 2 - 1);
+    const fillW = pct > 0 ? Math.max(r * 2 + 2, ((W - 6) * pct) / 100) : 0;
+    const fillStart = variant === 'goal' ? '#B58250' : '#9B6846';
+    const fillEnd = variant === 'goal' ? '#7E5430' : '#5E3923';
+    const reliefSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+      <defs>
+        <linearGradient id="rbFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${fillStart}"/>
+          <stop offset="100%" stop-color="${fillEnd}"/>
+        </linearGradient>
+      </defs>
+      <!-- Carved recessed plaster channel -->
+      <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="${r}" ry="${r}" fill="#DDD7CC"/>
+      <!-- Inner top-left carve shadow & bottom-right white plaster lip -->
+      <path d="M ${r + 1},1.8 L ${W - r - 1},1.8" stroke="#B5ACA0" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M ${r + 1},${H - 1.4} L ${W - r - 1},${H - 1.4}" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+      ${
+        fillW > 0
+          ? `<rect x="3" y="3" width="${fillW.toFixed(1)}" height="${Math.max(4, H - 6)}" rx="${Math.max(2, r - 2)}" ry="${Math.max(2, r - 2)}" fill="url(#rbFill)"/>
+             <path d="M ${Math.max(5, r + 1)},4.2 L ${Math.max(7, fillW - r + 2).toFixed(1)},4.2" stroke="#F4DFC8" stroke-opacity="0.72" stroke-width="1.2" stroke-linecap="round"/>`
+          : ''
+      }
+    </svg>`;
+    return (
+      <View
+        style={[
+          {
+            height: h,
+            backgroundColor: 'transparent',
+            overflow: 'visible',
+            marginTop: variant === 'goal' ? 8 : 0,
+          },
+          style,
+        ]}
+      >
+        <NativeSvg xml={reliefSvg} scaleMode="stretch" style={StyleSheet.absoluteFill} />
+      </View>
+    );
+  }
 
   if (isUkiyoe) {
     // NON-FLAT surging Hokusai ocean wave progress stream (no rectangular bar!)

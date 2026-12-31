@@ -1,8 +1,8 @@
 {
-  "bundleVersion": "1.107",
+  "bundleVersion": "1.108",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "3d9d3efaadcef2d574f2d29482410f835043861188eafeabd43b389c0d130b8f",
-  "changelogEn": "Dark Night Glass theme, calmer interactive Pet Park with flick physics, instant Social tab, 1-tap photo postcards, all-pet messenger picker, leader-90% tracks, notification & offline auto-send fixes.",
-  "changelogZh": "新增暗夜玻璃主題、更悠閒可輕彈互動的寵物公園、極速社交頁與一鍵相片明信片、全寵物郵差選擇、進度條對齊領先者 90%、並修復通知彈窗與恢復連線後自動補發待傳動態！"
+  "sha256": "81a0ec26969940cc1aa36e96604096bb175072b06e550ae401c0f8daa4fc9aeb",
+  "changelogEn": "New Carved Plaster Relief theme (🗿 Relief) with sculpted bas-relief cards, chiseled grooves, and tactile carved UI elements!",
+  "changelogZh": "全新「🗿 浮雕白板」主題上線！每張卡片如立體雕刻白板，進度條、氣泡與按鈕皆具凹凸雕刻質感！"
 }

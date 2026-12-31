@@ -40,6 +40,7 @@ export function AppDialog({
 }: AppDialogProps) {
   const uiTheme = getUiTheme();
   const isDarkGlass = uiTheme === 'darkglass';
+  const isRelief = uiTheme === 'relief';
   const isSketch = uiTheme === 'sketch';
   const isClassic = uiTheme === 'classic';
   const isCelestial = uiTheme === 'celestial';
@@ -57,10 +58,12 @@ export function AppDialog({
           dialogStyles.card,
           {
             backgroundColor: COLORS.dialogSurface,
-            borderRadius: isUkiyoe ? 6 : isStained ? 10 : isSketch ? 14 : isClassic ? 18 : 24,
-            borderWidth: isStained ? 3 : isUkiyoe ? 2 : isSketch ? 2 : 1.5,
-            borderBottomWidth: isStained ? 5 : isUkiyoe ? 4 : isSketch ? 4 : 1.5,
-            borderColor: isStained ? '#161824' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.border,
+            borderRadius: isUkiyoe ? 6 : isStained ? 10 : isSketch ? 14 : isRelief ? 18 : isClassic ? 18 : 24,
+            borderWidth: isStained ? 3 : isUkiyoe ? 2 : isSketch ? 2 : isRelief ? 2 : 1.5,
+            borderBottomWidth: isStained ? 5 : isUkiyoe ? 4 : isSketch ? 4 : isRelief ? 4 : 1.5,
+            borderColor: isRelief ? '#FFFFFF' : isStained ? '#161824' : isUkiyoe ? '#1A2636' : isSketch ? '#483D6B' : COLORS.border,
+            borderBottomColor: isRelief ? '#B8B0A3' : undefined,
+            borderRightColor: isRelief ? '#C4BCB0' : undefined,
           },
         ]}
       >
@@ -70,6 +73,11 @@ export function AppDialog({
             isDarkGlass && {
               backgroundColor: 'rgba(22, 32, 58, 0.96)',
               borderBottomColor: 'rgba(186, 214, 255, 0.22)',
+            },
+            isRelief && {
+              backgroundColor: '#ECE8E1',
+              borderBottomColor: '#C8C0B4',
+              borderBottomWidth: 1.5,
             },
             isCelestial && {
               backgroundColor: '#121116',
@@ -130,6 +138,14 @@ export function AppDialog({
               style={[
                 dialogStyles.closeBtn,
                 isDarkGlass && { backgroundColor: 'rgba(186, 214, 255, 0.16)' },
+                isRelief && {
+                  backgroundColor: '#E4DFD6',
+                  borderWidth: 1.25,
+                  borderTopColor: '#BDB5A8',
+                  borderLeftColor: '#C5BEB1',
+                  borderBottomColor: '#FFFFFF',
+                  borderRightColor: '#FFFFFF',
+                },
                 isCelestial && { backgroundColor: 'rgba(232, 217, 178, 0.14)' },
                 isUkiyoe && {
                   backgroundColor: '#C83E2B',
@@ -177,6 +193,11 @@ export function AppDialog({
               isDarkGlass && {
                 backgroundColor: 'rgba(14, 21, 40, 0.96)',
                 borderTopColor: 'rgba(165, 200, 255, 0.20)',
+              },
+              isRelief && {
+                backgroundColor: '#ECE8E1',
+                borderTopColor: '#C8C0B4',
+                borderTopWidth: 1.5,
               },
               isCelestial && {
                 backgroundColor: '#0A090E',

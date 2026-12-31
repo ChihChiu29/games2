@@ -27,6 +27,8 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.108 (Instant OTA — New Carved Plaster Relief Theme `relief`):**
+  - Added the **Carved Relief (`🗿 Relief / 🗿 浮雕白板 / 🗿 조각 부조`)** theme inspired by sculpted white plaster bas-relief boards: matte alabaster gallery wall with sweeping 3D bas-relief plaster waves, sculpted raised slab cards with organic corner relief ribbons & antique bronze inlays (`CardShapes.ts`), recessed carved-in inset panels & speech bubbles, chiseled plaster groove progress bars with raised bronze relief fill (`ProgressBar.tsx`), embossed/debossed carved buttons, inputs, dialogs, and navigation tabs.
 - **Content v1.107 (Instant OTA — Notification Dialog Fix, Park Flick & Calm Behaviors, Fast Social Tab, Direct Photo Postcards, All-Pet Messenger Picker, Leader-90% Party Track & Dark Night Glass Theme):**
   - **Notification / Social Inbox Dialog:** Skip redundant in-app `SocialInboxDialog` when Android OS notifications are enabled (auto-dismissing silently), snapshot event/forage payloads at open time so dialogs never render blank or require extra clicks, and track acknowledged event IDs to prevent re-pops.
   - **Pets Gacha Tab:** Removed the 4 confusing colored circle emojis (`🔴 🟡 🟢 🔵`) from the Next Ticket card.

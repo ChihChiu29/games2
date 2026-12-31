@@ -128,7 +128,9 @@ function PawPartyShell({
     const barCfg =
       uiTheme === 'darkglass'
         ? { statusBarColor: '#0A0F1E', navBarColor: '#0C1224', lightStatusIcons: false, lightNavIcons: false }
-        : uiTheme === 'celestial'
+        : uiTheme === 'relief'
+          ? { statusBarColor: '#EAE6DF', navBarColor: '#EFECE6', lightStatusIcons: true, lightNavIcons: true }
+          : uiTheme === 'celestial'
           ? { statusBarColor: '#050507', navBarColor: '#09080C', lightStatusIcons: false, lightNavIcons: false }
         : uiTheme === 'ukiyoe'
           ? { statusBarColor: '#FAF2E1', navBarColor: '#162E4A', lightStatusIcons: true, lightNavIcons: false }
@@ -830,6 +832,41 @@ function PawPartyShell({
           }}
         />
       </View>
+      )}
+
+      {uiTheme === 'relief' && (
+        <View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+        >
+          <NativeGradient
+            colors={['#EFECE6', '#E8E3DB', '#EEEAE3', '#E4DFD6']}
+            angle={145}
+            noiseAlpha={0.04}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+          />
+          <NativeSvg
+            xml={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 280">
+              <path d="M -20,42 C 55,14 115,96 196,62 C 266,32 315,78 380,44" fill="none" stroke="#C0B8AC" stroke-width="26" stroke-opacity="0.34" stroke-linecap="round" transform="translate(3,5)"/>
+              <path d="M -20,42 C 55,14 115,96 196,62 C 266,32 315,78 380,44" fill="none" stroke="#F4F1EB" stroke-width="22" stroke-linecap="round"/>
+              <path d="M -20,42 C 55,14 115,96 196,62 C 266,32 315,78 380,44" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-opacity="0.88" stroke-linecap="round" transform="translate(-2,-3)"/>
+              <path d="M -10,126 C 72,96 138,162 232,120 C 296,92 332,128 380,108" fill="none" stroke="#C4BCB0" stroke-width="18" stroke-opacity="0.28" stroke-linecap="round" transform="translate(2.5,4)"/>
+              <path d="M -10,126 C 72,96 138,162 232,120 C 296,92 332,128 380,108" fill="none" stroke="#F2EFE9" stroke-width="15" stroke-linecap="round"/>
+              <path d="M -10,126 C 72,96 138,162 232,120 C 296,92 332,128 380,108" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-opacity="0.78" stroke-linecap="round" transform="translate(-1.5,-2.5)"/>
+            </svg>`}
+            scaleMode="cover"
+            style={{ position: 'absolute', top: 36, left: 0, right: 0, height: 260 }}
+          />
+          <NativeSvg
+            xml={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 280">
+              <path d="M -20,218 C 68,248 134,164 226,196 C 292,218 334,174 385,198" fill="none" stroke="#BDB5A8" stroke-width="28" stroke-opacity="0.34" stroke-linecap="round" transform="translate(3,5)"/>
+              <path d="M -20,218 C 68,248 134,164 226,196 C 292,218 334,174 385,198" fill="none" stroke="#F4F1EB" stroke-width="24" stroke-linecap="round"/>
+              <path d="M -20,218 C 68,248 134,164 226,196 C 292,218 334,174 385,198" fill="none" stroke="#FFFFFF" stroke-width="7.5" stroke-opacity="0.88" stroke-linecap="round" transform="translate(-2,-3)"/>
+            </svg>`}
+            scaleMode="cover"
+            style={{ position: 'absolute', bottom: 32, left: 0, right: 0, height: 260 }}
+          />
+        </View>
       )}
 
       {uiTheme === 'sketch' && (

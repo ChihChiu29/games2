@@ -328,6 +328,7 @@ export function GroupChatPane({
 
   const uiTheme = getUiTheme();
   const isDarkGlass = uiTheme === 'darkglass';
+  const isRelief = uiTheme === 'relief';
   const isSketch = uiTheme === 'sketch';
   const isClassic = uiTheme === 'classic';
   const isCelestial = uiTheme === 'celestial';
@@ -589,7 +590,9 @@ export function GroupChatPane({
         style={{
           backgroundColor: isDarkGlass
             ? 'rgba(16, 24, 44, 0.84)'
-            : isCelestial
+            : isRelief
+              ? '#ECE8E1'
+              : isCelestial
               ? 'rgba(11, 10, 15, 0.88)'
               : isUkiyoe
                 ? 'rgba(250, 242, 225, 0.94)'
@@ -603,7 +606,9 @@ export function GroupChatPane({
           borderBottomWidth: isStained ? 2.5 : isSketch || isUkiyoe ? 2 : 1.25,
           borderBottomColor: isDarkGlass
             ? 'rgba(186, 214, 255, 0.24)'
-            : isCelestial
+            : isRelief
+              ? '#C4BCB0'
+              : isCelestial
               ? 'rgba(245, 233, 206, 0.42)'
               : isUkiyoe
                 ? '#1A2636'

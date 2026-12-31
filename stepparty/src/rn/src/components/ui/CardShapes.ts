@@ -24,7 +24,13 @@ function fmt(n: number): string {
  */
 export function hasCustomCardShape(theme: UiTheme, noPadding: boolean): boolean {
   if (noPadding) return false;
-  return theme === 'ukiyoe' || theme === 'sketch' || theme === 'celestial' || theme === 'stained';
+  return (
+    theme === 'ukiyoe' ||
+    theme === 'sketch' ||
+    theme === 'celestial' ||
+    theme === 'stained' ||
+    theme === 'relief'
+  );
 }
 
 /**
@@ -116,6 +122,15 @@ export function getCardShapeMinPadding(
     // Default: Pointed Gothic Lancet-Arch & Trefoil-Footed Stained Glass Window
     return { paddingTop: 24, paddingBottom: 20, paddingLeft: 18, paddingRight: 18 };
   }
+  if (theme === 'relief') {
+    if (variant === 'featured' || variant === 'self') {
+      return { paddingTop: 18, paddingBottom: 18, paddingLeft: 18, paddingRight: 18 };
+    }
+    if (variant === 'mention') {
+      return { paddingTop: 12, paddingBottom: 12, paddingLeft: 16, paddingRight: 16 };
+    }
+    return { paddingTop: 16, paddingBottom: 16, paddingLeft: 16, paddingRight: 16 };
+  }
   return { paddingTop: 12, paddingBottom: 12, paddingLeft: 14, paddingRight: 14 };
 }
 
@@ -144,6 +159,8 @@ export function buildCardShapeSvg(
     svg = buildCelestialShape(variant, W, H);
   } else if (theme === 'stained') {
     svg = buildStainedShape(variant, W, H);
+  } else if (theme === 'relief') {
+    svg = buildReliefShape(variant, W, H);
   }
 
   if (SHAPE_CACHE.size >= MAX_CACHE) {
@@ -1004,5 +1021,86 @@ function buildStainedShape(variant: SurfaceCardVariant, W: number, H: number): s
     <!-- Jewel apex keystone diamond -->
     <polygon points="${fmt(cx)},1 ${fmt(cx + 8)},7 ${fmt(cx)},13 ${fmt(cx - 8)},7" fill="${amber}" stroke="${lead}" stroke-width="1.3"/>
     <circle cx="${fmt(cx)}" cy="7" r="2.2" fill="${ruby}"/>
+  </svg>`;
+}
+
+// ============================================================================
+// 5. 🗿 CARVED RELIEF — SCULPTED WHITE PLASTER BAS-RELIEF BOARDS!
+//    Inspired by sculpted ivory plaster bas-relief waves with directional
+//    upper-left studio lighting, soft warm stone shadows, and antique bronze
+//    inlay accents. Raised slabs float off the gallery wall; inset panels
+//    are carved directly into the plaster board.
+// ============================================================================
+function buildReliefShape(variant: SurfaceCardVariant, W: number, H: number): string {
+  const slabFace = '#F4F1EB';
+  const slabRecessed = '#E4DFD6';
+  const shadowDeep = '#B5ACA0';
+  const shadowMid = '#CCC4B8';
+  const highlight = '#FFFFFF';
+  const bronze = '#8C5A3C';
+  const violetGlint = '#7C68B8';
+
+  if (variant === 'inset') {
+    // Carved-IN recessed pocket chiseled into the plaster board
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+      <rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="12" ry="12" fill="${slabRecessed}"/>
+      <!-- Upper-left deep inner carve shadow -->
+      <path d="M 3,${H - 12} L 3,14 Q 3,3 14,3 L ${W - 12},3" fill="none" stroke="${shadowDeep}" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M 5,${H - 14} L 5,15 Q 5,5 15,5 L ${W - 14},5" fill="none" stroke="${shadowMid}" stroke-width="1.4" stroke-opacity="0.7" stroke-linecap="round"/>
+      <!-- Lower-right bright specular plaster lip -->
+      <path d="M 14,${H - 2.5} L ${W - 14},${H - 2.5} Q ${W - 2.5},${H - 2.5} ${W - 2.5},${H - 14} L ${W - 2.5},14" fill="none" stroke="${highlight}" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  if (variant === 'mention') {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+      <rect x="4" y="4" width="${W - 6}" height="${H - 6}" rx="11" ry="11" fill="${shadowDeep}" fill-opacity="0.34"/>
+      <rect x="2" y="2" width="${W - 6}" height="${H - 6}" rx="11" ry="11" fill="${slabFace}"/>
+      <path d="M 3,${H - 14} L 3,13 Q 3,3 13,3 L ${W - 14},3" fill="none" stroke="${highlight}" stroke-width="2"/>
+      <path d="M 13,${H - 4.5} L ${W - 14},${H - 4.5} Q ${W - 4.5},${H - 4.5} ${W - 4.5},${H - 14} L ${W - 4.5},13" fill="none" stroke="${shadowDeep}" stroke-width="1.8"/>
+      <rect x="7" y="7" width="${W - 16}" height="${H - 16}" rx="7" ry="7" fill="none" stroke="${bronze}" stroke-width="1" stroke-opacity="0.55"/>
+    </svg>`;
+  }
+
+  const isGrand = variant === 'featured' || variant === 'self' || variant === 'goal' || variant === 'goalDone';
+  const r = isGrand ? 16 : 14;
+  // Sweeping organic sculpted plaster wave ribbon along top-right & bottom-left corners
+  const topRightWave =
+    `M ${fmt(W * 0.54)},3 ` +
+    `C ${fmt(W * 0.68)},14 ${fmt(W * 0.80)},5 ${fmt(W - 16)},15 ` +
+    `C ${fmt(W - 7)},20 ${fmt(W - 6)},32 ${fmt(W - 5)},${fmt(Math.min(54, H * 0.42))}`;
+  const bottomLeftWave =
+    `M 5,${fmt(Math.max(H - 48, H * 0.58))} ` +
+    `C 9,${fmt(H - 24)} 22,${fmt(H - 15)} 44,${fmt(H - 14)} ` +
+    `C 68,${fmt(H - 13)} 82,${fmt(H - 6)} ${fmt(Math.min(W * 0.48, 155))},${fmt(H - 5)}`;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">
+    <!-- Soft studio cast shadow beneath the thick carved plaster board -->
+    <rect x="5" y="5.5" width="${W - 7}" height="${H - 7}" rx="${r}" ry="${r}" fill="${shadowDeep}" fill-opacity="0.42"/>
+    <rect x="3.5" y="4" width="${W - 7}" height="${H - 7}" rx="${r}" ry="${r}" fill="${shadowMid}" fill-opacity="0.55"/>
+    <!-- Main sculpted alabaster plaster board face -->
+    <rect x="2" y="2" width="${W - 7}" height="${H - 7}" rx="${r}" ry="${r}" fill="${slabFace}"/>
+
+    <!-- Sculpted bas-relief organic plaster waves (shadow underneath + raised plaster + crisp white crest) -->
+    <path d="${topRightWave}" fill="none" stroke="${shadowDeep}" stroke-width="5.5" stroke-opacity="0.34" stroke-linecap="round" transform="translate(1.5, 2.2)"/>
+    <path d="${topRightWave}" fill="none" stroke="#F8F6F1" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="${topRightWave}" fill="none" stroke="${highlight}" stroke-width="1.6" stroke-linecap="round" transform="translate(-0.8, -0.9)"/>
+
+    <path d="${bottomLeftWave}" fill="none" stroke="${shadowDeep}" stroke-width="5" stroke-opacity="0.32" stroke-linecap="round" transform="translate(1.4, 2)"/>
+    <path d="${bottomLeftWave}" fill="none" stroke="#F8F6F1" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="${bottomLeftWave}" fill="none" stroke="${highlight}" stroke-width="1.5" stroke-linecap="round" transform="translate(-0.8, -0.8)"/>
+
+    <!-- Recessed chiseled inner border groove -->
+    <rect x="8.5" y="8.5" width="${W - 20}" height="${H - 20}" rx="${r - 5}" ry="${r - 5}" fill="none" stroke="${shadowMid}" stroke-width="1.2" stroke-opacity="0.65"/>
+    <rect x="9.5" y="9.5" width="${W - 20}" height="${H - 20}" rx="${r - 5}" ry="${r - 5}" fill="none" stroke="${highlight}" stroke-width="1" stroke-opacity="0.85"/>
+
+    ${isGrand ? `<!-- Subtle antique bronze & starlight carved inlay on featured/self/goal slabs -->
+    <path d="M 18,8.5 L ${fmt(W * 0.44)},8.5" fill="none" stroke="${bronze}" stroke-width="1.35" stroke-opacity="0.58" stroke-linecap="round"/>
+    <circle cx="14" cy="8.5" r="1.8" fill="${bronze}" fill-opacity="0.68"/>
+    ${variant === 'featured' || variant === 'self' ? `<circle cx="${fmt(W - 18)}" cy="14" r="1.7" fill="${violetGlint}" fill-opacity="0.55"/>` : ''}` : ''}
+
+    <!-- Crisp upper-left sunlit bevel & lower-right sculpted edge shadow -->
+    <path d="M 2.5,${H - r - 4} L 2.5,${r + 2} Q 2.5,2.5 ${r + 2},2.5 L ${W - r - 5},2.5" fill="none" stroke="${highlight}" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M ${r + 2},${H - 5.5} L ${W - r - 5},${H - 5.5} Q ${W - 5.5},${H - 5.5} ${W - 5.5},${H - r - 5} L ${W - 5.5},${r + 2}" fill="none" stroke="${shadowDeep}" stroke-width="1.9" stroke-linecap="round"/>
   </svg>`;
 }

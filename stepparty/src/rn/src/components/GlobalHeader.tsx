@@ -25,6 +25,7 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
   const lang = state.language;
   const theme = getUiTheme();
   const isDarkGlass = theme === 'darkglass';
+  const isRelief = theme === 'relief';
   const isSketch = theme === 'sketch';
   const isClassic = theme === 'classic';
   const isCelestial = theme === 'celestial';
@@ -38,7 +39,17 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
         borderColor: 'rgba(186, 214, 255, 0.28)',
         borderWidth: 1.25,
       }
-    : isClassic
+    : isRelief
+      ? {
+          backgroundColor: '#F4F1EB',
+          borderColor: '#FFFFFF',
+          borderBottomColor: '#BEB6A9',
+          borderRightColor: '#C8C0B4',
+          borderWidth: 1.5,
+          borderBottomWidth: 2.5,
+          borderRadius: 11,
+        }
+      : isClassic
     ? { backgroundColor: '#FAF3E9', borderColor: '#E6D6C4' }
     : isSketch
       ? {
@@ -81,6 +92,11 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
           borderBottomColor: 'rgba(186, 214, 255, 0.22)',
           borderBottomWidth: 1.25,
         },
+        isRelief && {
+          backgroundColor: '#F2EFE9',
+          borderBottomColor: '#C4BCB0',
+          borderBottomWidth: 2,
+        },
         isClassic && { backgroundColor: '#FFFFFF', borderBottomColor: '#EBDCCB' },
         isSketch && {
           backgroundColor: '#FFFFFF',
@@ -122,6 +138,14 @@ export function GlobalHeader({ state }: GlobalHeaderProps) {
               backgroundColor: 'rgba(30, 44, 76, 0.86)',
               borderColor: 'rgba(186, 214, 255, 0.36)',
               borderWidth: 1.5,
+            },
+            isRelief && {
+              backgroundColor: '#E4DFD6',
+              borderColor: '#BDB5A8',
+              borderBottomColor: '#FFFFFF',
+              borderRightColor: '#FFFFFF',
+              borderWidth: 1.5,
+              borderRadius: 12,
             },
             isSketch && {
               backgroundColor: '#FDE97A',

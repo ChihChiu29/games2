@@ -235,6 +235,11 @@ export function SettingsTab({
               toast: t3(lang, 'Switched to Dark Night Glass', '已切換至暗夜玻璃風格', '다크 나이트 글래스 테마로 변경됨'),
             },
             {
+              key: 'relief' as UiTheme,
+              label: t3(lang, '🗿 Relief', '🗿 浮雕白板', '🗿 조각 부조'),
+              toast: t3(lang, 'Switched to Carved Plaster Relief', '已切換至立體浮雕白板風格', '조각 부조 테마로 변경됨'),
+            },
+            {
               key: 'classic' as UiTheme,
               label: t3(lang, '☀️ Classic', '☀️ 經典', '☀️ 클래식'),
               toast: t3(lang, 'Switched to Classic', '已切換至經典風格', '클래식 테마로 변경됨'),

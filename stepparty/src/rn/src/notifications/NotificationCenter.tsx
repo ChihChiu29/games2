@@ -221,6 +221,7 @@ export function GlobalBannerSlot() {
 
   const uiTheme = getUiTheme();
   const isDarkGlass = uiTheme === 'darkglass';
+  const isRelief = uiTheme === 'relief';
   const isSketch = uiTheme === 'sketch';
   const isClassic = uiTheme === 'classic';
   const isCelestial = uiTheme === 'celestial';
@@ -251,6 +252,15 @@ export function GlobalBannerSlot() {
           backgroundColor: 'rgba(18, 28, 52, 0.92)',
           borderWidth: 1.25,
           borderColor: 'rgba(186, 214, 255, 0.30)',
+        },
+        isFloatingTip && isRelief && {
+          borderRadius: 14,
+          backgroundColor: '#F3F0EA',
+          borderWidth: 1.5,
+          borderColor: '#FFFFFF',
+          borderBottomColor: '#BDB5A8',
+          borderBottomWidth: 3,
+          borderRightColor: '#C8C0B4',
         },
         isFloatingTip && isCelestial && {
           borderRadius: 10,

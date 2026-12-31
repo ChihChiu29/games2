@@ -27,6 +27,8 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.112 (Instant OTA — Tighter, Clearer Rarity Aura on Pet Sprites):**
+  - Replaced the wide, faint flat rarity disc (`0.92×` size) in `PetSprite.tsx` with a tighter (`0.72×` inner ring + `0.84×` soft outer bloom), higher-contrast luminous rarity aura featuring a crisp rarity-colored rim (`rare` sky-blue, `epic` violet, `legend` gold) and tiny rotated diamond sparkle accents so non-common pets read clearly as special rarity auras in Park mode and across pet grids.
 - **Content v1.111 (Instant OTA — Bolder Curvy 阳刻 Contours on Every Button, Badge & Pet Icon):**
   - Amplified organic wave curvature across all `relief` SVG silhouettes (`ThemeSvgs.ts`) and added dedicated curvy 阳刻 shapes (`SVG_RELIEF_BADGE_CURVY`, `SVG_RELIEF_BADGE_BRONZE`, `SVG_RELIEF_PILL_DARK`, `SVG_RELIEF_PEBBLE_ICON`, `SVG_RELIEF_STAT_PLAQUE`) via a reusable `ReliefBackdrop` helper (`components/ui/ReliefShape.tsx`).
   - **Every button & badge now has unmistakable organic curves in `relief` mode:** `#1/#2/#3` rank badges, `🔥 Nd` streak badges, `+N%` boost badges (`PartyTab.tsx`), header `v4.38 · 1.111 ⚡` / `中文` / `🎵` / `↻` (`GlobalHeader.tsx`), sub-tab active pills & `📷 自訂頭像` & Gacha crank button (`PetsTab.tsx`, `SocialTab.tsx`, `HistoryTab.tsx`), Social `📷`/`@`/`發佈` + reaction & reply pills (`GroupChatPane.tsx`), History `☀️` chip + `7天–2年` range buttons + `總步數 / 日均 / 最高單日` stat plaques (`DailyStepsChart.tsx`), and the active bottom nav tab pillow (`App.tsx`).

@@ -13,10 +13,43 @@ interface PetSpriteProps {
   rarity?: 'common' | 'rare' | 'epic' | 'legend';
 }
 
-const RARITY_HALO: Record<string, string> = {
-  legend: 'rgba(255, 209, 102, 0.45)',
-  epic: 'rgba(180, 130, 255, 0.35)',
-  rare: 'rgba(100, 181, 246, 0.30)',
+interface RarityAuraStyle {
+  fill: string;
+  border: string;
+  outer: string;
+  spark: string;
+  sparkBorder: string;
+  borderWidth: number;
+  doubleSpark?: boolean;
+}
+
+const RARITY_AURA: Record<string, RarityAuraStyle> = {
+  legend: {
+    fill: 'rgba(251, 191, 36, 0.36)',
+    border: 'rgba(217, 119, 6, 0.92)',
+    outer: 'rgba(251, 191, 36, 0.22)',
+    spark: '#FEF3C7',
+    sparkBorder: '#D97706',
+    borderWidth: 2,
+    doubleSpark: true,
+  },
+  epic: {
+    fill: 'rgba(168, 85, 247, 0.30)',
+    border: 'rgba(147, 51, 234, 0.82)',
+    outer: 'rgba(168, 85, 247, 0.18)',
+    spark: '#F3E8FF',
+    sparkBorder: '#9333EA',
+    borderWidth: 1.75,
+    doubleSpark: true,
+  },
+  rare: {
+    fill: 'rgba(56, 189, 248, 0.26)',
+    border: 'rgba(2, 132, 199, 0.72)',
+    outer: 'rgba(56, 189, 248, 0.16)',
+    spark: '#E0F2FE',
+    sparkBorder: '#0284C7',
+    borderWidth: 1.5,
+  },
 };
 
 // Pure-OTA sprite hotfix overrides (cache-busted URLs so repaired sprites from `banners/`
@@ -134,8 +167,78 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
     return subscribeSharedFrame(setFrame);
   }, [canAnimate]);
 
-  const haloColor = !silhouette && rarity ? RARITY_HALO[rarity] : undefined;
+  const aura = !silhouette && rarity ? RARITY_AURA[rarity] : undefined;
   const bounceY = canAnimate && frame === 2 ? -2 : 0;
+
+  const renderAura = () => {
+    if (!aura) return null;
+    const inner = Math.round(size * 0.72);
+    const outer = Math.round(size * 0.84);
+    const sparkSize = Math.max(4, Math.round(size * 0.1));
+    const sparkOffset = Math.round((size - inner) * 0.5);
+    return (
+      <>
+        <View
+          pointerEvents="none"
+          style={[
+            styles.halo,
+            {
+              width: outer,
+              height: outer,
+              borderRadius: outer / 2,
+              backgroundColor: aura.outer,
+            },
+          ]}
+        />
+        <View
+          pointerEvents="none"
+          style={[
+            styles.halo,
+            {
+              width: inner,
+              height: inner,
+              borderRadius: inner / 2,
+              backgroundColor: aura.fill,
+              borderWidth: aura.borderWidth,
+              borderColor: aura.border,
+            },
+          ]}
+        />
+        {size >= 36 && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.spark,
+              {
+                width: sparkSize,
+                height: sparkSize,
+                top: Math.max(1, sparkOffset - 1),
+                right: Math.max(1, sparkOffset - 1),
+                backgroundColor: aura.spark,
+                borderColor: aura.sparkBorder,
+              },
+            ]}
+          />
+        )}
+        {size >= 36 && aura.doubleSpark && (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.spark,
+              {
+                width: Math.max(3, sparkSize - 1),
+                height: Math.max(3, sparkSize - 1),
+                bottom: Math.max(1, sparkOffset),
+                left: Math.max(1, sparkOffset),
+                backgroundColor: aura.spark,
+                borderColor: aura.sparkBorder,
+              },
+            ]}
+          />
+        )}
+      </>
+    );
+  };
 
   const imgStyle = [
     { width: size, height: size },
@@ -149,9 +252,7 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
       <View
         style={[styles.wrap, { width: size, height: size, transform: [{ translateY: bounceY }] }]}
       >
-        {haloColor && (
-          <View style={[styles.halo, { width: size * 0.92, height: size * 0.92, borderRadius: size / 2, backgroundColor: haloColor }]} />
-        )}
+        {renderAura()}
         <Image
           source={{ uri: resolvedFrame1 }}
           fadeDuration={0}
@@ -187,9 +288,7 @@ export const PetSprite: React.FC<PetSpriteProps> = ({
     <View
       style={[styles.wrap, { width: size, height: size, transform: [{ translateY: bounceY }] }]}
     >
-      {haloColor && (
-        <View style={[styles.halo, { width: size * 0.92, height: size * 0.92, borderRadius: size / 2, backgroundColor: haloColor }]} />
-      )}
+      {renderAura()}
       <Image source={{ uri }} fadeDuration={0} resizeMode="contain" style={imgStyle} />
       {silhouette && (
         <View style={styles.lockBadge}><Text style={styles.lockText}>🔒</Text></View>
@@ -205,6 +304,13 @@ const styles = StyleSheet.create({
   },
   halo: {
     position: 'absolute',
+  },
+  spark: {
+    position: 'absolute',
+    borderWidth: 1,
+    borderRadius: 1,
+    transform: [{ rotate: '45deg' }],
+    zIndex: 2,
   },
   stacked: {
     position: 'absolute',

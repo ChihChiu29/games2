@@ -475,4 +475,181 @@ export const PlatformBridge = {
       return '';
     }
   },
+
+  async getNetworkPolicy(): Promise<Record<string, unknown> | null> {
+    if (!this.hasRpc()) return null;
+    try {
+      return await this.call<Record<string, unknown>>('net.getPolicy');
+    } catch {
+      return null;
+    }
+  },
+
+  async setNetworkPolicy(policy: {
+    mode?: 'happy_eyeballs' | 'ipv4_first' | 'ipv6_first' | 'ipv4_only' | 'ipv6_only' | 'system';
+    hostOverrides?: Record<string, 'happy_eyeballs' | 'ipv4_first' | 'ipv6_first' | 'ipv4_only' | 'ipv6_only' | 'system'>;
+    probeTimeoutMs?: number;
+    cacheTtlMs?: number;
+    fallbackOnProbeFailure?: 'ipv4_first' | 'ipv6_first' | 'system';
+    strictFilter?: boolean;
+    okHttpConnectTimeoutMs?: number;
+    reset?: boolean;
+  }): Promise<{ ok: boolean; policy?: Record<string, unknown> }> {
+    if (!this.hasRpc()) return { ok: false };
+    try {
+      const res = await this.call<{ ok?: boolean; policy?: Record<string, unknown> }>(
+        'net.setPolicy',
+        policy as Record<string, unknown>,
+      );
+      return { ok: Boolean(res?.ok), policy: res?.policy };
+    } catch {
+      return { ok: false };
+    }
+  },
+
+  async clearDnsCache(): Promise<boolean> {
+    if (!this.hasRpc()) return false;
+    try {
+      const res = await this.call<{ ok?: boolean }>('net.clearDnsCache');
+      return Boolean(res?.ok);
+    } catch {
+      return false;
+    }
+  },
+
+  async getNetworkDiagnostics(): Promise<Record<string, unknown> | null> {
+    if (!this.hasRpc()) return null;
+    try {
+      return await this.call<Record<string, unknown>>('net.diagnostics');
+    } catch {
+      return null;
+    }
+  },
+
+  async clearImageCache(opts?: { scope?: 'all' | 'memory' | 'disk'; url?: string }): Promise<boolean> {
+    if (!this.hasRpc()) return false;
+    try {
+      const res = await this.call<{ ok?: boolean }>('img.clearCache', (opts ?? {}) as Record<string, unknown>);
+      return Boolean(res?.ok);
+    } catch {
+      return false;
+    }
+  },
+
+  async prefetchImages(urls: string[]): Promise<number> {
+    if (!this.hasRpc()) return 0;
+    try {
+      const res = await this.call<{ requested?: number }>('img.prefetch', { urls });
+      return typeof res?.requested === 'number' ? res.requested : 0;
+    } catch {
+      return 0;
+    }
+  },
+
+  async getImageCacheStats(): Promise<{ fileCount: number; totalBytes: number } | null> {
+    if (!this.hasRpc()) return null;
+    try {
+      return await this.call<{ fileCount: number; totalBytes: number }>('img.stats');
+    } catch {
+      return null;
+    }
+  },
+
+  async getSyncConfig(): Promise<{
+    enabled: boolean;
+    intervalMinutes: number;
+    quietStartHour: number | null;
+    quietEndHour: number | null;
+  } | null> {
+    if (!this.hasRpc()) return null;
+    try {
+      return await this.call('sync.getConfig');
+    } catch {
+      return null;
+    }
+  },
+
+  async configureSync(opts: {
+    enabled?: boolean;
+    intervalMinutes?: number;
+    quietStartHour?: number | null;
+    quietEndHour?: number | null;
+  }): Promise<boolean> {
+    if (!this.hasRpc()) return false;
+    try {
+      const res = await this.call<{ ok?: boolean }>('sync.configure', opts as Record<string, unknown>);
+      return Boolean(res?.ok);
+    } catch {
+      return false;
+    }
+  },
+
+  async triggerBackgroundSyncNow(): Promise<boolean> {
+    if (!this.hasRpc()) return false;
+    try {
+      const res = await this.call<{ ok?: boolean }>('sync.triggerNow');
+      return Boolean(res?.ok);
+    } catch {
+      return false;
+    }
+  },
+
+  async getOtaConfig(): Promise<{
+    manifestUrl: string;
+    defaultManifestUrl: string;
+    activeVersion: string;
+    isUsingOta: boolean;
+    nativeVersionCode: number;
+  } | null> {
+    if (!this.hasRpc()) return null;
+    try {
+      return await this.call('ota.getConfig');
+    } catch {
+      return null;
+    }
+  },
+
+  async configureOta(opts: { manifestUrl?: string | null; reset?: boolean }): Promise<boolean> {
+    if (!this.hasRpc()) return false;
+    try {
+      const res = await this.call<{ ok?: boolean }>('ota.configure', opts as Record<string, unknown>);
+      return Boolean(res?.ok);
+    } catch {
+      return false;
+    }
+  },
+
+  async rollbackOta(): Promise<boolean> {
+    if (!this.hasRpc()) return false;
+    try {
+      const res = await this.call<{ ok?: boolean }>('ota.rollback');
+      return Boolean(res?.ok);
+    } catch {
+      return false;
+    }
+  },
+
+  async getNotificationTemplates(): Promise<Record<string, unknown> | null> {
+    if (!this.hasRpc()) return null;
+    try {
+      return await this.call<Record<string, unknown>>('notify.getTemplates');
+    } catch {
+      return null;
+    }
+  },
+
+  async setNotificationTemplates(
+    templates: Record<string, Record<string, { title: string; body?: string }>> | null,
+  ): Promise<boolean> {
+    if (!this.hasRpc()) return false;
+    try {
+      const res = await this.call<{ ok?: boolean }>(
+        'notify.setTemplates',
+        templates == null ? { reset: true } : { templates },
+      );
+      return Boolean(res?.ok);
+    } catch {
+      return false;
+    }
+  },
 };

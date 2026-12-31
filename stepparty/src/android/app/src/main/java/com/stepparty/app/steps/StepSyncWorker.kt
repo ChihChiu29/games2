@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -228,6 +230,40 @@ class StepSyncWorker(
             if (start !in 0..23 || end !in 0..23 || start == end) return false
             val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
             return if (start < end) hour in start until end else (hour >= start || hour < end)
+        }
+
+        fun getQuietHours(context: Context): Pair<Int?, Int?> {
+            val kv = context.applicationContext.getSharedPreferences(KV_PREFS_NAME, Context.MODE_PRIVATE)
+            val start = kv.getString(KEY_BG_QUIET_START, null)?.toIntOrNull()?.takeIf { it in 0..23 }
+            val end = kv.getString(KEY_BG_QUIET_END, null)?.toIntOrNull()?.takeIf { it in 0..23 }
+            return start to end
+        }
+
+        fun setQuietHours(context: Context, startHour: Int?, endHour: Int?) {
+            val kv = context.applicationContext.getSharedPreferences(KV_PREFS_NAME, Context.MODE_PRIVATE)
+            val ed = kv.edit()
+            if (startHour == null || endHour == null || startHour !in 0..23 || endHour !in 0..23 || startHour == endHour) {
+                ed.remove(KEY_BG_QUIET_START).remove(KEY_BG_QUIET_END)
+            } else {
+                ed.putString(KEY_BG_QUIET_START, startHour.toString())
+                    .putString(KEY_BG_QUIET_END, endHour.toString())
+            }
+            ed.apply()
+        }
+
+        fun triggerNow(context: Context) {
+            val appCtx = context.applicationContext
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+            val req = OneTimeWorkRequestBuilder<StepSyncWorker>()
+                .setConstraints(constraints)
+                .build()
+            WorkManager.getInstance(appCtx).enqueueUniqueWork(
+                "${WORK_NAME}_once",
+                ExistingWorkPolicy.REPLACE,
+                req,
+            )
         }
 
         fun cancel(context: Context) {

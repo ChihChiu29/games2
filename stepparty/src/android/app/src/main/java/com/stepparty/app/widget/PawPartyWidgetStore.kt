@@ -3,12 +3,12 @@ package com.stepparty.app.widget
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import com.stepparty.app.net.HappyEyeballsDnsNameResolverProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 
 data class PawPartyWidgetSnapshot(
     val displayName: String = "",
@@ -134,16 +134,15 @@ object PawPartyWidgetStore {
         }
         return withContext(Dispatchers.IO) {
             runCatching {
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 8_000
-                    readTimeout = 8_000
-                    instanceFollowRedirects = true
-                }
-                val bytes = try {
-                    if (conn.responseCode !in 200..299) return@runCatching false
-                    conn.inputStream.use { it.readBytes() }
-                } finally {
-                    conn.disconnect()
+                val client = HappyEyeballsDnsNameResolverProvider.sharedHttpClient(
+                    connectTimeoutMs = 8_000L,
+                    readTimeoutMs = 8_000L,
+                    followRedirects = true,
+                )
+                val req = Request.Builder().url(url).get().build()
+                val bytes = client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@runCatching false
+                    resp.body?.bytes() ?: return@runCatching false
                 }
                 val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching false
                 val scaled = if (raw.width <= MAX_CACHE_PX && raw.height <= MAX_CACHE_PX) {

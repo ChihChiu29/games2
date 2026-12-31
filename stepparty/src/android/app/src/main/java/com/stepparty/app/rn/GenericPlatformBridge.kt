@@ -30,9 +30,9 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
+import com.stepparty.app.net.HappyEyeballsDnsNameResolverProvider
+import okhttp3.Request
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.math.PI
 import kotlin.math.sin
 import androidx.health.connect.client.HealthConnectClient
@@ -47,11 +47,14 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
+import com.facebook.drawee.backends.pipeline.Fresco
+import com.facebook.imagepipeline.request.ImageRequest
 import com.stepparty.app.BuildConfig
 import com.stepparty.app.data.FirebaseRepository
 import com.stepparty.app.data.TwTimeUtils
 import com.stepparty.app.data.UserPreferences
 import com.stepparty.app.notifications.PawPartyNotificationHelper
+import com.stepparty.app.ota.OtaBundleManager
 import com.stepparty.app.steps.StepManager
 import com.stepparty.app.steps.StepSyncWorker
 import com.stepparty.app.ui.theme.AppLanguage
@@ -973,6 +976,165 @@ class GenericPlatformBridge(private val appContext: Context) {
                     )
                 }.toString()
             }
+            "net.getPolicy" -> {
+                HappyEyeballsDnsNameResolverProvider.getPolicy().toJson().toString()
+            }
+            "net.setPolicy" -> {
+                val applied = HappyEyeballsDnsNameResolverProvider.updatePolicy(appContext, args)
+                JSONObject().apply {
+                    put("ok", true)
+                    put("policy", applied.toJson())
+                }.toString()
+            }
+            "net.clearDnsCache" -> {
+                HappyEyeballsDnsNameResolverProvider.clearAllCaches()
+                JSONObject().put("ok", true).toString()
+            }
+            "net.diagnostics" -> {
+                HappyEyeballsDnsNameResolverProvider.getDiagnosticsJson().toString()
+            }
+            "img.clearCache" -> withContext(Dispatchers.IO) {
+                val url = args.optString("url", "").trim()
+                val scope = args.optString("scope", "all").trim().lowercase(Locale.US)
+                val pipeline = runCatching { Fresco.getImagePipeline() }.getOrNull()
+                if (pipeline != null) {
+                    if (url.isNotEmpty()) {
+                        runCatching { pipeline.evictFromCache(Uri.parse(url)) }
+                    } else {
+                        when (scope) {
+                            "memory" -> runCatching { pipeline.clearMemoryCaches() }
+                            "disk" -> runCatching { pipeline.clearDiskCaches() }
+                            else -> runCatching { pipeline.clearCaches() }
+                        }
+                    }
+                }
+                JSONObject().put("ok", pipeline != null).put("scope", if (url.isNotEmpty()) "url" else scope).toString()
+            }
+            "img.prefetch" -> withContext(Dispatchers.IO) {
+                val urlsArr = args.optJSONArray("urls")
+                val pipeline = runCatching { Fresco.getImagePipeline() }.getOrNull()
+                var requested = 0
+                if (pipeline != null && urlsArr != null) {
+                    val max = minOf(urlsArr.length(), 64)
+                    for (i in 0 until max) {
+                        val u = urlsArr.optString(i, "").trim()
+                        if (u.startsWith("https://") || u.startsWith("http://")) {
+                            runCatching {
+                                pipeline.prefetchToDiskCache(ImageRequest.fromUri(u), appContext)
+                                requested++
+                            }
+                        }
+                    }
+                }
+                JSONObject().put("ok", pipeline != null).put("requested", requested).toString()
+            }
+            "img.stats" -> withContext(Dispatchers.IO) {
+                val cacheDir = File(appContext.cacheDir, "image_cache")
+                var fileCount = 0
+                var totalBytes = 0L
+                if (cacheDir.exists()) {
+                    cacheDir.walkTopDown().filter { it.isFile }.forEach { f ->
+                        fileCount++
+                        totalBytes += f.length()
+                    }
+                }
+                JSONObject().apply {
+                    put("fileCount", fileCount)
+                    put("totalBytes", totalBytes)
+                }.toString()
+            }
+            "sync.getConfig" -> {
+                val (qStart, qEnd) = StepSyncWorker.getQuietHours(appContext)
+                JSONObject().apply {
+                    put("enabled", StepSyncWorker.isEnabled(appContext))
+                    put("intervalMinutes", StepSyncWorker.getIntervalMinutes(appContext))
+                    put("quietStartHour", qStart ?: JSONObject.NULL)
+                    put("quietEndHour", qEnd ?: JSONObject.NULL)
+                }.toString()
+            }
+            "sync.configure" -> {
+                val enabled = if (args.has("enabled") && !args.isNull("enabled")) {
+                    args.optBoolean("enabled", true)
+                } else {
+                    StepSyncWorker.isEnabled(appContext)
+                }
+                val interval = if (args.has("intervalMinutes") && !args.isNull("intervalMinutes")) {
+                    args.optLong("intervalMinutes", StepSyncWorker.DEFAULT_INTERVAL_MIN)
+                } else {
+                    null
+                }
+                StepSyncWorker.configure(appContext, enabled, interval)
+                if (args.has("quietStartHour") || args.has("quietEndHour")) {
+                    val (curStart, curEnd) = StepSyncWorker.getQuietHours(appContext)
+                    val qStart = when {
+                        !args.has("quietStartHour") -> curStart
+                        args.isNull("quietStartHour") -> null
+                        else -> args.optInt("quietStartHour", -1).takeIf { it in 0..23 }
+                    }
+                    val qEnd = when {
+                        !args.has("quietEndHour") -> curEnd
+                        args.isNull("quietEndHour") -> null
+                        else -> args.optInt("quietEndHour", -1).takeIf { it in 0..23 }
+                    }
+                    StepSyncWorker.setQuietHours(appContext, qStart, qEnd)
+                }
+                val (qStart, qEnd) = StepSyncWorker.getQuietHours(appContext)
+                JSONObject().apply {
+                    put("ok", true)
+                    put("enabled", StepSyncWorker.isEnabled(appContext))
+                    put("intervalMinutes", StepSyncWorker.getIntervalMinutes(appContext))
+                    put("quietStartHour", qStart ?: JSONObject.NULL)
+                    put("quietEndHour", qEnd ?: JSONObject.NULL)
+                }.toString()
+            }
+            "sync.triggerNow" -> {
+                StepSyncWorker.triggerNow(appContext)
+                JSONObject().put("ok", true).toString()
+            }
+            "ota.getConfig" -> {
+                JSONObject().apply {
+                    put("manifestUrl", OtaBundleManager.getManifestUrl(appContext))
+                    put("defaultManifestUrl", OtaBundleManager.DEFAULT_MANIFEST_URL)
+                    put("activeVersion", OtaBundleManager.getActiveBundleVersion(appContext))
+                    put("isUsingOta", OtaBundleManager.isUsingOtaBundle(appContext))
+                    put("nativeVersionCode", BuildConfig.VERSION_CODE)
+                }.toString()
+            }
+            "ota.configure" -> {
+                val url = if (args.optBoolean("reset", false) || args.isNull("manifestUrl")) {
+                    null
+                } else {
+                    args.optString("manifestUrl", "").trim().ifBlank { null }
+                }
+                val appliedUrl = OtaBundleManager.setManifestUrl(appContext, url)
+                JSONObject().apply {
+                    put("ok", true)
+                    put("manifestUrl", appliedUrl)
+                }.toString()
+            }
+            "ota.rollback" -> {
+                OtaBundleManager.clearActiveOta(appContext)
+                JSONObject().apply {
+                    put("ok", true)
+                    put("activeVersion", OtaBundleManager.getActiveBundleVersion(appContext))
+                }.toString()
+            }
+            "notify.getTemplates" -> {
+                PawPartyNotificationHelper.getFcmTemplatesJson(appContext)
+            }
+            "notify.setTemplates" -> {
+                val templatesObj = args.optJSONObject("templates")
+                val raw = if (args.optBoolean("reset", false) || templatesObj == null) {
+                    null
+                } else {
+                    templatesObj.toString()
+                }
+                PawPartyNotificationHelper.setFcmTemplatesJson(appContext, raw)
+                JSONObject().apply {
+                    put("ok", true)
+                    put("templates", JSONObject(PawPartyNotificationHelper.getFcmTemplatesJson(appContext)))
+                }.toString()
+            }
             "diag.logTail" -> withTimeout(4_000L) {
                 withContext(Dispatchers.IO) {
                     val maxLines = args.optInt("maxLines", 40).coerceIn(1, 200)
@@ -1159,16 +1321,18 @@ class GenericPlatformBridge(private val appContext: Context) {
         val urlStr = args.optString("url", "").trim()
         if (urlStr.startsWith("https://") || urlStr.startsWith("http://")) {
             return runCatching {
-                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 8_000
-                    readTimeout = 10_000
-                    requestMethod = "GET"
-                }
-                try {
-                    if (conn.responseCode !in 200..299) return@runCatching null
-                    val cl = conn.contentLengthLong
+                val client = HappyEyeballsDnsNameResolverProvider.sharedHttpClient(
+                    connectTimeoutMs = 8_000L,
+                    readTimeoutMs = 10_000L,
+                    followRedirects = true,
+                )
+                val req = Request.Builder().url(urlStr).get().build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@runCatching null
+                    val body = resp.body ?: return@runCatching null
+                    val cl = body.contentLength()
                     if (cl > maxBytes) return@runCatching null
-                    conn.inputStream.use { inp ->
+                    body.byteStream().use { inp ->
                         val out = java.io.ByteArrayOutputStream()
                         val buf = ByteArray(16 * 1024)
                         var total = 0
@@ -1181,8 +1345,6 @@ class GenericPlatformBridge(private val appContext: Context) {
                         }
                         out.toByteArray()
                     }
-                } finally {
-                    conn.disconnect()
                 }
             }.getOrNull()
         }

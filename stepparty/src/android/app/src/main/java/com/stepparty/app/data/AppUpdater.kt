@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import com.stepparty.app.net.HappyEyeballsDnsNameResolverProvider
 import com.stepparty.app.ui.theme.AppLanguage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,9 +17,10 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Request
+import okhttp3.Response
 import java.io.File
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
 import java.net.URL
 
 data class AppUpdateInfo(
@@ -178,22 +180,24 @@ object AppUpdater {
 
     /** Fetches the latest StepParty APK release directly from GitHub Releases API. */
     suspend fun fetchLatestGithubRelease(): AppUpdateInfo? = withContext(Dispatchers.IO) {
-        val conn = (URL(GITHUB_RELEASES_API).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 10_000
-            readTimeout = 15_000
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "StepParty-Android")
-        }
-        try {
-            val code = conn.responseCode
-            if (code != HttpURLConnection.HTTP_OK) {
+        val client = HappyEyeballsDnsNameResolverProvider.sharedHttpClient(
+            connectTimeoutMs = 10_000L,
+            readTimeoutMs = 15_000L,
+            followRedirects = true,
+        )
+        val req = Request.Builder()
+            .url(GITHUB_RELEASES_API)
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "StepParty-Android")
+            .get()
+            .build()
+        client.newCall(req).execute().use { resp ->
+            val code = resp.code
+            if (code != 200) {
                 error("GitHub API HTTP $code")
             }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val body = resp.body?.string().orEmpty()
             parseLatestGithubReleaseJson(body)
-        } finally {
-            conn.disconnect()
         }
     }
 
@@ -209,42 +213,48 @@ object AppUpdater {
         outFile.parentFile?.mkdirs()
         val tmpFile = File(outFile.parentFile, "${outFile.name}.tmp")
 
+        val client = HappyEyeballsDnsNameResolverProvider.sharedHttpClient(
+            connectTimeoutMs = 15_000L,
+            readTimeoutMs = 30_000L,
+            followRedirects = false,
+        )
         var currentUrl = downloadUrl
-        var conn: HttpURLConnection? = null
+        var activeResp: Response? = null
         var redirects = 0
         try {
             while (redirects < 6) {
-                val c = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                    instanceFollowRedirects = false
-                    connectTimeout = 15_000
-                    readTimeout = 30_000
-                    requestMethod = "GET"
-                }
-                conn = c
-                val code = c.responseCode
+                val req = Request.Builder()
+                    .url(currentUrl)
+                    .get()
+                    .build()
+                val resp = client.newCall(req).execute()
+                val code = resp.code
                 if (code in 300..399) {
-                    val loc = c.getHeaderField("Location") ?: error("Redirect without Location header")
-                    c.disconnect()
-                    conn = null
+                    val loc = resp.header("Location") ?: run {
+                        resp.close()
+                        error("Redirect without Location header")
+                    }
+                    resp.close()
                     val nextUrl = URL(URL(currentUrl), loc).toString()
                     require(nextUrl.startsWith("https://")) { "Redirect URL must use HTTPS" }
                     currentUrl = nextUrl
                     redirects++
                     continue
                 }
-                if (code != HttpURLConnection.HTTP_OK) {
-                    c.disconnect()
-                    conn = null
+                if (code != 200) {
+                    resp.close()
                     error("HTTP $code downloading APK")
                 }
+                activeResp = resp
                 break
             }
-            val active = conn ?: error("Too many redirects")
-            val totalBytes = active.contentLengthLong
+            val active = activeResp ?: error("Too many redirects")
+            val body = active.body ?: error("Empty APK response body")
+            val totalBytes = body.contentLength()
             var downloaded = 0L
             var lastProgressMs = 0L
             var lastPct = -1
-            active.inputStream.use { input ->
+            body.byteStream().use { input ->
                 FileOutputStream(tmpFile).use { output ->
                     val buf = ByteArray(16 * 1024)
                     while (true) {
@@ -279,7 +289,7 @@ object AppUpdater {
             onProgress(1f)
             outFile
         } finally {
-            conn?.disconnect()
+            activeResp?.close()
             if (tmpFile.exists()) tmpFile.delete()
         }
     }

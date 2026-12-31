@@ -8,6 +8,7 @@ import { useNotify } from '../notifications/NotificationCenter';
 import { PlatformBridge } from '../platformBridge';
 import {
   feedPetUnified,
+  flushPendingPokes,
   getEffectiveFoodCount,
   getEffectivePetHeart,
   pokePetUnified,
@@ -34,6 +35,9 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
   const pokeScale = useRef(new Animated.Value(1)).current;
   const popOpacity = useRef(new Animated.Value(0)).current;
   const popTranslateY = useRef(new Animated.Value(0)).current;
+  const bounceAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+  const popAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+  const stopAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [popText, setPopText] = useState<string>('');
   const [selectedFoodId, setSelectedFoodId] = useState<string | null>(null);
   usePetCareVersion();
@@ -76,31 +80,87 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
     }
   }, [selectedFoodId, ownedSnacks.length]);
 
+  const stopCheerAnimation = () => {
+    if (stopAnimTimerRef.current) {
+      clearTimeout(stopAnimTimerRef.current);
+      stopAnimTimerRef.current = null;
+    }
+    if (bounceAnimRef.current) {
+      bounceAnimRef.current.stop();
+      bounceAnimRef.current = null;
+    }
+    if (popAnimRef.current) {
+      popAnimRef.current.stop();
+      popAnimRef.current = null;
+    }
+    pokeScale.setValue(1);
+    popOpacity.setValue(0);
+    popTranslateY.setValue(0);
+    setPopText('');
+  };
+
+  useEffect(() => {
+    return () => {
+      stopCheerAnimation();
+      flushPendingPokes(pet.id);
+    };
+  }, [pet.id]);
+
   const triggerBounce = (floatingLabel?: string) => {
-    pokeScale.setValue(0.86);
-    Animated.spring(pokeScale, {
+    if (stopAnimTimerRef.current) {
+      clearTimeout(stopAnimTimerRef.current);
+      stopAnimTimerRef.current = null;
+    }
+    if (bounceAnimRef.current) {
+      bounceAnimRef.current.stop();
+      bounceAnimRef.current = null;
+    }
+    if (popAnimRef.current) {
+      popAnimRef.current.stop();
+      popAnimRef.current = null;
+    }
+
+    pokeScale.setValue(0.88);
+    const bounce = Animated.timing(pokeScale, {
       toValue: 1,
-      friction: 4,
-      tension: 160,
+      duration: 150,
       useNativeDriver: true,
-    }).start();
+    });
+    bounceAnimRef.current = bounce;
+    bounce.start(({ finished }) => {
+      if (finished && bounceAnimRef.current === bounce) {
+        bounceAnimRef.current = null;
+      }
+    });
+
     if (floatingLabel) {
       setPopText(floatingLabel);
       popOpacity.setValue(1);
       popTranslateY.setValue(0);
-      Animated.parallel([
+      const pop = Animated.parallel([
         Animated.timing(popTranslateY, {
-          toValue: -28,
-          duration: 680,
+          toValue: -24,
+          duration: 210,
           useNativeDriver: true,
         }),
         Animated.timing(popOpacity, {
           toValue: 0,
-          duration: 680,
+          duration: 210,
           useNativeDriver: true,
         }),
-      ]).start();
+      ]);
+      popAnimRef.current = pop;
+      pop.start(({ finished }) => {
+        if (finished && popAnimRef.current === pop) {
+          popAnimRef.current = null;
+        }
+      });
     }
+
+    // Stop cheer-up animation immediately once the user stops clicking (220ms idle)
+    stopAnimTimerRef.current = setTimeout(() => {
+      stopCheerAnimation();
+    }, 220);
   };
 
   return (
@@ -190,11 +250,11 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
         onPress={() => {
           const res = pokePetUnified(state, pet.id, { isStarter: pet.seasonId === 'starter' });
           if (res.isMax && res.gained <= 0) {
-            triggerBounce('💖');
+            stopCheerAnimation();
             return;
           }
           if (res.gained <= 0 && res.hitDailyCap) {
-            triggerBounce('💤');
+            stopCheerAnimation();
             notify.toast(
               t3(
                 lang,

@@ -5,48 +5,54 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.util.Log
+import com.facebook.react.modules.network.OkHttpClientProvider
 import io.grpc.EquivalentAddressGroup
 import io.grpc.NameResolver
 import io.grpc.NameResolverProvider
 import io.grpc.NameResolverRegistry
 import io.grpc.Status
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import org.json.JSONArray
+import org.json.JSONObject
 import java.net.Inet4Address
 import java.net.Inet6Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketAddress
 import java.net.URI
+import java.util.Locale
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Happy Eyeballs (RFC 8305-style) gRPC [NameResolverProvider] wrapper for `"dns"`.
+ * Unified, OTA-configurable Happy Eyeballs (RFC 8305-style) networking layer covering ALL 3
+ * native stacks in PawParty:
+ * 1. gRPC (`NameResolverRegistry` — Cloud Firestore)
+ * 2. React Native `OkHttpClientProvider` (Fresco `<Image>` + JS `fetch()`)
+ * 3. Shared native `OkHttpClient` (`sharedHttpClient(...)` — OTA downloads, APK updater,
+ *    postcard exporter, widget cache, media bridge, push relay)
  *
- * Why this exists:
- * Android's Firestore SDK uses `grpc-okhttp`, which resolves DNS via `DnsNameResolver` and
- * attempts addresses sequentially without Happy Eyeballs. On dual-stack Wi-Fi networks where
- * IPv6 is advertised by the router/extender but silently blackholed upstream (100% packet loss,
- * no ICMPv6 reject), gRPC hangs in `SYN-SENT` on the IPv6 address until Firestore's ~20-30s
- * channel watchdog calls `shutdownNow()`, then retries IPv6 in an infinite offline loop.
- *
- * How this fixes it permanently (and safely for IPv6-only cellular networks):
- * - If DNS returns only IPv4 or only IPv6 (e.g., IPv6-only 5G/NAT64), addresses are passed
- *   through untouched with zero overhead.
- * - If DNS returns BOTH IPv4 and IPv6, we race one TCP connect to each family in parallel
- *   (2.5s timeout), cache the winning family per active Android [Network] (60s TTL, cleared
- *   immediately on network changes), and place the winning family's addresses first so gRPC
- *   connects immediately while still keeping the other family as fallback.
+ * All behavior (mode, per-host wildcard overrides, probe timeout, cache TTL, fallback order,
+ * strict filtering, kill-switch to system DNS) is controlled by [NetworkPolicy], which OTA JS
+ * can update live via `platformCall("net.setPolicy", ...)` and persists across cold boots.
  */
 class HappyEyeballsDnsNameResolverProvider(
     private val delegate: NameResolverProvider,
     private val networkKeyProvider: () -> Long,
-    private val probeRunner: (InetSocketAddress, InetSocketAddress) -> PreferredFamily? = ::defaultRaceProbe,
+    private val probeRunner: (InetSocketAddress, InetSocketAddress) -> PreferredFamily? = { v4, v6 ->
+        defaultRaceProbe(v4, v6, currentPolicy.get().probeTimeoutMs)
+    },
     private val nowMs: () -> Long = System::currentTimeMillis,
+    private val policyProvider: () -> NetworkPolicy = { currentPolicy.get() },
 ) : NameResolverProvider() {
 
     enum class PreferredFamily {
@@ -79,6 +85,23 @@ class HappyEyeballsDnsNameResolverProvider(
         preferenceCache.clear()
     }
 
+    internal fun cacheSnapshot(now: Long = nowMs()): JSONArray {
+        val arr = JSONArray()
+        for ((k, v) in preferenceCache) {
+            val ttlLeft = v.expiresAtMs - now
+            if (ttlLeft > 0) {
+                arr.put(JSONObject().apply {
+                    put("host", k.host)
+                    put("port", k.port)
+                    put("networkHandle", k.networkHandle)
+                    put("family", v.family.name)
+                    put("ttlRemainingMs", ttlLeft)
+                })
+            }
+        }
+        return arr
+    }
+
     internal fun getCachedPreference(networkHandle: Long, host: String, port: Int): PreferredFamily? {
         val key = CacheKey(networkHandle, host, port)
         val entry = preferenceCache[key] ?: return null
@@ -89,10 +112,17 @@ class HappyEyeballsDnsNameResolverProvider(
         return entry.family
     }
 
-    internal fun cachePreference(networkHandle: Long, host: String, port: Int, family: PreferredFamily) {
+    internal fun cachePreference(
+        networkHandle: Long,
+        host: String,
+        port: Int,
+        family: PreferredFamily,
+        ttlMs: Long = policyProvider().cacheTtlMs,
+    ) {
+        if (ttlMs <= 0L) return
         preferenceCache[CacheKey(networkHandle, host, port)] = CacheEntry(
             family = family,
-            expiresAtMs = nowMs() + CACHE_TTL_MS,
+            expiresAtMs = nowMs() + ttlMs,
         )
     }
 
@@ -118,6 +148,41 @@ class HappyEyeballsDnsNameResolverProvider(
                 override fun onResult(resolutionResult: ResolutionResult) {
                     if (isShutdown.get()) return
                     val groups = resolutionResult.addresses
+                    val rawHost = targetUri.path?.removePrefix("/")?.ifBlank { inner.serviceAuthority }
+                        ?: inner.serviceAuthority
+                    val host = stripPort(rawHost)
+                    val policy = policyProvider()
+                    val mode = policy.modeForHost(host)
+
+                    when (mode) {
+                        IpFamilyMode.SYSTEM -> {
+                            statSystemBypass.incrementAndGet()
+                            listener.onResult(resolutionResult)
+                            return
+                        }
+                        IpFamilyMode.IPV4_FIRST -> {
+                            val reordered = reorderAddressGroups(groups, PreferredFamily.IPV4)
+                            listener.onResult(resolutionResult.toBuilder().setAddresses(reordered).build())
+                            return
+                        }
+                        IpFamilyMode.IPV6_FIRST -> {
+                            val reordered = reorderAddressGroups(groups, PreferredFamily.IPV6)
+                            listener.onResult(resolutionResult.toBuilder().setAddresses(reordered).build())
+                            return
+                        }
+                        IpFamilyMode.IPV4_ONLY -> {
+                            val filtered = filterAddressGroups(groups, PreferredFamily.IPV4, policy.strictFilter)
+                            listener.onResult(resolutionResult.toBuilder().setAddresses(filtered).build())
+                            return
+                        }
+                        IpFamilyMode.IPV6_ONLY -> {
+                            val filtered = filterAddressGroups(groups, PreferredFamily.IPV6, policy.strictFilter)
+                            listener.onResult(resolutionResult.toBuilder().setAddresses(filtered).build())
+                            return
+                        }
+                        IpFamilyMode.HAPPY_EYEBALLS -> Unit
+                    }
+
                     val dual = findDualStackPair(groups)
                     if (dual == null) {
                         listener.onResult(resolutionResult)
@@ -125,8 +190,6 @@ class HappyEyeballsDnsNameResolverProvider(
                     }
 
                     val (v4Addr, v6Addr) = dual
-                    val host = targetUri.path?.removePrefix("/")?.ifBlank { inner.serviceAuthority }
-                        ?: inner.serviceAuthority
                     val port = v4Addr.port
                     val netKey = networkKeyProvider()
 
@@ -144,7 +207,8 @@ class HappyEyeballsDnsNameResolverProvider(
                         if (isShutdown.get()) return@execute
 
                         if (winner != null) {
-                            cachePreference(netKey, host, port, winner)
+                            cachePreference(netKey, host, port, winner, policy.cacheTtlMs)
+                            if (winner == PreferredFamily.IPV4) statIpv4Wins.incrementAndGet() else statIpv6Wins.incrementAndGet()
                             val elapsed = (nowMs() - startMs).coerceAtLeast(0L)
                             runCatching {
                                 Log.i(TAG, "Happy Eyeballs [$host:$port] selected $winner in ${elapsed}ms")
@@ -152,9 +216,12 @@ class HappyEyeballsDnsNameResolverProvider(
                             val reordered = reorderAddressGroups(groups, winner)
                             listener.onResult(resolutionResult.toBuilder().setAddresses(reordered).build())
                         } else {
-                            // Both probes failed (e.g. genuinely offline) — do not cache; pass IPv4-first
-                            // so recovery attempts don't stall on blackholed IPv6 first.
-                            val fallback = reorderAddressGroups(groups, PreferredFamily.IPV4)
+                            statProbeFailures.incrementAndGet()
+                            val fallback = when (policy.fallbackOnProbeFailure) {
+                                NetworkPolicy.FALLBACK_IPV6_FIRST -> reorderAddressGroups(groups, PreferredFamily.IPV6)
+                                NetworkPolicy.FALLBACK_SYSTEM -> groups
+                                else -> reorderAddressGroups(groups, PreferredFamily.IPV4)
+                            }
                             listener.onResult(resolutionResult.toBuilder().setAddresses(fallback).build())
                         }
                     }
@@ -172,72 +239,190 @@ class HappyEyeballsDnsNameResolverProvider(
     companion object {
         private const val TAG = "HappyEyeballsDns"
         private const val SCHEME_DNS = "dns"
-        private const val PROBE_TIMEOUT_MS = 2_500
-        private const val CACHE_TTL_MS = 60_000L
+        internal const val PROBE_TIMEOUT_MS = NetworkPolicy.DEFAULT_PROBE_TIMEOUT_MS
+        internal const val CACHE_TTL_MS = NetworkPolicy.DEFAULT_CACHE_TTL_MS
 
         private val installed = AtomicBoolean(false)
+        private val activeNetHandle = AtomicReference<Long>(0L)
+        private val currentPolicy = AtomicReference<NetworkPolicy>(NetworkPolicy.DEFAULT)
+
+        @Volatile
+        private var grpcProviderRef: HappyEyeballsDnsNameResolverProvider? = null
+
+        @Volatile
+        private var okHttpDnsRef: HappyEyeballsOkHttpDns? = null
+
+        @Volatile
+        private var baseHttpClientRef: OkHttpClient? = null
+
+        internal val statIpv4Wins = AtomicLong(0L)
+        internal val statIpv6Wins = AtomicLong(0L)
+        internal val statProbeFailures = AtomicLong(0L)
+        internal val statSystemBypass = AtomicLong(0L)
 
         private val probeExecutor = Executors.newCachedThreadPool { r ->
             Thread(r, "pawparty-happy-eyeballs").apply { isDaemon = true }
         }
 
+        private fun getOrCreateOkHttpDns(): HappyEyeballsOkHttpDns {
+            okHttpDnsRef?.let { return it }
+            return synchronized(this) {
+                okHttpDnsRef ?: HappyEyeballsOkHttpDns(
+                    networkKeyProvider = { activeNetHandle.get() },
+                    policyProvider = { currentPolicy.get() },
+                ).also { okHttpDnsRef = it }
+            }
+        }
+
+        private fun getOrCreateBaseHttpClient(): OkHttpClient {
+            baseHttpClientRef?.let { return it }
+            return synchronized(this) {
+                baseHttpClientRef ?: OkHttpClient.Builder()
+                    .dns(getOrCreateOkHttpDns())
+                    .connectTimeout(currentPolicy.get().okHttpConnectTimeoutMs, TimeUnit.MILLISECONDS)
+                    .readTimeout(20_000L, TimeUnit.MILLISECONDS)
+                    .writeTimeout(20_000L, TimeUnit.MILLISECONDS)
+                    .build()
+                    .also { baseHttpClientRef = it }
+            }
+        }
+
         /**
-         * Installs the Happy Eyeballs DNS resolver into gRPC's default [NameResolverRegistry].
+         * Returns a lightweight derived [OkHttpClient] sharing the app's single connection pool,
+         * dispatcher, and OTA-configurable [HappyEyeballsOkHttpDns].
+         */
+        fun sharedHttpClient(
+            connectTimeoutMs: Long = currentPolicy.get().okHttpConnectTimeoutMs,
+            readTimeoutMs: Long = 20_000L,
+            writeTimeoutMs: Long = 20_000L,
+            followRedirects: Boolean = true,
+        ): OkHttpClient {
+            return getOrCreateBaseHttpClient().newBuilder()
+                .connectTimeout(connectTimeoutMs, TimeUnit.MILLISECONDS)
+                .readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
+                .writeTimeout(writeTimeoutMs, TimeUnit.MILLISECONDS)
+                .followRedirects(followRedirects)
+                .followSslRedirects(followRedirects)
+                .build()
+        }
+
+        fun getPolicy(): NetworkPolicy = currentPolicy.get()
+
+        /**
+         * Applies and persists a new [NetworkPolicy] (partial JSON patch or `{ "reset": true }`)
+         * from OTA JS, clearing all DNS caches so the new policy takes effect immediately.
+         */
+        fun updatePolicy(context: Context, patch: JSONObject): NetworkPolicy {
+            val next = NetworkPolicy.fromJson(patch, currentPolicy.get())
+            currentPolicy.set(next)
+            NetworkPolicy.savePersisted(context, next)
+            clearAllCaches()
+            runCatching {
+                Log.i(TAG, "Updated NetworkPolicy via OTA: ${next.toJson()}")
+            }
+            return next
+        }
+
+        fun clearAllCaches() {
+            grpcProviderRef?.clearCache()
+            okHttpDnsRef?.clearCache()
+        }
+
+        fun getDiagnosticsJson(): JSONObject = JSONObject().apply {
+            val now = System.currentTimeMillis()
+            put("installed", installed.get())
+            put("activeNetworkHandle", activeNetHandle.get())
+            put("policy", currentPolicy.get().toJson())
+            put("stats", JSONObject().apply {
+                put("ipv4Wins", statIpv4Wins.get())
+                put("ipv6Wins", statIpv6Wins.get())
+                put("probeFailures", statProbeFailures.get())
+                put("systemBypass", statSystemBypass.get())
+            })
+            put("grpcCache", grpcProviderRef?.cacheSnapshot(now) ?: JSONArray())
+            put("okHttpCache", okHttpDnsRef?.cacheSnapshot(now) ?: JSONArray())
+        }
+
+        /**
+         * Installs the unified OTA-configurable networking layer into:
+         * 1. gRPC's default [NameResolverRegistry] (Cloud Firestore),
+         * 2. React Native's [OkHttpClientProvider] (Fresco `<Image>` + JS `fetch()`), and
+         * 3. The shared native [OkHttpClient] used by all native HTTP callers.
+         * Loads any OTA-persisted [NetworkPolicy] before any network requests run.
          * Safe to call multiple times; only installs once per process.
          */
         fun install(context: Context) {
             if (!installed.compareAndSet(false, true)) return
             runCatching {
-                val registry = NameResolverRegistry.getDefaultRegistry()
-                val currentDelegate = registry.getProviderForScheme(SCHEME_DNS)
-                if (currentDelegate == null || currentDelegate is HappyEyeballsDnsNameResolverProvider) {
-                    return
-                }
-
                 val appCtx = context.applicationContext
+                val persisted = NetworkPolicy.loadPersisted(appCtx)
+                currentPolicy.set(persisted)
+
                 val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-                val activeNetHandle = AtomicReference<Long>(
+                activeNetHandle.set(
                     runCatching { cm?.activeNetwork?.networkHandle ?: 0L }.getOrDefault(0L)
                 )
 
-                val provider = HappyEyeballsDnsNameResolverProvider(
-                    delegate = currentDelegate,
-                    networkKeyProvider = { activeNetHandle.get() },
-                )
+                val okHttpDns = getOrCreateOkHttpDns()
+                getOrCreateBaseHttpClient()
+
+                OkHttpClientProvider.setOkHttpClientFactory {
+                    val connectTimeout = currentPolicy.get().okHttpConnectTimeoutMs
+                    OkHttpClientProvider.createClientBuilder()
+                        .dns(okHttpDns)
+                        .connectTimeout(connectTimeout, TimeUnit.MILLISECONDS)
+                        .build()
+                }
+                Log.i(TAG, "Installed HappyEyeballsOkHttpDns into React Native OkHttpClientProvider (mode=${persisted.mode.wireName}, connectTimeout=${persisted.okHttpConnectTimeoutMs}ms)")
+
+                val registry = NameResolverRegistry.getDefaultRegistry()
+                val currentDelegate = registry.getProviderForScheme(SCHEME_DNS)
+                val grpcProvider = if (
+                    currentDelegate != null &&
+                    currentDelegate !is HappyEyeballsDnsNameResolverProvider
+                ) {
+                    HappyEyeballsDnsNameResolverProvider(
+                        delegate = currentDelegate,
+                        networkKeyProvider = { activeNetHandle.get() },
+                        policyProvider = { currentPolicy.get() },
+                    ).also {
+                        grpcProviderRef = it
+                        registry.register(it)
+                        Log.i(TAG, "Installed HappyEyeballsDnsNameResolverProvider (priority=6, delegate=${currentDelegate.javaClass.simpleName})")
+                    }
+                } else {
+                    null
+                }
 
                 cm?.let { manager ->
                     runCatching {
                         manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                             override fun onAvailable(network: Network) {
                                 activeNetHandle.set(network.networkHandle)
-                                provider.clearCache()
+                                grpcProvider?.clearCache()
+                                okHttpDns.clearCache()
                             }
 
                             override fun onLost(network: Network) {
                                 activeNetHandle.set(0L)
-                                provider.clearCache()
+                                grpcProvider?.clearCache()
+                                okHttpDns.clearCache()
                             }
 
                             override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
                                 activeNetHandle.set(network.networkHandle)
-                                provider.clearCache()
+                                grpcProvider?.clearCache()
+                                okHttpDns.clearCache()
                             }
                         })
                     }
                 }
-
-                registry.register(provider)
-                Log.i(TAG, "Installed HappyEyeballsDnsNameResolverProvider (priority=6, delegate=${currentDelegate.javaClass.simpleName})")
             }.onFailure { err ->
                 installed.set(false)
-                runCatching { Log.w(TAG, "Failed to install HappyEyeballsDnsNameResolverProvider", err) }
+                runCatching { Log.w(TAG, "Failed to install HappyEyeballsDns", err) }
             }
         }
 
-        /**
-         * Returns the first `(Inet4Address, Inet6Address)` socket-address pair found across
-         * [groups], or `null` if the resolution result is single-stack (IPv4-only or IPv6-only).
-         */
         internal fun findDualStackPair(
             groups: List<EquivalentAddressGroup>,
         ): Pair<InetSocketAddress, InetSocketAddress>? {
@@ -260,11 +445,6 @@ class HappyEyeballsDnsNameResolverProvider(
             return null
         }
 
-        /**
-         * Reorders [groups] so all addresses matching [preferred] come first while preserving
-         * each [EquivalentAddressGroup]'s [io.grpc.Attributes] and keeping non-preferred addresses
-         * as fallback at the end.
-         */
         internal fun reorderAddressGroups(
             groups: List<EquivalentAddressGroup>,
             preferred: PreferredFamily,
@@ -298,15 +478,48 @@ class HappyEyeballsDnsNameResolverProvider(
             return if (primary.isEmpty()) groups else (primary + secondary)
         }
 
-        /**
-         * Races a TCP connect to [v4Addr] and [v6Addr] in parallel and returns whichever family
-         * establishes a connection first, immediately closing the losing socket so no threads or
-         * file descriptors hang in `SYN-SENT`.
-         */
+        internal fun filterAddressGroups(
+            groups: List<EquivalentAddressGroup>,
+            only: PreferredFamily,
+            strict: Boolean,
+        ): List<EquivalentAddressGroup> {
+            val matched = ArrayList<EquivalentAddressGroup>(groups.size)
+            for (group in groups) {
+                val addrs = group.addresses.filter { sa ->
+                    val addr = (sa as? InetSocketAddress)?.address
+                    when (only) {
+                        PreferredFamily.IPV4 -> addr is Inet4Address
+                        PreferredFamily.IPV6 -> addr is Inet6Address
+                    }
+                }
+                if (addrs.isNotEmpty()) {
+                    matched.add(EquivalentAddressGroup(addrs, group.attributes))
+                }
+            }
+            return if (matched.isNotEmpty() || strict) matched else groups
+        }
+
+        internal fun stripPort(authorityOrHost: String): String {
+            val s = authorityOrHost.trim()
+            if (s.startsWith("[")) {
+                val endBracket = s.indexOf(']')
+                if (endBracket > 1) return s.substring(1, endBracket)
+            }
+            val firstColon = s.indexOf(':')
+            val lastColon = s.lastIndexOf(':')
+            return if (firstColon > 0 && firstColon == lastColon) {
+                s.substring(0, firstColon)
+            } else {
+                s
+            }
+        }
+
         internal fun defaultRaceProbe(
             v4Addr: InetSocketAddress,
             v6Addr: InetSocketAddress,
+            timeoutMs: Int = PROBE_TIMEOUT_MS,
         ): PreferredFamily? {
+            val clampedTimeout = timeoutMs.coerceIn(250, 15_000)
             val winner = AtomicReference<PreferredFamily?>(null)
             val done = CountDownLatch(1)
             val finished = AtomicInteger(0)
@@ -316,10 +529,9 @@ class HappyEyeballsDnsNameResolverProvider(
             fun launchProbe(socket: Socket, otherSocket: Socket, addr: InetSocketAddress, family: PreferredFamily) {
                 probeExecutor.execute {
                     try {
-                        socket.connect(addr, PROBE_TIMEOUT_MS)
+                        socket.connect(addr, clampedTimeout)
                         if (winner.compareAndSet(null, family)) {
                             done.countDown()
-                            // Abort the losing socket immediately so it doesn't sit in SYN-SENT.
                             runCatching { otherSocket.close() }
                         }
                     } catch (_: Throwable) {
@@ -336,10 +548,150 @@ class HappyEyeballsDnsNameResolverProvider(
             launchProbe(v4Socket, v6Socket, v4Addr, PreferredFamily.IPV4)
             launchProbe(v6Socket, v4Socket, v6Addr, PreferredFamily.IPV6)
 
-            runCatching { done.await((PROBE_TIMEOUT_MS + 300).toLong(), TimeUnit.MILLISECONDS) }
+            runCatching { done.await((clampedTimeout + 300).toLong(), TimeUnit.MILLISECONDS) }
             runCatching { v4Socket.close() }
             runCatching { v6Socket.close() }
             return winner.get()
+        }
+    }
+}
+
+/**
+ * OTA-configurable Happy Eyeballs [okhttp3.Dns] wrapper shared by React Native's
+ * [OkHttpClientProvider] (Fresco `<Image>` + JS `fetch()`) and all native OkHttp callers.
+ */
+class HappyEyeballsOkHttpDns(
+    private val delegate: Dns = Dns.SYSTEM,
+    private val networkKeyProvider: () -> Long,
+    private val probeRunner: (InetSocketAddress, InetSocketAddress) -> HappyEyeballsDnsNameResolverProvider.PreferredFamily? = { v4, v6 ->
+        HappyEyeballsDnsNameResolverProvider.defaultRaceProbe(
+            v4,
+            v6,
+            HappyEyeballsDnsNameResolverProvider.getPolicy().probeTimeoutMs,
+        )
+    },
+    private val nowMs: () -> Long = System::currentTimeMillis,
+    private val policyProvider: () -> NetworkPolicy = { HappyEyeballsDnsNameResolverProvider.getPolicy() },
+) : Dns {
+
+    private data class HostKey(val networkHandle: Long, val host: String)
+    private data class CacheEntry(
+        val family: HappyEyeballsDnsNameResolverProvider.PreferredFamily,
+        val expiresAtMs: Long,
+    )
+
+    private val preferenceCache = ConcurrentHashMap<HostKey, CacheEntry>()
+    private val inFlightProbes = ConcurrentHashMap<HostKey, CompletableFuture<HappyEyeballsDnsNameResolverProvider.PreferredFamily?>>()
+
+    fun clearCache() {
+        preferenceCache.clear()
+    }
+
+    internal fun cacheSnapshot(now: Long = nowMs()): JSONArray {
+        val arr = JSONArray()
+        for ((k, v) in preferenceCache) {
+            val ttlLeft = v.expiresAtMs - now
+            if (ttlLeft > 0) {
+                arr.put(JSONObject().apply {
+                    put("host", k.host)
+                    put("networkHandle", k.networkHandle)
+                    put("family", v.family.name)
+                    put("ttlRemainingMs", ttlLeft)
+                })
+            }
+        }
+        return arr
+    }
+
+    override fun lookup(hostname: String): List<InetAddress> {
+        val addrs = delegate.lookup(hostname)
+        if (addrs.isEmpty()) return addrs
+
+        val policy = policyProvider()
+        val mode = policy.modeForHost(hostname)
+        if (mode == IpFamilyMode.SYSTEM) {
+            HappyEyeballsDnsNameResolverProvider.statSystemBypass.incrementAndGet()
+            return addrs
+        }
+
+        val v4 = addrs.filterIsInstance<Inet4Address>()
+        val v6 = addrs.filterIsInstance<Inet6Address>()
+
+        return when (mode) {
+            IpFamilyMode.IPV4_FIRST -> if (v4.isEmpty()) addrs else v4 + v6
+            IpFamilyMode.IPV6_FIRST -> if (v6.isEmpty()) addrs else v6 + v4
+            IpFamilyMode.IPV4_ONLY -> if (v4.isNotEmpty() || policy.strictFilter) v4 else addrs
+            IpFamilyMode.IPV6_ONLY -> if (v6.isNotEmpty() || policy.strictFilter) v6 else addrs
+            IpFamilyMode.SYSTEM -> addrs
+            IpFamilyMode.HAPPY_EYEBALLS -> {
+                if (v4.isEmpty() || v6.isEmpty()) return addrs
+                val key = HostKey(networkKeyProvider(), hostname.lowercase(Locale.US))
+                val cached = preferenceCache[key]?.let { entry ->
+                    if (nowMs() <= entry.expiresAtMs) {
+                        entry.family
+                    } else {
+                        preferenceCache.remove(key, entry)
+                        null
+                    }
+                }
+                val winner = cached ?: coalesceProbe(key, v4.first(), v6.first(), policy)
+                when (winner) {
+                    HappyEyeballsDnsNameResolverProvider.PreferredFamily.IPV4 -> v4 + v6
+                    HappyEyeballsDnsNameResolverProvider.PreferredFamily.IPV6 -> v6 + v4
+                    null -> when (policy.fallbackOnProbeFailure) {
+                        NetworkPolicy.FALLBACK_IPV4_FIRST -> v4 + v6
+                        NetworkPolicy.FALLBACK_IPV6_FIRST -> v6 + v4
+                        else -> addrs
+                    }
+                }
+            }
+        }
+    }
+
+    private fun coalesceProbe(
+        key: HostKey,
+        firstV4: Inet4Address,
+        firstV6: Inet6Address,
+        policy: NetworkPolicy,
+    ): HappyEyeballsDnsNameResolverProvider.PreferredFamily? {
+        val mine = CompletableFuture<HappyEyeballsDnsNameResolverProvider.PreferredFamily?>()
+        val existing = inFlightProbes.putIfAbsent(key, mine)
+        if (existing != null) {
+            return runCatching {
+                existing.get(
+                    (policy.probeTimeoutMs + 500).toLong(),
+                    TimeUnit.MILLISECONDS,
+                )
+            }.getOrNull()
+        }
+        return try {
+            val res = probeRunner(
+                InetSocketAddress(firstV4, 443),
+                InetSocketAddress(firstV6, 443),
+            )
+            if (res != null) {
+                if (res == HappyEyeballsDnsNameResolverProvider.PreferredFamily.IPV4) {
+                    HappyEyeballsDnsNameResolverProvider.statIpv4Wins.incrementAndGet()
+                } else {
+                    HappyEyeballsDnsNameResolverProvider.statIpv6Wins.incrementAndGet()
+                }
+                if (policy.cacheTtlMs > 0L) {
+                    preferenceCache[key] = CacheEntry(
+                        res,
+                        nowMs() + policy.cacheTtlMs,
+                    )
+                }
+            } else {
+                HappyEyeballsDnsNameResolverProvider.statProbeFailures.incrementAndGet()
+            }
+            mine.complete(res)
+            res
+        } catch (_: Throwable) {
+            HappyEyeballsDnsNameResolverProvider.statProbeFailures.incrementAndGet()
+            mine.complete(null)
+            null
+        } finally {
+            inFlightProbes.remove(key, mine)
         }
     }
 }

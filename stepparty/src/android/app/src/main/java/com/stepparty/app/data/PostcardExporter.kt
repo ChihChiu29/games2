@@ -17,12 +17,12 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
+import com.stepparty.app.net.HappyEyeballsDnsNameResolverProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * Renders any PawParty postcard (friend photo or 5♥ pet souvenir) with its banner frame,
@@ -285,15 +285,15 @@ object PostcardExporter {
     }
 
     private fun downloadBitmap(urlStr: String): Bitmap? = runCatching {
-        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8_000
-            readTimeout = 10_000
-        }
-        try {
-            if (conn.responseCode !in 200..299) return@runCatching null
-            conn.inputStream.use { BitmapFactory.decodeStream(it) }
-        } finally {
-            conn.disconnect()
+        val client = HappyEyeballsDnsNameResolverProvider.sharedHttpClient(
+            connectTimeoutMs = 8_000L,
+            readTimeoutMs = 10_000L,
+            followRedirects = true,
+        )
+        val req = Request.Builder().url(urlStr).get().build()
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@runCatching null
+            resp.body?.byteStream()?.use { BitmapFactory.decodeStream(it) }
         }
     }.getOrNull()
 

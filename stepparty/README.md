@@ -27,6 +27,18 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **APK v4.43 (`versionCode=107`) + Content v1.121 (QA Hardening + Instant-Stop Pet Cheering Animation):**
+  - **Pet cheering & poke screens (`PetCareDialog.tsx`, `FriendVisitDialog.tsx`, `petCareStore.ts`):** All rapid/queued taps are 100% counted immediately (ref-backed pat counter in `FriendVisitDialog`, 0ms local overlay + debounced/flush-on-close native `pokePet` queue in `petCareStore` to avoid mid-tap bridge re-render storms), while the cheer-up bounce & floating heart animations stop immediately once the user stops clicking (220ms idle cutoff, completion stop on 3/3 cheer or cap/max hearts, and clean teardown on close).
+  - **APK v4.42 QA fixes:** Stripped `:port` from gRPC target URIs before `NetworkPolicy.modeForHost` wildcard/exact matching (`HappyEyeballsDnsNameResolverProvider.stripPort`), switched `PawPartyNotificationHelper.resolveOtaTemplate` to `contentOrNull` so `JsonNull` never renders literal `"null"`, preserved omitted quiet-hour bounds in `sync.configure` partial patches, and used `Locale.US` for OkHttp DNS cache keys.
+- **APK v4.42 (`versionCode=106`) (Unified OTA-Configurable Network + Shell Control Layer):**
+  - Added `NetworkPolicy` (persisted in `SharedPreferences` across cold boots) + `HappyEyeballsOkHttpDns` + `HappyEyeballsDnsNameResolverProvider.sharedHttpClient(...)`, unifying **all 3 native network stacks** under one OTA-controllable IPv4/IPv6 policy: (1) gRPC Cloud Firestore, (2) React Native `OkHttpClientProvider` (Fresco `<Image>` + JS `fetch()`), and (3) all 6 native HTTP callers (`OtaBundleManager`, `AppUpdater`, `PostcardExporter`, `PawPartyWidgetStore`, `GenericPlatformBridge`, `FirebaseRepository.triggerPushRelay` — zero remaining `HttpURLConnection` callers).
+  - Exposed full OTA-controllable native shell RPCs via `GenericPlatformBridge.platformCall` (and typed helpers in `platformBridge.ts`):
+    - **Network:** `net.getPolicy`, `net.setPolicy`, `net.clearDnsCache`, `net.diagnostics` (global + wildcard per-host IPv4/IPv6 modes, probe timeout, cache TTL, fallback, kill-switch).
+    - **Image cache (Fresco):** `img.clearCache` (all/memory/disk/single URL), `img.prefetch`, `img.stats`.
+    - **Background sync:** `sync.getConfig`, `sync.configure` (enabled, interval, quiet hours), `sync.triggerNow`.
+    - **OTA updater:** `ota.getConfig`, `ota.configure` (HTTPS-only manifest URL override/reset), `ota.rollback`.
+    - **Background FCM copy:** `notify.getTemplates`, `notify.setTemplates` (OTA-persisted localized `{fromName}`/`{preview}` templates for killed-app FCM pushes).
+  - Fixes blank remote monthly banner sprites (`2027-01` etc. from `raw.githubusercontent.com`) and hanging HTTP/OTA/image requests on dual-stack Wi-Fi networks with blackholed IPv6.
 - **APK v4.41 (`versionCode=105`) + Content v1.120 (QA Hardening for Native + JS Perf Overhaul):**
   - Fixed `PawSvgViewManager` LRU-eviction/re-attach recovery (`lastRequestedKey` cleared on success and `onAttachedToWindow`), collision-free `tintColor` cache key, and in-flight coalescing for oversized SVG parsing.
   - Fixed `PawSpriteViewManager` hidden-tab clock pausing (`isShown` instead of `visibility == VISIBLE`) and reserved 2dp top bounce headroom to prevent frame-2 top-edge clipping.

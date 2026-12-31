@@ -25,10 +25,14 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
   const notify = useNotify();
   const dialog = useDialog();
   const [pats, setPats] = useState(0);
+  const patsRef = useRef(0);
+  const cheeredTriggeredRef = useRef(false);
   const [cheeredLocal, setCheeredLocal] = useState(false);
   const otaCheeredIds = useOtaCheeredIds();
   const optimistic = useOptimisticOverlay(state.profile.roomId || '');
   const pokeScale = useRef(new Animated.Value(1)).current;
+  const bounceAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+  const stopAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -52,14 +56,49 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
   const votedByMe = kickInfo?.votedByMe ?? false;
   const targetPats = 3;
 
+  const stopCheerAnimation = () => {
+    if (stopAnimTimerRef.current) {
+      clearTimeout(stopAnimTimerRef.current);
+      stopAnimTimerRef.current = null;
+    }
+    if (bounceAnimRef.current) {
+      bounceAnimRef.current.stop();
+      bounceAnimRef.current = null;
+    }
+    pokeScale.setValue(1);
+  };
+
+  useEffect(() => {
+    return () => {
+      stopCheerAnimation();
+    };
+  }, []);
+
   const triggerBounce = () => {
-    pokeScale.setValue(0.86);
-    Animated.spring(pokeScale, {
+    if (stopAnimTimerRef.current) {
+      clearTimeout(stopAnimTimerRef.current);
+      stopAnimTimerRef.current = null;
+    }
+    if (bounceAnimRef.current) {
+      bounceAnimRef.current.stop();
+      bounceAnimRef.current = null;
+    }
+    pokeScale.setValue(0.88);
+    const bounce = Animated.timing(pokeScale, {
       toValue: 1,
-      friction: 4,
-      tension: 160,
+      duration: 150,
       useNativeDriver: true,
-    }).start();
+    });
+    bounceAnimRef.current = bounce;
+    bounce.start(({ finished }) => {
+      if (finished && bounceAnimRef.current === bounce) {
+        bounceAnimRef.current = null;
+      }
+    });
+    // Stop cheer-up animation immediately once the user stops clicking (220ms idle)
+    stopAnimTimerRef.current = setTimeout(() => {
+      stopCheerAnimation();
+    }, 220);
   };
 
   return (
@@ -141,18 +180,24 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
         style={{ marginVertical: 12, alignItems: 'center' }}
         activeOpacity={0.85}
         onPress={() => {
-          triggerBounce();
-          // Already cheered today — silent bounce only, no toast spam
-          if (alreadyCheered) return;
+          // Already cheered today — silent snappy bounce only, no toast spam
+          if (alreadyCheered || cheeredTriggeredRef.current) {
+            triggerBounce();
+            return;
+          }
           const cute = isZh
             ? ['💖 摸摸頭！好開心～', '✨ 搖尾巴中～', '🐾 加油加油！']
             : lang === 'ko'
               ? ['💖 쓰담쓰담! 신나요~', '✨ 꼬리 살랑살랑~', '🐾 화이팅!']
               : ['💖 Pat pat! So happy~', '✨ Wagging happily~', '🐾 You got this!'];
-          const next = pats + 1;
+          // Use ref counter so rapidly queued taps are all counted without stale-state drops
+          const next = patsRef.current + 1;
+          patsRef.current = next;
           setPats(next);
           if (next >= targetPats) {
+            cheeredTriggeredRef.current = true;
             setCheeredLocal(true);
+            stopCheerAnimation();
             OptimisticSync.enqueueCheer(state, friend.userId, friend.displayName);
             notify.toast(
               state.isOffline
@@ -162,6 +207,7 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
               2000,
             );
           } else {
+            triggerBounce();
             notify.toast(`${cute[next % cute.length]} (${next}/${targetPats})`, 'info', 1200);
           }
         }}

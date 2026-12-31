@@ -168,19 +168,25 @@ class FirebaseRepository(private val context: Context) {
         }.toString()
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
-                val conn = java.net.URL(relayUrl).openConnection() as java.net.HttpURLConnection
-                try {
-                    conn.requestMethod = "POST"
-                    conn.connectTimeout = 5000
-                    conn.readTimeout = 5000
-                    conn.doOutput = true
-                    conn.setRequestProperty("Authorization", "Bearer $idToken")
-                    conn.setRequestProperty("Content-Type", "application/json")
-                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                    conn.responseCode
-                } finally {
-                    conn.disconnect()
+                val client = com.stepparty.app.net.HappyEyeballsDnsNameResolverProvider.sharedHttpClient(
+                    connectTimeoutMs = 5_000L,
+                    readTimeoutMs = 5_000L,
+                    writeTimeoutMs = 5_000L,
+                    followRedirects = true,
+                )
+                val mediaType = with(okhttp3.MediaType.Companion) {
+                    "application/json; charset=utf-8".toMediaType()
                 }
+                val body = with(okhttp3.RequestBody.Companion) {
+                    payload.toRequestBody(mediaType)
+                }
+                val req = okhttp3.Request.Builder()
+                    .url(relayUrl)
+                    .header("Authorization", "Bearer $idToken")
+                    .header("Content-Type", "application/json")
+                    .post(body)
+                    .build()
+                client.newCall(req).execute().use { it.code }
             }
         }
     }

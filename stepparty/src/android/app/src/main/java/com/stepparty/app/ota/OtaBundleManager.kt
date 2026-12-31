@@ -8,9 +8,10 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import com.stepparty.app.net.HappyEyeballsDnsNameResolverProvider
+import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
@@ -43,6 +44,7 @@ object OtaBundleManager {
     private const val KEY_ACTIVE_VERSION = "active_bundle_version"
     private const val KEY_ACTIVE_NATIVE_CODE = "active_native_version_code"
     private const val KEY_BOOT_FAILURES = "pending_boot_failures"
+    private const val KEY_MANIFEST_URL = "custom_manifest_url"
     private const val MAX_CRASH_ATTEMPTS = 3
     private const val MAX_BUNDLE_BYTES = 15 * 1024 * 1024 // 15 MB safety cap
     private const val OTA_SUBDIR = "ota/v4"
@@ -127,13 +129,36 @@ object OtaBundleManager {
             .commit()
     }
 
+    fun getManifestUrl(context: Context): String {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val saved = prefs.getString(KEY_MANIFEST_URL, null)?.trim()
+        return if (!saved.isNullOrBlank() && saved.startsWith("https://", ignoreCase = true)) {
+            saved
+        } else {
+            DEFAULT_MANIFEST_URL
+        }
+    }
+
+    /** Overrides the OTA manifest URL (HTTPS-only), or resets to [DEFAULT_MANIFEST_URL] if blank/null. */
+    fun setManifestUrl(context: Context, url: String?): String {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val clean = url?.trim().orEmpty()
+        if (clean.isEmpty()) {
+            prefs.edit().remove(KEY_MANIFEST_URL).apply()
+            return DEFAULT_MANIFEST_URL
+        }
+        require(clean.startsWith("https://", ignoreCase = true)) { "OTA manifest URL must use HTTPS" }
+        prefs.edit().putString(KEY_MANIFEST_URL, clean).apply()
+        return clean
+    }
+
     /**
      * Checks `manifest.json` ONLY — never downloads or stages the JS bundle.
      * Used to show a "new update available" banner without auto-updating.
      */
     suspend fun checkAvailableUpdate(
         context: Context,
-        manifestUrl: String = DEFAULT_MANIFEST_URL,
+        manifestUrl: String = getManifestUrl(context),
     ): OtaCheckResult = withContext(Dispatchers.IO) {
         val currentVersion = getActiveBundleVersion(context)
         val manifestText = httpGetText(manifestUrl)
@@ -176,7 +201,7 @@ object OtaBundleManager {
 
     suspend fun checkAndDownloadUpdate(
         context: Context,
-        manifestUrl: String = DEFAULT_MANIFEST_URL,
+        manifestUrl: String = getManifestUrl(context),
     ): OtaCheckResult = withContext(Dispatchers.IO) {
         val currentVersion = getActiveBundleVersion(context)
         val manifestText = httpGetText(manifestUrl)
@@ -316,31 +341,36 @@ object OtaBundleManager {
         httpGetBytes(cacheBust(urlStr))?.toString(Charsets.UTF_8)
 
     private fun httpGetBytes(urlStr: String): ByteArray? = runCatching {
+        val client = HappyEyeballsDnsNameResolverProvider.sharedHttpClient(
+            connectTimeoutMs = 10_000L,
+            readTimeoutMs = 20_000L,
+            followRedirects = false,
+        )
         var currentUrl = urlStr
         var redirects = 0
         while (redirects < 6) {
             if (!currentUrl.startsWith("https://", ignoreCase = true)) return@runCatching null
-            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10_000
-                readTimeout = 20_000
-                instanceFollowRedirects = false
-                setRequestProperty("Cache-Control", "no-cache")
-            }
-            try {
-                val code = conn.responseCode
+            val req = Request.Builder()
+                .url(currentUrl)
+                .header("Cache-Control", "no-cache")
+                .get()
+                .build()
+            client.newCall(req).execute().use { resp ->
+                val code = resp.code
                 if (code in 300..399) {
-                    val loc = conn.getHeaderField("Location") ?: return@runCatching null
+                    val loc = resp.header("Location") ?: return@runCatching null
                     val nextUrl = URL(URL(currentUrl), loc).toString()
                     if (!nextUrl.startsWith("https://", ignoreCase = true)) return@runCatching null
                     currentUrl = nextUrl
                     redirects++
-                    continue
+                    return@use
                 }
                 if (code !in 200..299) return@runCatching null
+                val body = resp.body ?: return@runCatching null
                 val out = java.io.ByteArrayOutputStream()
                 val buf = ByteArray(16 * 1024)
                 var total = 0
-                conn.inputStream.use { input ->
+                body.byteStream().use { input ->
                     while (true) {
                         val n = input.read(buf)
                         if (n <= 0) break
@@ -350,8 +380,6 @@ object OtaBundleManager {
                     }
                 }
                 return@runCatching out.toByteArray()
-            } finally {
-                conn.disconnect()
             }
         }
         null

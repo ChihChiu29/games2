@@ -17,6 +17,7 @@ import com.stepparty.app.R
 import com.stepparty.app.data.Postcard
 import com.stepparty.app.data.SocialEvent
 import com.stepparty.app.ui.theme.AppLanguage
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * Unified Android OS Notification helper ($0 Spark Tier — Hybrid Push + 15-min WorkManager).
@@ -149,6 +150,55 @@ object PawPartyNotificationHelper {
         }
     }
 
+    /**
+     * Persists OTA-configurable FCM notification templates (JSON map of
+     * `{ "<type>": { "<lang>": { "title": "...", "body": "..." } } }`) supporting `{fromName}` and
+     * `{preview}` placeholders so killed-app push copy can be updated via OTA with zero APK rebuilds.
+     */
+    fun setFcmTemplatesJson(context: Context, templatesJson: String?) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (templatesJson.isNullOrBlank()) {
+            prefs.edit().remove("fcm_templates_json").apply()
+        } else {
+            prefs.edit().putString("fcm_templates_json", templatesJson).apply()
+        }
+    }
+
+    fun getFcmTemplatesJson(context: Context): String {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString("fcm_templates_json", "{}") ?: "{}"
+    }
+
+    internal fun resolveOtaTemplate(
+        templatesJson: String?,
+        type: String,
+        language: AppLanguage,
+        fromName: String,
+        preview: String,
+    ): Pair<String, String>? {
+        if (templatesJson.isNullOrBlank() || templatesJson == "{}") return null
+        return runCatching {
+            val root = kotlinx.serialization.json.Json.parseToJsonElement(templatesJson)
+            val rootObj = root as? kotlinx.serialization.json.JsonObject ?: return@runCatching null
+            val byType = rootObj[type] as? kotlinx.serialization.json.JsonObject ?: return@runCatching null
+            val langKey = when (language) {
+                AppLanguage.ZH -> "zh"
+                AppLanguage.KO -> "ko"
+                AppLanguage.EN -> "en"
+            }
+            val entry = (byType[langKey] as? kotlinx.serialization.json.JsonObject)
+                ?: (byType["en"] as? kotlinx.serialization.json.JsonObject)
+                ?: return@runCatching null
+            val rawTitle = (entry["title"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+            if (rawTitle.isEmpty()) return@runCatching null
+            val rawBody = (entry["body"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+            val title = rawTitle.replace("{fromName}", fromName).replace("{preview}", preview)
+            val body = rawBody.replace("{fromName}", fromName).replace("{preview}", preview)
+                .ifBlank { preview }
+            title to body
+        }.getOrNull()
+    }
+
     /** Handles incoming high-priority FCM push payloads with shared local deduplication. */
     fun notifyFromFcmPayload(
         context: Context,
@@ -165,8 +215,15 @@ object PawPartyNotificationHelper {
         val dedupKey = "$dedupPrefix:$eventId"
         if (!canPost(context) || !markIfNew(context, dedupKey)) return
         ensureChannels(context)
+        val otaOverride = if (customTitle.isNullOrBlank()) {
+            resolveOtaTemplate(getFcmTemplatesJson(context), type, language, fromName, preview)
+        } else {
+            null
+        }
         val (title, body) = if (!customTitle.isNullOrBlank()) {
             customTitle to (customBody?.ifBlank { preview } ?: preview)
+        } else if (otaOverride != null) {
+            otaOverride
         } else when (type) {
             "postcard" -> when (language) {
                 AppLanguage.ZH -> "✉️ 收到來自 $fromName 的明信片！" to preview.ifBlank { "點擊打開爪步派對拆開明信片吧 🐾" }

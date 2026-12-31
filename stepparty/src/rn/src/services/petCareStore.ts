@@ -33,6 +33,45 @@ let hydrated = false;
 let hydrating = false;
 let version = 0;
 const listeners = new Set<() => void>();
+const pendingNativePokes: Record<string, number> = {};
+let pokeFlushTimer: ReturnType<typeof setTimeout> | null = null;
+const POKE_NATIVE_FLUSH_MS = 260;
+
+/**
+ * Flush any queued native pokePet() calls so every counted tap is persisted to
+ * Kotlin/Firestore without causing a full-state bridge re-render storm mid-tap.
+ */
+export function flushPendingPokes(petId?: string): void {
+  if (pokeFlushTimer && !petId) {
+    clearTimeout(pokeFlushTimer);
+    pokeFlushTimer = null;
+  }
+  const ids = petId
+    ? pendingNativePokes[petId]
+      ? [petId]
+      : []
+    : Object.keys(pendingNativePokes);
+  for (const id of ids) {
+    const count = pendingNativePokes[id] ?? 0;
+    if (count <= 0) continue;
+    delete pendingNativePokes[id];
+    for (let i = 0; i < count; i++) {
+      PawPartyBridge.pokePet(id);
+    }
+  }
+  if (pokeFlushTimer && Object.keys(pendingNativePokes).length === 0) {
+    clearTimeout(pokeFlushTimer);
+    pokeFlushTimer = null;
+  }
+}
+
+function schedulePokeFlush(): void {
+  if (pokeFlushTimer) clearTimeout(pokeFlushTimer);
+  pokeFlushTimer = setTimeout(() => {
+    pokeFlushTimer = null;
+    flushPendingPokes();
+  }, POKE_NATIVE_FLUSH_MS);
+}
 
 function notifyAll() {
   version += 1;
@@ -264,8 +303,9 @@ export function pokePetUnified(
   notifyAll();
   persistSoon();
 
-  // Fire native persistence in background (never blocks UI)
-  PawPartyBridge.pokePet(petId);
+  // Queue native persistence so rapid taps count 100% immediately without mid-tap bridge storms
+  pendingNativePokes[petId] = (pendingNativePokes[petId] ?? 0) + 1;
+  schedulePokeFlush();
 
   return {
     gained,
@@ -326,6 +366,8 @@ export function feedPetUnified(
   notifyAll();
   persistSoon();
 
+  // Flush any queued pokes first so native ordering matches local overlay
+  flushPendingPokes(petId);
   // Fire native persistence in background (never blocks UI)
   PawPartyBridge.feedPet(petId, foodId);
 

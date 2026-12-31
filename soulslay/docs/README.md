@@ -38,6 +38,9 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.67 (Wave 3 Cardboard Art — +53 Cards: Silent, Watcher & Shared, 213/215 Done)
+- **True Physical Layered Cardboard Card Art (`src/public/art/card_*.webp`):** Converted 53 more cards (`card_si_flechettes` through `card_watcher_wrath`, including all remaining Silent, shared, and nearly all Watcher cards) to the dark layered papercraft shadowbox diorama style (`213/215` cards done, `407` total assets converted, only `card_watcher_divinity` and `card_wither_hex` remaining in Wave 3).
+
 ### Content v4.2.66 (Click-Enemy Full Inspection Popover: Enemy Info, Intent & Statuses)
 - **Click Enemy Body to Inspect (`CombatScreen.tsx`):** Clicking or tapping an enemy directly (when no card is selected) now opens the unified `InspectPopover` — matching the intent badge click, while preserving card targeting when a card is selected.
 - **Unified Enemy Details (`glossary.ts`, `OverlayScreens.tsx`, `styles.css`):** Both clicking the enemy and clicking its intent badge now show the enemy's standee art, tier/HP/Block vital bar, full intent explanation, all active status effects with stacks and descriptions, and any droppable spoil cards.

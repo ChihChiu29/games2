@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>⛩️ 2027-01 Banner Preview — Hatsumode &amp; Winter Onsen</title>
+<style>
+  :root {
+    --bg: #f6f2ea;
+    --card: #ffffff;
+    --ink: #2b2420;
+    --muted: #766b63;
+    --border: #e6ddd2;
+    --sprite-bg: #96E18C;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "Noto Sans KR", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    padding: 24px 20px 64px;
+  }
+  .wrap { max-width: 1360px; margin: 0 auto; }
+  header {
+    background: linear-gradient(135deg, #b8292f 0%, #7d1a24 55%, #2b2539 100%);
+    color: #fffaf2;
+    border-radius: 20px;
+    padding: 24px 28px;
+    box-shadow: 0 10px 28px rgba(43, 36, 32, 0.14);
+    margin-bottom: 20px;
+  }
+  header h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: 0.2px; }
+  .subtitles { opacity: 0.92; font-size: 15px; display: flex; flex-wrap: wrap; gap: 14px; }
+  .meta-row {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .meta-pill {
+    background: rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 16px;
+    margin-bottom: 22px;
+    position: sticky;
+    top: 10px;
+    z-index: 20;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+  }
+  .ctrl-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+  .ctrl-label { font-weight: 600; color: var(--muted); margin-right: 4px; }
+  button.chip {
+    border: 1px solid var(--border);
+    background: #faf7f2;
+    color: var(--ink);
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.15s ease;
+  }
+  button.chip:hover { background: #efe8de; }
+  button.chip.active {
+    background: #2b2420;
+    color: #fff;
+    border-color: #2b2420;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 18px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 4px 14px rgba(43, 36, 32, 0.06);
+    display: flex;
+    flex-direction: column;
+  }
+  .card-head {
+    padding: 14px 16px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .names h2 { margin: 0; font-size: 17px; }
+  .names .alt { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .names .id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #9a8f86; margin-top: 3px; }
+  .badge {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .rarity-legend { background: linear-gradient(135deg, #ffd464, #ff9f43); color: #472500; }
+  .rarity-epic   { background: linear-gradient(135deg, #d7b4ff, #a367f0); color: #2d0d54; }
+  .rarity-rare   { background: linear-gradient(135deg, #9ed8ff, #4fa4f4); color: #0b2d52; }
+  .rarity-common { background: #e8e2da; color: #544b44; }
+  .sprite-row {
+    display: grid;
+    grid-template-columns: 1fr 96px;
+    gap: 10px;
+    padding: 0 16px 12px;
+  }
+  .stage {
+    border-radius: 14px;
+    background: var(--sprite-bg);
+    height: 170px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(0,0,0,0.06);
+  }
+  .stage.checker {
+    background-image:
+      linear-gradient(45deg, #d9d9d9 25%, transparent 25%),
+      linear-gradient(-45deg, #d9d9d9 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #d9d9d9 75%),
+      linear-gradient(-45deg, transparent 75%, #d9d9d9 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+    background-color: #f3f3f3;
+  }
+  .stage img {
+    width: 144px;
+    height: 144px;
+    object-fit: contain;
+    image-rendering: auto;
+  }
+  .frame-tag {
+    position: absolute;
+    bottom: 6px;
+    right: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(0, 0, 0, 0.45);
+    color: #fff;
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+  .frames-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .mini-frame {
+    flex: 1;
+    border-radius: 10px;
+    background: var(--sprite-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    border: 1px solid rgba(0,0,0,0.06);
+  }
+  .mini-frame.checker {
+    background-image:
+      linear-gradient(45deg, #d9d9d9 25%, transparent 25%),
+      linear-gradient(-45deg, #d9d9d9 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #d9d9d9 75%),
+      linear-gradient(-45deg, transparent 75%, #d9d9d9 75%);
+    background-size: 12px 12px;
+    background-position: 0 0, 0 6px, 6px -6px, -6px 0px;
+    background-color: #f3f3f3;
+  }
+  .mini-frame img { width: 68px; height: 68px; object-fit: contain; }
+  .mini-frame span {
+    position: absolute;
+    top: 3px;
+    left: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    color: rgba(0,0,0,0.55);
+  }
+  .postcard-wrap {
+    padding: 0 16px 16px;
+  }
+  .postcard-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .postcard-img {
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    cursor: zoom-in;
+    display: block;
+    transition: transform 0.15s ease;
+  }
+  .postcard-img:hover { transform: scale(1.01); }
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(18, 15, 14, 0.85);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    z-index: 100;
+    cursor: zoom-out;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox-inner {
+    max-width: 960px;
+    width: 100%;
+    text-align: center;
+  }
+  .lightbox img {
+    max-width: 100%;
+    max-height: 80vh;
+    border-radius: 16px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  }
+  .lightbox-cap {
+    color: #fff;
+    margin-top: 12px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>⛩️ 2027-01 Banner Preview — Hatsumode &amp; Winter Onsen</h1>
+    <div class="subtitles">
+      <span>🇹🇼 新年參拜・雪見溫泉</span>
+      <span>🇰🇷 신년 참배 &amp; 설경 온천</span>
+    </div>
+    <div class="meta-row">
+      <span class="meta-pill">12 Pets (4 Common · 4 Rare · 2 Epic · 2 Legend)</span>
+      <span class="meta-pill">10,000 steps / draw · Pity: 3</span>
+      <span class="meta-pill">Scheduled Live: 2027-01-01 00:00 Taiwan Time</span>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="ctrl-group">
+      <span class="ctrl-label">Rarity:</span>
+      <button class="chip active" data-filter="all">All (12)</button>
+      <button class="chip" data-filter="legend">Legend (2)</button>
+      <button class="chip" data-filter="epic">Epic (2)</button>
+      <button class="chip" data-filter="rare">Rare (4)</button>
+      <button class="chip" data-filter="common">Common (4)</button>
+    </div>
+
+    <div class="ctrl-group">
+      <span class="ctrl-label">Sprite BG:</span>
+      <button class="chip active" data-bg="#96E18C">Lawn (#96E18C)</button>
+      <button class="chip" data-bg="#FFF9F0">Cream</button>
+      <button class="chip" data-bg="#1E2230">Night</button>
+      <button class="chip" data-bg="checker">Alpha Grid</button>
+    </div>
+
+    <div class="ctrl-group">
+      <button class="chip" id="toggleAnim">⏸ Pause Anim</button>
+      <label style="font-size:12px;color:var(--muted);">
+        Speed: <input type="range" id="speedRange" min="120" max="600" step="20" value="280" style="vertical-align:middle;" />
+        <span id="speedVal">280ms</span>
+      </label>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="lightbox" id="lightbox">
+  <div class="lightbox-inner">
+    <img id="lbImg" src="" alt="" />
+    <div class="lightbox-cap" id="lbCap"></div>
+  </div>
+</div>
+
+<script>
+const SKINS = [
+  { id: "onsen_snow_dragon",  nameEn: "Hot-Spring Snow Dragon", nameZh: "雪見湯龍",   nameKo: "설경 온천용",     rarity: "legend", weight: 3 },
+  { id: "onsen_snow_crane",   nameEn: "Snow Red-Crowned Crane", nameZh: "雪鶴仙子",   nameKo: "눈두루미 선녀",   rarity: "legend", weight: 3 },
+  { id: "onsen_kitsune_miko", nameEn: "Shrine Kitsune",         nameZh: "巫女白狐",   nameKo: "무녀 백여우",     rarity: "epic",   weight: 5 },
+  { id: "onsen_maneki_gold",  nameEn: "Lucky Maneki-Neko",      nameZh: "招財金貓",   nameKo: "황금 마네키네코", rarity: "epic",   weight: 5 },
+  { id: "onsen_shiba_hakama", nameEn: "Shrine Shiba",           nameZh: "參拜柴犬",   nameKo: "신사 시바견",     rarity: "rare",   weight: 8 },
+  { id: "onsen_tanuki_bucket",nameEn: "Bathhouse Tanuki",       nameZh: "錢湯狸貓",   nameKo: "목욕탕 너구리",   rarity: "rare",   weight: 8 },
+  { id: "onsen_omikuji_owl",  nameEn: "Omikuji Snow Owl",       nameZh: "御神籤雪鴞", nameKo: "오미쿠지 눈올빼미", rarity: "rare", weight: 8 },
+  { id: "onsen_kotatsu_tabby",nameEn: "Kotatsu Tabby",          nameZh: "暖桌橘貓",   nameKo: "코타츠 치즈냥",   rarity: "rare",   weight: 8 },
+  { id: "onsen_yuzu_capy",    nameEn: "Yuzu Capybara",          nameZh: "柚子水豚",   nameKo: "유자 카피바라",   rarity: "common", weight: 12 },
+  { id: "onsen_macaque",      nameEn: "Onsen Snow Monkey",      nameZh: "溫泉雪猴",   nameKo: "온천 눈원숭이",   rarity: "common", weight: 12 },
+  { id: "onsen_mochi_bunny",  nameEn: "Kagami Mochi Bunny",     nameZh: "鏡餅兔兔",   nameKo: "카가미모치 토끼", rarity: "common", weight: 12 },
+  { id: "onsen_daruma_cat",   nameEn: "Daruma Calico",          nameZh: "達摩三花貓", nameKo: "다루마 삼색고양이", rarity: "common", weight: 12 },
+];
+
+const TOTAL_WEIGHT = SKINS.reduce((s, x) => s + x.weight, 0);
+let currentFilter = "all";
+let frameIdx = 0;
+let playing = true;
+let speedMs = 280;
+let timer = null;
+let bgMode = "#96E18C";
+
+const grid = document.getElementById("grid");
+
+function render() {
+  const list = currentFilter === "all" ? SKINS : SKINS.filter(s => s.rarity === currentFilter);
+  grid.innerHTML = list.map(s => {
+    const f1 = `sprites/ic_char_${s.id}_1.png`;
+    const f2 = `sprites/ic_char_${s.id}_2.png`;
+    const pc = `postcards/pc_${s.id}.webp`;
+    const pct = ((s.weight / TOTAL_WEIGHT) * 100).toFixed(1);
+    const checkerClass = bgMode === "checker" ? " checker" : "";
+    return `
+      <article class="card">
+        <div class="card-head">
+          <div class="names">
+            <h2>${s.nameEn}</h2>
+            <div class="alt">${s.nameZh} · ${s.nameKo}</div>
+            <div class="id">${s.id} · weight ${s.weight} (${pct}%)</div>
+          </div>
+          <span class="badge rarity-${s.rarity}">${s.rarity}</span>
+        </div>
+        <div class="sprite-row">
+          <div class="stage${checkerClass}">
+            <img class="anim-sprite" data-f1="${f1}" data-f2="${f2}" src="${frameIdx === 0 ? f1 : f2}" alt="${s.nameEn}" />
+            <span class="frame-tag">F${frameIdx + 1}</span>
+          </div>
+          <div class="frames-col">
+            <div class="mini-frame${checkerClass}"><span>F1</span><img src="${f1}" alt="${s.nameEn} F1" /></div>
+            <div class="mini-frame${checkerClass}"><span>F2</span><img src="${f2}" alt="${s.nameEn} F2" /></div>
+          </div>
+        </div>
+        <div class="postcard-wrap">
+          <div class="postcard-label">
+            <span>💌 5♥ Souvenir Postcard</span>
+            <span>click to zoom</span>
+          </div>
+          <img class="postcard-img" src="${pc}" alt="${s.nameEn} Postcard" data-cap="${s.nameEn} (${s.nameZh}) — 5♥ Postcard" />
+        </div>
+      </article>
+    `;
+  }).join("");
+
+  document.querySelectorAll(".postcard-img").forEach(img => {
+    img.addEventListener("click", () => {
+      document.getElementById("lbImg").src = img.src;
+      document.getElementById("lbCap").textContent = img.dataset.cap;
+      document.getElementById("lightbox").classList.add("open");
+    });
+  });
+}
+
+function tick() {
+  if (!playing) return;
+  frameIdx = 1 - frameIdx;
+  document.querySelectorAll(".anim-sprite").forEach(img => {
+    img.src = frameIdx === 0 ? img.dataset.f1 : img.dataset.f2;
+    const tag = img.parentElement.querySelector(".frame-tag");
+    if (tag) tag.textContent = "F" + (frameIdx + 1);
+  });
+}
+
+function restartTimer() {
+  if (timer) clearInterval(timer);
+  timer = setInterval(tick, speedMs);
+}
+
+document.querySelectorAll("[data-filter]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-filter]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentFilter = btn.dataset.filter;
+    render();
+  });
+});
+
+document.querySelectorAll("[data-bg]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-bg]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    bgMode = btn.dataset.bg;
+    if (bgMode !== "checker") {
+      document.documentElement.style.setProperty("--sprite-bg", bgMode);
+    }
+    render();
+  });
+});
+
+document.getElementById("toggleAnim").addEventListener("click", (e) => {
+  playing = !playing;
+  e.target.textContent = playing ? "⏸ Pause Anim" : "▶ Play Anim";
+});
+
+document.getElementById("speedRange").addEventListener("input", (e) => {
+  speedMs = Number(e.target.value);
+  document.getElementById("speedVal").textContent = speedMs + "ms";
+  restartTimer();
+});
+
+document.getElementById("lightbox").addEventListener("click", () => {
+  document.getElementById("lightbox").classList.remove("open");
+});
+
+render();
+restartTimer();
+</script>
+</body>
+</html>

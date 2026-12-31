@@ -27,6 +27,8 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.116 (Instant OTA — Midnight-Aurora Dark Night Glass Progress Bars):**
+  - Retuned all `darkglass` progress bars (`goal`, `rail`, and `compact` in `ProgressBar.tsx`) to deep, jewel-toned midnight-aurora liquid-glass gradients (midnight sapphire → aurora cyan-ice for goals/self, deep amethyst → nebula violet → starlight orchid for race leaders/compact bars) with top specular glass sheen and starlight stride orbs.
 - **Content v1.115 (Instant OTA — Dark Night Glass Daily Steps Chart):**
   - Styled `DailyStepsChart` (`rangeChip`, `statBox`, `inspectPill`, bar fills, axis/empty text) with translucent smoked dark-glass surfaces, luminous top bevels, and crisp high-contrast typography in `darkglass` (and `celestial`) so the History → My Daily Steps tab seamlessly matches the rest of the theme.
 - **Content v1.114 (Instant OTA — Polished Crystalline Dark Night Glass):**

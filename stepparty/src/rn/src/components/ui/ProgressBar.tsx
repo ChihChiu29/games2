@@ -587,7 +587,13 @@ export function ProgressBar({
                 ? 'rgba(255, 255, 255, 0.85)'
                 : '#D7BEA2';
     const color = fillColor ?? COLORS.coral;
-    const useGradient = isSketch || isCelestial || isUkiyoe || isStained;
+    const useGradient = isSketch || isCelestial || isUkiyoe || isStained || isDarkGlass;
+    const darkGlassRailGradient =
+      color === COLORS.mint
+        ? ['#0C3B5E', '#0D9488', '#38BDF8', '#A5F3FC']
+        : color === COLORS.gold
+          ? ['#1E1B4B', '#4F46E5', '#818CF8', '#E0E7FF']
+          : ['#2E1065', '#6D28D9', '#9333EA', '#E879F9'];
 
     return (
       <View
@@ -595,9 +601,10 @@ export function ProgressBar({
           {
             height: h,
             borderRadius: radius,
-            backgroundColor: trackBg,
+            backgroundColor: isDarkGlass ? 'rgba(6, 12, 28, 0.84)' : trackBg,
             borderWidth: isUkiyoe || isStained ? 1.75 : isSketch ? 1.75 : 1,
-            borderColor: trackBorder,
+            borderColor: isDarkGlass ? 'rgba(130, 185, 255, 0.24)' : trackBorder,
+            borderTopColor: isDarkGlass ? 'rgba(205, 232, 255, 0.38)' : trackBorder,
             overflow: 'hidden',
             justifyContent: 'center',
           },
@@ -616,6 +623,28 @@ export function ProgressBar({
             overflow: 'hidden',
           }}
         >
+          {isDarkGlass && (
+            <>
+              <NativeGradient
+                colors={darkGlassRailGradient}
+                angle={90}
+                noiseAlpha={0.03}
+                style={StyleSheet.absoluteFill}
+              />
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  top: 1,
+                  left: 3,
+                  right: 3,
+                  height: Math.max(2, Math.round(h * 0.26)),
+                  borderRadius: 4,
+                  backgroundColor: 'rgba(235, 248, 255, 0.36)',
+                }}
+              />
+            </>
+          )}
           {isSketch && (
             <NativeGradient
               colors={fillColor ? [fillColor, '#FDE97A'] : ['#FF9EBB', '#FDE97A', '#6EE0B8']}
@@ -682,9 +711,11 @@ export function ProgressBar({
                 borderRadius: 3,
                 backgroundColor: isCelestial
                   ? '#F5EFE0'
-                  : isGlass
-                    ? 'rgba(255, 255, 255, 0.85)'
-                    : 'rgba(255, 253, 248, 0.82)',
+                  : isDarkGlass
+                    ? '#E0F7FF'
+                    : isGlass
+                      ? 'rgba(255, 255, 255, 0.85)'
+                      : 'rgba(255, 253, 248, 0.82)',
               }}
             />
           )}
@@ -730,7 +761,7 @@ export function ProgressBar({
       : isCelestial
         ? '#08070B'
         : isDarkGlass
-          ? 'rgba(10, 16, 34, 0.78)'
+          ? 'rgba(6, 12, 28, 0.84)'
           : isSketch
             ? '#FFFFFF'
             : isGlass
@@ -743,7 +774,7 @@ export function ProgressBar({
       : isCelestial
         ? 'rgba(245, 233, 206, 0.58)'
         : isDarkGlass
-          ? 'rgba(160, 198, 255, 0.28)'
+          ? 'rgba(130, 185, 255, 0.24)'
           : isSketch
             ? '#483D6B'
             : isGlass
@@ -752,10 +783,14 @@ export function ProgressBar({
   const color = fillColor ?? (isGoal ? COLORS.gold : COLORS.coral);
   const useGradient = isSketch || isCelestial || isUkiyoe || isStained || isDarkGlass;
   const darkGlassGradient = isGoal
-    ? ['#14B8A6', '#34D399', '#67E8F9']
+    ? color === COLORS.mint
+      ? ['#0C3B5E', '#0E7490', '#22D3EE', '#A5F3FC']
+      : ['#172554', '#1D4ED8', '#38BDF8', '#BAE6FD']
     : color === COLORS.mint
-      ? ['#14B8A6', '#34D399', '#67E8F9']
-      : ['#FF5E62', '#FF8A6B', '#FFB685'];
+      ? ['#0C3B5E', '#0D9488', '#38BDF8', '#A5F3FC']
+      : color === COLORS.gold
+        ? ['#1E1B4B', '#4F46E5', '#818CF8', '#E0E7FF']
+        : ['#2E1065', '#6D28D9', '#9333EA', '#E879F9'];
 
   return (
     <View

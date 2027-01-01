@@ -6,6 +6,7 @@ import {
   drawToyboxBackdrop,
   createPaperBanner,
   drawPaperFuseTimer,
+  spawnPaperConfetti,
 } from '../core/paper_kit.js';
 
 const LOGICAL_W = 390;
@@ -64,6 +65,22 @@ class MicrogameRunnerScene extends Phaser.Scene {
       sensors,
       sfx,
       tempo,
+      juice: {
+        pop: (target, { scaleMult = 1.08, duration = 140 } = {}) => {
+          this.tweens.add({
+            targets: target,
+            scaleX: target.scaleX * scaleMult,
+            scaleY: target.scaleY * scaleMult,
+            duration,
+            yoyo: true,
+            ease: 'Back.easeOut',
+          });
+        },
+        confetti: (x, y, opts) => spawnPaperConfetti(this, x, y, opts),
+        shake: (duration = 140, intensity = 0.008) => {
+          this.cameras.main.shake(duration, intensity);
+        },
+      },
       win: () => this._finalize(true, 380),
       lose: () => this._finalize(false, 380),
     };

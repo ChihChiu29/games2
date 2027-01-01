@@ -21,28 +21,12 @@ function PaperLivesRow({ lives, maxLives, style }) {
   );
 }
 
-function ToyIcon({ id }) {
-  if (id === 'dont_wake') {
-    return (
-      <svg viewBox="0 0 64 64" aria-hidden="true">
-        {/* Mini papercraft sleeping cat silhouette */}
-        <polygon points="16,28 20,11 30,22" fill="#e29969" />
-        <polygon points="48,28 44,11 34,22" fill="#e29969" />
-        <ellipse cx="32" cy="36" rx="20" ry="16" fill="#f2ebd9" />
-        <circle cx="42" cy="31" r="7" fill="#e29969" />
-        <path d="M22,35 Q25,38 28,35" fill="none" stroke="#3a2a1d" strokeWidth="2.4" strokeLinecap="round" />
-        <path d="M36,35 Q39,38 42,35" fill="none" stroke="#3a2a1d" strokeWidth="2.4" strokeLinecap="round" />
-        <polygon points="29,39 35,39 32,43" fill="#dc5747" />
-      </svg>
-    );
-  }
+function ToyIcon({ shapes }) {
   return (
     <svg viewBox="0 0 64 64" aria-hidden="true">
-      {/* Mini papercraft safe dial silhouette */}
-      <rect x="8" y="8" width="48" height="48" rx="10" fill="#55a59f" />
-      <circle cx="32" cy="32" r="17" fill="#f8f2e4" />
-      <polygon points="32,16 27,26 37,26" fill="#e9ba4b" />
-      <circle cx="32" cy="32" r="5" fill="#d9aa42" />
+      {(shapes || []).map(({ tag: Tag, ...props }, idx) => (
+        <Tag key={idx} {...props} />
+      ))}
     </svg>
   );
 }
@@ -322,7 +306,7 @@ export default function App() {
                     className="toy-medallion"
                     onClick={() => handlePractice(corePack, g.id)}
                   >
-                    <ToyIcon id={g.id} />
+                    <ToyIcon shapes={g.iconShapes} />
                     <span>{g.title}</span>
                   </button>
                 ))}

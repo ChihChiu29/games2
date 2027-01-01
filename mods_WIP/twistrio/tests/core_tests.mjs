@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { RunController } from '../src/core/run_controller.js';
 import { SensorInput } from '../src/core/sensor_input.js';
 import { EntitlementStore, PackRegistry } from '../src/core/pack_registry.js';
+import { createHoldZone, createTiltTrack } from '../src/core/microgame_helpers.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -108,6 +109,37 @@ test('PackRegistry and EntitlementStore separate free core packs from locked DLC
   store.unlock('dlc_kitchen');
   list = reg.listPacks();
   assert.equal(list[1].unlocked, true);
+});
+
+test('createHoldZone wraps 360-degree angles, charges in-zone, decays out-of-zone, and completes', () => {
+  const hz = createHoldZone({ targetDeg: 175, toleranceDeg: 15, holdSec: 0.2, decayRate: 2.0 });
+
+  // -175° is only 10° away from +175° across the ±180° wrap!
+  let s = hz.step(-175, 0.1);
+  assert.equal(s.inZone, true);
+  assert.ok(s.progress > 0.45 && s.progress < 0.55);
+  assert.equal(s.completed, false);
+
+  // Move out of zone -> decays
+  s = hz.step(0, 0.05);
+  assert.equal(s.inZone, false);
+  assert.equal(s.progress, 0);
+
+  // Hold in zone for >= 0.2s -> completes
+  s = hz.step(170, 0.22);
+  assert.equal(s.completed, true);
+  assert.equal(s.progress, 1);
+});
+
+test('createTiltTrack clamps board tilt and accelerates ball smoothly with tempo', () => {
+  const track = createTiltTrack({ startPos: 0, startVel: 0, maxTiltDeg: 20, angleScale: 1.0 });
+  const r1 = track.step(60, 0.1, 1.0); // clamped to +20°
+  assert.equal(r1.boardDeg, 20);
+  assert.ok(r1.vel > 0 && r1.pos > 0);
+
+  const trackFast = createTiltTrack({ startPos: 0, startVel: 0, maxTiltDeg: 20, angleScale: 1.0 });
+  const rFast = trackFast.step(60, 0.1, 1.5);
+  assert.ok(rFast.vel > r1.vel, 'higher tempo should accelerate faster');
 });
 
 console.log(`\nAll ${passed} Twistrio core tests passed.`);

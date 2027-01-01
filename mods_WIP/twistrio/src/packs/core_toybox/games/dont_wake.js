@@ -6,8 +6,12 @@ import {
   PAPER_PALETTE,
   applyPaperGrain,
   createPaperTexture,
+  createPaperPlankTexture,
   createBrassPinSprite,
+  drawPaperCutout,
+  withPaperShadow,
 } from '../../../core/paper_kit.js';
+import { createTiltTrack } from '../../../core/microgame_helpers.js';
 
 function drawPaperCat(ctx, w, h, awake) {
   const cx = w / 2;
@@ -199,6 +203,15 @@ export default {
   winOnTimeout: true,
   showHills: true,
   usesMatter: false,
+  iconShapes: [
+    { tag: 'polygon', points: '16,28 20,11 30,22', fill: '#e29969' },
+    { tag: 'polygon', points: '48,28 44,11 34,22', fill: '#e29969' },
+    { tag: 'ellipse', cx: 32, cy: 36, rx: 20, ry: 16, fill: '#f2ebd9' },
+    { tag: 'circle', cx: 42, cy: 31, r: 7, fill: '#e29969' },
+    { tag: 'path', d: 'M22,35 Q25,38 28,35', fill: 'none', stroke: '#3a2a1d', strokeWidth: 2.4, strokeLinecap: 'round' },
+    { tag: 'path', d: 'M36,35 Q39,38 42,35', fill: 'none', stroke: '#3a2a1d', strokeWidth: 2.4, strokeLinecap: 'round' },
+    { tag: 'polygon', points: '29,39 35,39 32,43', fill: '#dc5747' },
+  ],
 
   createLogic(scene, sdk) {
     const { width, height } = scene.scale;
@@ -211,38 +224,21 @@ export default {
 
     // 1. Matte teal rounded-tip fulcrum triangle (NO black outline, soft shadow)
     createPaperTexture(scene, 'dw_fulcrum', 120, 118, (ctx, w, h) => {
-      ctx.save();
-      ctx.shadowColor = 'rgba(42, 28, 16, 0.28)';
-      ctx.shadowBlur = 12;
-      ctx.shadowOffsetX = 2;
-      ctx.shadowOffsetY = 7;
-      ctx.fillStyle = PAPER_PALETTE.tealCss;
-      ctx.beginPath();
-      ctx.moveTo(w / 2 - 9, 14);
-      ctx.quadraticCurveTo(w / 2, 4, w / 2 + 9, 14);
-      ctx.lineTo(w - 14, h - 18);
-      ctx.lineTo(14, h - 18);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      drawPaperCutout(ctx, PAPER_PALETTE.tealCss, () => {
+        ctx.moveTo(w / 2 - 9, 14);
+        ctx.quadraticCurveTo(w / 2, 4, w / 2 + 9, 14);
+        ctx.lineTo(w - 14, h - 18);
+        ctx.lineTo(14, h - 18);
+        ctx.closePath();
+      }, { elevation: 'high' });
       applyPaperGrain(ctx, w, h, 31);
     });
     scene.add.image(pivotX, pivotY + 38, 'dw_fulcrum').setDisplaySize(120, 118).setDepth(15);
 
-    // 2. Matte mustard seesaw plank (NO black outline, soft shadow)
-    createPaperTexture(scene, 'dw_plank', plankLen + 28, plankH + 28, (ctx, w, h) => {
-      ctx.save();
-      ctx.shadowColor = 'rgba(48, 32, 16, 0.28)';
-      ctx.shadowBlur = 10;
-      ctx.shadowOffsetX = 1;
-      ctx.shadowOffsetY = 6;
-      ctx.fillStyle = PAPER_PALETTE.mustardCss;
-      ctx.fillRect(14, 14, plankLen, plankH);
-      // Subtle top edge paper highlight
-      ctx.fillStyle = 'rgba(255, 250, 225, 0.35)';
-      ctx.fillRect(14, 14, plankLen, 1.5);
-      ctx.restore();
-      applyPaperGrain(ctx, w, h, 37);
+    // 2. Matte mustard seesaw plank via shared PaperKit helper
+    const plankTex = createPaperPlankTexture(scene, 'dw_plank', plankLen, plankH, {
+      color: PAPER_PALETTE.mustardCss,
+      seed: 37,
     });
 
     // 3. Sleeping & Awake papercraft cat textures
@@ -254,30 +250,22 @@ export default {
     createPaperTexture(scene, 'dw_ball', ballTexSize, ballTexSize, (ctx, w, h) => {
       const cx = w / 2;
       const cy = h / 2;
-      ctx.save();
-      ctx.shadowColor = 'rgba(48, 32, 16, 0.30)';
-      ctx.shadowBlur = 9;
-      ctx.shadowOffsetX = 2;
-      ctx.shadowOffsetY = 5;
-      ctx.fillStyle = PAPER_PALETTE.coralCss;
-      ctx.beginPath();
-      ctx.arc(cx, cy, ballR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      drawPaperCutout(ctx, PAPER_PALETTE.coralCss, () => {
+        ctx.arc(cx, cy, ballR, 0, Math.PI * 2);
+      });
 
       // Layered curved teal paper stripe
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, ballR, 0, Math.PI * 2);
       ctx.clip();
-      ctx.shadowColor = 'rgba(40, 24, 12, 0.25)';
-      ctx.shadowBlur = 3;
-      ctx.shadowOffsetY = 2;
-      ctx.strokeStyle = PAPER_PALETTE.tealCss;
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.arc(cx - 12, cy - 10, ballR + 4, 0.15, Math.PI * 0.85, false);
-      ctx.stroke();
+      withPaperShadow(ctx, 'low', () => {
+        ctx.strokeStyle = PAPER_PALETTE.tealCss;
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.arc(cx - 12, cy - 10, ballR + 4, 0.15, Math.PI * 0.85, false);
+        ctx.stroke();
+      });
       ctx.restore();
       applyPaperGrain(ctx, w, h, 41);
     });
@@ -285,8 +273,8 @@ export default {
     // Assemble rotating seesaw container
     const seesaw = scene.add.container(pivotX, pivotY).setDepth(25);
     const plankImg = scene.add
-      .image(0, 0, 'dw_plank')
-      .setDisplaySize(plankLen + 28, plankH + 28);
+      .image(0, 0, plankTex.key)
+      .setDisplaySize(plankTex.texW, plankTex.texH);
     seesaw.add(plankImg);
 
     // Sleeping cat on the LEFT side (matching style_1_papercraft.jpg!)
@@ -318,9 +306,15 @@ export default {
     // 3D metallic brass split-pin brad right over the pivot
     createBrassPinSprite(scene, pivotX, pivotY, 11, 35);
 
-    // Silky-smooth arcade seesaw physics (NO artificial wobble fighting the player!)
-    let ballPos = 74;
-    let ballVel = -22; // gentle initial roll toward the sleeping cat
+    // Silky-smooth arcade seesaw physics via shared TiltTrack helper
+    const track = createTiltTrack({
+      startPos: 74,
+      startVel: -22, // gentle initial roll toward the sleeping cat
+      gravity: 580,
+      damping: 1.15,
+      maxTiltDeg: 24,
+      angleScale: 0.85,
+    });
     let elapsed = 0;
     let resolved = false;
 
@@ -332,15 +326,8 @@ export default {
         if (resolved) return;
         elapsed += dt;
 
-        // Smooth filtered angle from SensorInput (zero stutter, natural wrist feel)
-        const boardDeg = Math.max(-24, Math.min(24, sdk.sensors.smoothAngle * 0.85));
-        const boardRad = (boardDeg * Math.PI) / 180;
+        const { boardRad, pos: ballPos } = track.step(sdk.sensors.smoothAngle, dt, sdk.tempo);
         seesaw.setRotation(boardRad);
-
-        // Gravity roll along the inclined plank with gentle damping
-        const gravityAccel = Math.sin(boardRad) * 580 * sdk.tempo;
-        ballVel = ballVel * Math.exp(-1.15 * dt) + gravityAccel * dt;
-        ballPos += ballVel * dt;
 
         ball.x = ballPos;
         ball.rotation = ballPos / ballR;
@@ -357,6 +344,7 @@ export default {
           zzz.setColor(PAPER_PALETTE.coralCss);
           sdk.sfx.play('wakeup');
           sdk.sensors.hapticTick('heavy');
+          sdk.juice.shake(150, 0.008);
           scene.tweens.add({
             targets: catSprite,
             y: catY - 30,
@@ -372,6 +360,7 @@ export default {
         if (ballPos > plankHalf + 12) {
           resolved = true;
           sdk.sensors.hapticTick('medium');
+          sdk.juice.shake(120, 0.006);
           sdk.lose();
         }
       },

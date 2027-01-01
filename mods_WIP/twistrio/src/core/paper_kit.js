@@ -34,6 +34,43 @@ export const PAPER_PALETTE = Object.freeze({
   shadowCss: 'rgba(48, 32, 16, 0.28)',
 });
 
+export const PAPER_SHADOWS = Object.freeze({
+  low: { color: 'rgba(48, 32, 16, 0.20)', blur: 5, offsetX: 1, offsetY: 2.5 },
+  mid: { color: 'rgba(48, 32, 16, 0.28)', blur: 10, offsetX: 2, offsetY: 5.5 },
+  high: { color: 'rgba(42, 26, 12, 0.32)', blur: 14, offsetX: 2, offsetY: 8 },
+});
+
+/**
+ * Runs a Canvas2D draw callback under a standardized Style #1 directional paper drop shadow.
+ */
+export function withPaperShadow(ctx, elevation = 'mid', drawFn) {
+  const s = typeof elevation === 'string' ? PAPER_SHADOWS[elevation] || PAPER_SHADOWS.mid : elevation;
+  ctx.save();
+  ctx.shadowColor = s.color;
+  ctx.shadowBlur = s.blur;
+  ctx.shadowOffsetX = s.offsetX;
+  ctx.shadowOffsetY = s.offsetY;
+  drawFn(ctx);
+  ctx.restore();
+}
+
+/**
+ * Draws a zero-outline cut-paper shape with Style #1 shadow and optional subtle top-left bevel.
+ */
+export function drawPaperCutout(ctx, fillStyle, pathFn, { elevation = 'mid', bevel = false } = {}) {
+  withPaperShadow(ctx, elevation, () => {
+    ctx.fillStyle = fillStyle;
+    ctx.beginPath();
+    pathFn(ctx);
+    ctx.fill();
+    if (bevel) {
+      ctx.strokeStyle = 'rgba(255, 250, 235, 0.28)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+  });
+}
+
 /**
  * Stamps subtle matte paper-fiber texture onto the current Canvas2D context (clipped to last path).
  */
@@ -381,5 +418,95 @@ export function drawPaperFuseTimer(gfx, x, y, w, ratio) {
     gfx.fillCircle(tipX, tipY, 6.5);
     gfx.fillStyle(PAPER_PALETTE.cream, 0.95);
     gfx.fillCircle(tipX - 1, tipY - 1, 2.5);
+  }
+}
+
+/**
+ * Bakes a 2x-DPR matte cut-paper plank/beam texture (zero black outlines, top highlight, grain).
+ */
+export function createPaperPlankTexture(
+  scene,
+  key,
+  len,
+  h,
+  { color = PAPER_PALETTE.mustardCss, pad = 14, seed = 37 } = {}
+) {
+  const texW = len + pad * 2;
+  const texH = h + pad * 2;
+  createPaperTexture(scene, key, texW, texH, (ctx, w, hh) => {
+    withPaperShadow(ctx, 'mid', () => {
+      ctx.fillStyle = color;
+      ctx.fillRect(pad, pad, len, h);
+      ctx.fillStyle = 'rgba(255, 250, 225, 0.35)';
+      ctx.fillRect(pad, pad, len, 1.5);
+    });
+    applyPaperGrain(ctx, w, hh, seed);
+  });
+  return { key, texW, texH };
+}
+
+/**
+ * Mounts a rotating cut-paper sprite with a centered 3D metallic brass split-pin brad.
+ */
+export function createPivotedPaperSprite(
+  scene,
+  { x, y, key, w, h, depth = 25, bradRadius = 12, bradDepth = 35 }
+) {
+  const sprite = scene.add.image(x, y, key).setDisplaySize(w, h).setDepth(depth);
+  const brad = createBrassPinSprite(scene, x, y, bradRadius, bradDepth);
+  return { sprite, brad };
+}
+
+/**
+ * Draws a Style #1 radial lock/charge progress arc around a pivot (zero black outline).
+ */
+export function drawRadialProgressArc(
+  gfx,
+  cx,
+  cy,
+  radius,
+  ratio,
+  { color = PAPER_PALETTE.coral, lineWidth = 7, alpha = 0.92 } = {}
+) {
+  gfx.clear();
+  const clamped = Math.max(0, Math.min(1, ratio));
+  if (clamped <= 0.01) return;
+  gfx.lineStyle(lineWidth, color, alpha);
+  gfx.beginPath();
+  gfx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamped, false);
+  gfx.strokePath();
+}
+
+/**
+ * Spawns a quick tactile burst of cut-paper confetti scraps (uses PAPER_PALETTE, zero black outlines).
+ */
+export function spawnPaperConfetti(scene, x, y, { count = 14, depth = 90 } = {}) {
+  const colors = [
+    PAPER_PALETTE.coral,
+    PAPER_PALETTE.mustard,
+    PAPER_PALETTE.teal,
+    PAPER_PALETTE.cream,
+  ];
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+    const dist = 38 + Math.random() * 58;
+    const color = colors[i % colors.length];
+    const scrap = scene.add
+      .rectangle(x, y, 8 + (i % 3) * 3, 5 + (i % 2) * 3, color)
+      .setDepth(depth)
+      .setAngle(Math.random() * 360);
+
+    scene.tweens.add({
+      targets: scrap,
+      x: x + Math.cos(angle) * dist,
+      y: y + Math.sin(angle) * dist + 14,
+      angle: scrap.angle + (Math.random() < 0.5 ? -180 : 180),
+      alpha: 0,
+      scaleX: 0.4,
+      scaleY: 0.4,
+      duration: 340 + Math.random() * 140,
+      ease: 'Cubic.easeOut',
+      onComplete: () => scrap.destroy(),
+    });
   }
 }

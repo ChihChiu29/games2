@@ -5,10 +5,12 @@ import {
   PAPER_PALETTE,
   applyPaperGrain,
   createPaperTexture,
-  createBrassPinSprite,
+  createPivotedPaperSprite,
   drawBrassBradCtx,
+  drawPaperCutout,
+  drawRadialProgressArc,
 } from '../../../core/paper_kit.js';
-import { wrapDeltaDeg } from '../../../core/sensor_input.js';
+import { createHoldZone } from '../../../core/microgame_helpers.js';
 
 export default {
   id: 'crack_it',
@@ -19,6 +21,12 @@ export default {
   winOnTimeout: false,
   showHills: true,
   usesMatter: false,
+  iconShapes: [
+    { tag: 'rect', x: 8, y: 8, width: 48, height: 48, rx: 10, fill: '#55a59f' },
+    { tag: 'circle', cx: 32, cy: 32, r: 17, fill: '#f8f2e4' },
+    { tag: 'polygon', points: '32,16 27,26 37,26', fill: '#e9ba4b' },
+    { tag: 'circle', cx: 32, cy: 32, r: 5, fill: '#d9aa42' },
+  ],
 
   createLogic(scene, sdk) {
     const { width, height } = scene.scale;
@@ -35,16 +43,9 @@ export default {
     createPaperTexture(scene, 'ci_safe_door', 292, 292, (ctx, w, h) => {
       const pad = 16;
       const s = w - pad * 2;
-      ctx.save();
-      ctx.shadowColor = 'rgba(42, 26, 12, 0.30)';
-      ctx.shadowBlur = 14;
-      ctx.shadowOffsetX = 2;
-      ctx.shadowOffsetY = 8;
-      ctx.fillStyle = PAPER_PALETTE.tealCss;
-      ctx.beginPath();
-      ctx.roundRect(pad, pad, s, s, 20);
-      ctx.fill();
-      ctx.restore();
+      drawPaperCutout(ctx, PAPER_PALETTE.tealCss, () => {
+        ctx.roundRect(pad, pad, s, s, 20);
+      }, { elevation: 'high' });
 
       // Inner recessed matte panel
       ctx.fillStyle = PAPER_PALETTE.tealDarkCss;
@@ -72,16 +73,9 @@ export default {
     const ty = cy + Math.sin(targetRad) * (dialR + 17);
 
     createPaperTexture(scene, 'ci_target', 46, 46, (ctx, w, h) => {
-      ctx.save();
-      ctx.shadowColor = 'rgba(48, 28, 12, 0.32)';
-      ctx.shadowBlur = 8;
-      ctx.shadowOffsetY = 4;
-      ctx.fillStyle = PAPER_PALETTE.coralCss;
-      ctx.beginPath();
-      ctx.arc(w / 2, h / 2, 15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
+      drawPaperCutout(ctx, PAPER_PALETTE.coralCss, () => {
+        ctx.arc(w / 2, h / 2, 15, 0, Math.PI * 2);
+      });
       ctx.fillStyle = PAPER_PALETTE.creamLightCss;
       ctx.beginPath();
       ctx.arc(w / 2, h / 2, 5.5, 0, Math.PI * 2);
@@ -94,28 +88,13 @@ export default {
     createPaperTexture(scene, 'ci_dial', dialTex, dialTex, (ctx, w, h) => {
       const m = w / 2;
 
-      // Outer notched/scalloped cream dial disc
-      ctx.save();
-      ctx.shadowColor = 'rgba(42, 26, 12, 0.30)';
-      ctx.shadowBlur = 12;
-      ctx.shadowOffsetX = 2;
-      ctx.shadowOffsetY = 6;
-      ctx.fillStyle = PAPER_PALETTE.creamLightCss;
-      ctx.beginPath();
-      ctx.arc(m, m, dialR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      drawPaperCutout(ctx, PAPER_PALETTE.creamLightCss, () => {
+        ctx.arc(m, m, dialR, 0, Math.PI * 2);
+      }, { elevation: 'high' });
 
-      // Inner layered cream-dark paper ring
-      ctx.save();
-      ctx.shadowColor = 'rgba(48, 32, 16, 0.16)';
-      ctx.shadowBlur = 5;
-      ctx.shadowOffsetY = 2;
-      ctx.fillStyle = PAPER_PALETTE.creamDarkCss;
-      ctx.beginPath();
-      ctx.arc(m, m, dialR - 22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      drawPaperCutout(ctx, PAPER_PALETTE.creamDarkCss, () => {
+        ctx.arc(m, m, dialR - 22, 0, Math.PI * 2);
+      }, { elevation: 'low' });
 
       // 24 soft debossed dial ticks (every 15°)
       for (let i = 0; i < 24; i++) {
@@ -133,32 +112,37 @@ export default {
       }
 
       // Raised mustard paper pointer triangle (points UP at 0°, NO black outline)
-      ctx.save();
-      ctx.shadowColor = 'rgba(48, 28, 12, 0.26)';
-      ctx.shadowBlur = 6;
-      ctx.shadowOffsetY = 3;
-      ctx.fillStyle = PAPER_PALETTE.mustardCss;
-      ctx.beginPath();
-      ctx.moveTo(m, m - dialR + 4);
-      ctx.lineTo(m - 15, m - dialR + 32);
-      ctx.lineTo(m + 15, m - dialR + 32);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      drawPaperCutout(ctx, PAPER_PALETTE.mustardCss, () => {
+        ctx.moveTo(m, m - dialR + 4);
+        ctx.lineTo(m - 15, m - dialR + 32);
+        ctx.lineTo(m + 15, m - dialR + 32);
+        ctx.closePath();
+      }, { elevation: 'low' });
 
       applyPaperGrain(ctx, w, h, 59);
     });
 
-    const dial = scene.add.image(cx, cy, 'ci_dial').setDisplaySize(dialTex, dialTex).setDepth(25);
-
-    // 4. Center 3D metallic brass brad hub
-    createBrassPinSprite(scene, cx, cy, 16, 35);
+    // 4. Rotating dial + center 3D metallic brass brad hub via shared helper
+    const { sprite: dial } = createPivotedPaperSprite(scene, {
+      x: cx,
+      y: cy,
+      key: 'ci_dial',
+      w: dialTex,
+      h: dialTex,
+      depth: 25,
+      bradRadius: 16,
+      bradDepth: 35,
+    });
 
     // Progress glow ring around center brad when locked onto target
     const ringGfx = scene.add.graphics().setDepth(40);
 
-    let holdSec = 0;
-    const neededHoldSec = 0.25;
+    const holdZone = createHoldZone({
+      targetDeg,
+      toleranceDeg,
+      holdSec: 0.25,
+      decayRate: 2.2,
+    });
     let resolved = false;
 
     sdk.sensors.recenter();
@@ -172,45 +156,16 @@ export default {
         const dialDeg = sdk.sensors.smoothAngle * 1.35;
         dial.setRotation((dialDeg * Math.PI) / 180);
 
-        const diff = Math.abs(wrapDeltaDeg(dialDeg - targetDeg));
-        const inZone = diff <= toleranceDeg;
+        const state = holdZone.step(dialDeg, dt);
+        drawRadialProgressArc(ringGfx, cx, cy, 34, state.progress);
 
-        if (inZone) {
-          holdSec += dt;
-        } else {
-          holdSec = Math.max(0, holdSec - dt * 2.2);
-        }
-
-        ringGfx.clear();
-        if (holdSec > 0.01) {
-          const ratio = Math.min(1, holdSec / neededHoldSec);
-          ringGfx.lineStyle(7, PAPER_PALETTE.coral, 0.92);
-          ringGfx.beginPath();
-          ringGfx.arc(
-            cx,
-            cy,
-            34,
-            -Math.PI / 2,
-            -Math.PI / 2 + Math.PI * 2 * ratio,
-            false
-          );
-          ringGfx.strokePath();
-        }
-
-        if (holdSec >= neededHoldSec) {
+        if (state.completed) {
           resolved = true;
           sdk.sensors.setRatchet(0);
           sdk.sfx.play('unlock');
           sdk.sensors.hapticTick('heavy');
-
-          scene.tweens.add({
-            targets: dial,
-            scaleX: 0.54,
-            scaleY: 0.54,
-            duration: 140,
-            yoyo: true,
-            ease: 'Back.easeOut',
-          });
+          sdk.juice.pop(dial, { scaleMult: 1.08, duration: 140 });
+          sdk.juice.confetti(cx, cy, { count: 14 });
           sdk.win();
         }
       },

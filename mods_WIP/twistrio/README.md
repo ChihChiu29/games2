@@ -16,6 +16,11 @@ npm test
 Outputs signed, zipaligned Android APK to `release/twistrio_v<VERSION>.apk`.
 
 ## Changelog
+- **v0.1.4** — Extracted reusable Style #1 papercraft & microgame building blocks for scaling up future microgames:
+  - `paper_kit.js`: Added `PAPER_SHADOWS`, `withPaperShadow`, `drawPaperCutout`, `createPaperPlankTexture`, `createPivotedPaperSprite`, `drawRadialProgressArc`, and `spawnPaperConfetti`.
+  - `microgame_helpers.js`: Added headless, unit-tested `createHoldZone` and `createTiltTrack` mechanic controllers.
+  - `phaser_host.js`: Exposed shared `sdk.juice` (`pop`, `confetti`, `shake`).
+  - `App.jsx` & microgames: Moved home medallion icons to data-driven `iconShapes` on each microgame module; refactored `Don't Wake!` and `Crack It!` onto the shared primitives.
 - **v0.1.3** — Complete visual & sensor overhaul to match Style #1 (`demo/art/style_1_papercraft.jpg`):
   - **Boxless Home Screen:** Deleted all stacked officeware cards/status bars; replaced with one giant 60fps spinning tri-color papercraft gear wheel, arched folded coral ribbon, brass `PLAY` medallion, and die-cut toy medallions over Phaser's rolling teal paper hills.
   - **True Style #1 Papercraft Rendering:** Upgraded `PaperKit`, `Don't Wake!`, and `Crack It!` to 2x-DPR Canvas2D matte paper textures with organic fiber grain, soft directional `shadowBlur`, corrugated flute cardboard inner edges, arched folded ribbon banner, layered sleeping calico cat, and 3D metallic brass brads (zero black comic outlines).

@@ -7,6 +7,7 @@ import {
   anchorGridPos,
   buildLocalMap,
   cellKey,
+  entityTouchesConstructionZone,
   findConnectedComponents,
   isDirectionBlockedByAdjacent,
   normalizeAngle,
@@ -167,14 +168,19 @@ export function applyTileDamage(world, entity, tile, amount, opts = {}) {
     if (tile.isCore) {
       tile.hp = 0;
       world.status = 'gameover';
+      world.sfxEvents?.push('gameover');
       return true;
     }
+    world.sfxEvents?.push('break');
     entity.tiles = entity.tiles.filter((t) => t !== tile);
     world.tilesDestroyed++;
     if (!opts.deferSplit) {
       splitEntityAfterLoss(world, entity, wx, wy);
     }
     return true;
+  }
+  if (tile.isCore) {
+    world.sfxEvents?.push('coreHit');
   }
   return false;
 }
@@ -192,13 +198,17 @@ function fireWeaponFromTile(world, entity, tile, angle, weaponId, damage) {
     const a = normalizeAngle(angle + frac * spread);
     const dirX = Math.cos(a);
     const dirY = Math.sin(a);
+    const bx = ox + dirX * 0.55;
+    const by = oy + dirY * 0.55;
     world.bullets.push({
       id: world.nextBulletId++,
       ownerKind: entity.kind, // 'player' | 'enemy'
       sourceEntityId: entity.id,
       sourceTileId: tile.id,
-      x: ox + dirX * 0.55,
-      y: oy + dirY * 0.55,
+      x: bx,
+      y: by,
+      gx: Math.floor(bx),     // Integer LCD cell (single source of truth for hit & LCD render)
+      gy: Math.floor(by),
       vx: dirX * w.speed,
       vy: dirY * w.speed,
       angle: a,
@@ -225,6 +235,8 @@ export function updateShooters(world, dt) {
       let nearest = null;
       let bestDist = Infinity;
       for (const e of world.enemies) {
+        // Don't shoot enemies we are actively magnetically pulling into our Construction Zone!
+        if (!e.immune && entityTouchesConstructionZone(player, e)) continue;
         const { gx: egx, gy: egy } = anchorGridPos(e);
         const d = Math.hypot(egx - pgx, egy - pgy);
         if (d < bestDist) {
@@ -235,6 +247,7 @@ export function updateShooters(world, dt) {
       if (nearest) {
         const angle = Math.atan2(nearest.y - (pgy + 0.5), nearest.x - (pgx + 0.5));
         fireWeaponFromTile(world, player, core, angle, 'core_cannon', WEAPONS.core_cannon.baseDamage);
+        world.sfxEvents?.push('shoot');
         player.coreCooldown = WEAPONS.core_cannon.interval;
       }
     }
@@ -254,8 +267,11 @@ export function updateShooters(world, dt) {
     }
   }
 
-  // 3. Enemy shooter tiles
+  // 3. Enemy shooter tiles (jammed / silent whenever any tile is inside the Construction Zone!)
   for (const enemy of world.enemies) {
+    if (!enemy.immune && entityTouchesConstructionZone(player, enemy)) {
+      continue;
+    }
     const enemyLocal = buildLocalMap(enemy.tiles);
     for (const tile of enemy.tiles) {
       if (!tile.shooter) continue;
@@ -350,6 +366,8 @@ export function updateBullets(world, dt) {
 
       const cx = Math.floor(b.x);
       const cy = Math.floor(b.y);
+      b.gx = cx;
+      b.gy = cy;
       const key = cellKey(cx, cy);
       const bucket = gridLookup.get(key);
       if (!bucket || bucket.length === 0) continue;

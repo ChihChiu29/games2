@@ -1,236 +1,331 @@
-// TetriStriKe — Diegetic LCD Bezel HUD & Tactile On-Canvas Controls (No Officeware UI)
+// TetriStriKe — Retro Brick-Game LCD Bezel, Integrated Side/Top Readout & Mobile Touch Deck
 
 import { GRID_W, GRID_H } from '../sim/grid.js';
+import { LCD_PALETTE } from './lcd_renderer.js';
 
 /**
- * Computes responsive collision-free layout for both 9:16 mobile portrait and desktop landscape.
- * Single source of truth for both renderer and touch hit-testing!
+ * Computes responsive collision-free layout for Desktop Web (maximized retro LCD screen
+ * with integrated right LCD readout strip — no duplicate panels or desktop touch buttons)
+ * and Mobile Portrait (top LCD strip + maximized playfield + 2-button retro handheld deck).
  */
 export function computeLayout(canvasW, canvasH) {
-  const isPortrait = canvasH >= canvasW * 1.1;
-  const topBarH = Math.max(42, Math.min(58, Math.floor(canvasH * 0.065)));
-  const bottomPadH = isPortrait
-    ? Math.max(132, Math.min(184, Math.floor(canvasH * 0.21)))
-    : Math.max(24, Math.floor(canvasH * 0.04));
+  const isPortrait = canvasH >= canvasW * 1.08;
 
-  const availW = isPortrait ? canvasW - 16 : canvasW - 260;
-  const availH = canvasH - topBarH - bottomPadH - 14;
-  const cellSize = Math.max(8, Math.floor(Math.min(availW / GRID_W, availH / GRID_H)));
-  const fieldW = GRID_W * cellSize;
-  const fieldH = GRID_H * cellSize;
-
-  const fieldX = Math.floor((canvasW - fieldW) / 2);
-  const fieldY = topBarH + Math.max(6, Math.floor((availH - fieldH) / 2));
-
-  // Top-right diegetic LCD Pause button (both mobile & desktop)
-  const pauseBtn = {
-    x: canvasW - 22,
-    y: Math.floor(topBarH / 2),
-    r: 14,
-  };
-
-  let buttons;
-  let stickZone;
   if (isPortrait) {
-    const padTop = fieldY + fieldH + 10;
+    const topBarH = Math.max(44, Math.min(56, Math.floor(canvasH * 0.065)));
+    const bottomPadH = Math.max(128, Math.min(176, Math.floor(canvasH * 0.20)));
+    const bezelPad = 8;
+
+    const availW = canvasW - bezelPad * 2 - 8;
+    const availH = canvasH - topBarH - bottomPadH - bezelPad * 2 - 6;
+    const cellSize = Math.max(8, Math.floor(Math.min(availW / GRID_W, availH / GRID_H)));
+    const fieldW = GRID_W * cellSize;
+    const fieldH = GRID_H * cellSize;
+
+    const screenW = fieldW;
+    const screenH = topBarH + fieldH;
+    const screenX = Math.floor((canvasW - screenW) / 2);
+    const screenY = bezelPad + Math.max(0, Math.floor((availH - fieldH) / 2));
+
+    const fieldX = screenX;
+    const fieldY = screenY + topBarH;
+
+    const pauseBtn = {
+      x: screenX + screenW - 18,
+      y: screenY + Math.floor(topBarH / 2),
+      r: 13,
+    };
+
+    const padTop = fieldY + fieldH + 12;
     const padH = Math.max(100, canvasH - padTop - 8);
     const padCy = padTop + Math.floor(padH / 2);
 
-    // Size right-hand buttons strictly from available pad height so they NEVER overlap each other or the bezel
-    const btnR = Math.max(20, Math.min(30, Math.floor(padH * 0.21)));
-    const skillR = Math.max(17, Math.round(btnR * 0.78));
+    const btnR = Math.max(24, Math.min(34, Math.floor(padH * 0.27)));
+    const skillR = Math.max(20, Math.round(btnR * 0.84));
 
-    stickZone = {
+    const stickZone = {
       x: 10,
       y: padTop,
-      w: Math.floor(canvasW * 0.44),
+      w: Math.floor(canvasW * 0.48),
       h: padH,
-      cx: Math.floor(canvasW * 0.22),
+      cx: Math.floor(canvasW * 0.24),
       cy: padCy,
-      r: Math.max(32, Math.min(48, Math.floor(padH * 0.34))),
+      r: Math.max(34, Math.min(48, Math.floor(padH * 0.35))),
     };
 
-    // Clean non-overlapping ergonomic layout strictly inside [padTop + 4 .. canvasH - 8]:
-    // Bottom row: ROT (left) and CAP (right). Upper-right above ROT/CAP gap: SKL.
-    const capX = canvasW - btnR - 14;
-    const capY = Math.min(canvasH - btnR - 10, padTop + padH - btnR - 6);
-    const rotX = capX - Math.round(btnR * 2.55);
-    const rotY = capY;
-    const sklX = Math.round((rotX + capX) / 2);
-    const sklY = Math.max(padTop + skillR + 6, capY - Math.round((btnR + skillR) * 1.18));
+    // Only 2 right-hand handheld buttons: ROT (primary) and SKL (cooldown)
+    const rotX = canvasW - btnR - 18;
+    const rotY = padCy + Math.round(btnR * 0.22);
+    const sklX = rotX - Math.round((btnR + skillR) * 1.32);
+    const sklY = padCy - Math.round(btnR * 0.28);
 
-    buttons = {
-      rotate: { x: rotX, y: rotY, r: btnR, label: 'ROT', key: 'J' },
-      capture: { x: capX, y: capY, r: btnR, label: 'CAP', key: 'K' },
-      skill: { x: sklX, y: sklY, r: skillR, label: 'SKL', key: 'L' },
-    };
-  } else {
-    const btnR = 32;
-    const rx = fieldX + fieldW + Math.floor((canvasW - (fieldX + fieldW)) / 2);
-    const cy = fieldY + Math.floor(fieldH * 0.62);
-    stickZone = {
-      x: 8,
-      y: fieldY,
-      w: Math.max(80, fieldX - 16),
-      h: fieldH,
-      cx: Math.floor(fieldX / 2),
-      cy,
-      r: 44,
-    };
-    buttons = {
-      rotate: { x: rx, y: cy - 82, r: btnR, label: 'ROT', key: 'J' },
-      capture: { x: rx, y: cy, r: btnR, label: 'CAP', key: 'K' },
-      skill: { x: rx, y: cy + 82, r: Math.round(btnR * 0.85), label: 'SKL', key: 'L' },
+    return {
+      canvasW,
+      canvasH,
+      isPortrait: true,
+      topBarH,
+      sidePanelW: 0,
+      cellSize,
+      screenX,
+      screenY,
+      screenW,
+      screenH,
+      fieldX,
+      fieldY,
+      fieldW,
+      fieldH,
+      pauseBtn,
+      stickZone,
+      buttons: {
+        rotate: { x: rotX, y: rotY, r: btnR, label: 'ROT', key: 'SPC' },
+        skill: { x: sklX, y: sklY, r: skillR, label: 'SKL', key: 'K' },
+      },
     };
   }
+
+  // Desktop / Web Landscape: maximize LCD playfield height + integrated Brick-Game right LCD panel
+  const outerPad = 14;
+  const sidePanelW = Math.max(136, Math.min(168, Math.floor(canvasW * 0.14)));
+  const availW = canvasW - outerPad * 2 - sidePanelW - 16;
+  const availH = canvasH - outerPad * 2 - 12;
+  const cellSize = Math.max(10, Math.floor(Math.min(availW / GRID_W, availH / GRID_H)));
+  const fieldW = GRID_W * cellSize;
+  const fieldH = GRID_H * cellSize;
+
+  const screenW = fieldW + sidePanelW;
+  const screenH = fieldH;
+  const screenX = Math.floor((canvasW - screenW) / 2);
+  const screenY = Math.floor((canvasH - screenH) / 2);
+
+  const fieldX = screenX;
+  const fieldY = screenY;
+
+  const pauseBtn = {
+    x: screenX + screenW - 22,
+    y: screenY + 22,
+    r: 13,
+  };
 
   return {
     canvasW,
     canvasH,
-    isPortrait,
-    topBarH,
+    isPortrait: false,
+    topBarH: 0,
+    sidePanelW,
     cellSize,
+    screenX,
+    screenY,
+    screenW,
+    screenH,
     fieldX,
     fieldY,
     fieldW,
     fieldH,
     pauseBtn,
-    stickZone,
-    buttons,
+    stickZone: { x: 0, y: 0, w: 0, h: 0, cx: 0, cy: 0, r: 44 },
+    buttons: {}, // No duplicate on-canvas touch buttons on desktop web
   };
 }
 
-function drawSegmentedBar(ctx, x, y, w, h, ratio, segments, activeColor, emptyColor = '#17282d') {
+function drawLcdSegmentedBar(ctx, x, y, w, h, ratio, segments) {
   const clamped = Math.max(0, Math.min(1, ratio));
   const lit = Math.round(clamped * segments);
   const gap = 2;
   const segW = (w - gap * (segments - 1)) / segments;
 
   for (let i = 0; i < segments; i++) {
-    ctx.fillStyle = i < lit ? activeColor : emptyColor;
+    ctx.fillStyle = i < lit ? LCD_PALETTE.ink : LCD_PALETTE.offMatrix;
     ctx.fillRect(x + i * (segW + gap), y, Math.max(2, segW), h);
   }
 }
 
-export function renderHud(ctx, world, inputState, layout) {
-  const { canvasW, topBarH, fieldX, fieldW, fieldY, fieldH, isPortrait, stickZone, buttons } = layout;
-
-  // Top LCD Bezel Strip
+export function renderScreenFrame(ctx, layout) {
+  const { screenX, screenY, screenW, screenH } = layout;
   ctx.save();
-  ctx.fillStyle = '#091114';
-  ctx.fillRect(0, 0, canvasW, topBarH);
-  ctx.strokeStyle = '#1e333b';
+
+  // Outer raised plastic bezel around the single LCD glass window
+  ctx.fillStyle = LCD_PALETTE.bezelOuter;
+  ctx.fillRect(screenX - 10, screenY - 10, screenW + 20, screenH + 20);
+
+  // Inner deep bezel recess
+  ctx.fillStyle = LCD_PALETTE.bezelInner;
+  ctx.fillRect(screenX - 4, screenY - 4, screenW + 8, screenH + 8);
+
+  // Base sage-olive LCD glass covering both playfield & integrated LCD readout panel
+  ctx.fillStyle = LCD_PALETTE.glassBg;
+  ctx.fillRect(screenX, screenY, screenW, screenH);
+
+  ctx.restore();
+}
+
+export function renderHud(ctx, world, inputState, layout) {
+  ctx.save();
+
+  if (layout.isPortrait) {
+    renderPortraitTopStrip(ctx, world, layout);
+    drawMobileControls(ctx, world, inputState, layout);
+  } else {
+    renderDesktopLcdSidePanel(ctx, world, layout);
+  }
+
+  // Diegetic LCD Pause button
+  drawPauseButton(ctx, layout.pauseBtn, world.status === 'paused');
+
+  // Pause / Game Over diegetic LCD overlay inside playfield
+  if (world.status === 'paused' || world.status === 'gameover') {
+    drawStatusOverlay(ctx, world, layout.fieldX, layout.fieldY, layout.fieldW, layout.fieldH);
+  }
+
+  ctx.restore();
+}
+
+function renderPortraitTopStrip(ctx, world, layout) {
+  const { screenX, screenY, screenW, topBarH, pauseBtn } = layout;
+
+  // LCD glass top bar divider
+  ctx.strokeStyle = LCD_PALETTE.ink;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(0, topBarH);
-  ctx.lineTo(canvasW, topBarH);
+  ctx.moveTo(screenX, screenY + topBarH);
+  ctx.lineTo(screenX + screenW, screenY + topBarH);
   ctx.stroke();
 
   const core = world.player.tiles.find((t) => t.isCore);
   const coreHp = core ? Math.max(0, core.hp) : 0;
   const coreMax = core ? core.maxHp : 100;
 
-  const hudLeft = Math.max(12, fieldX);
-  // Reserve space for the top-right LCD Pause icon so NRG bar never collides with it
-  const hudRight = Math.min(layout.pauseBtn.x - layout.pauseBtn.r - 10, fieldX + fieldW);
+  const hudLeft = screenX + 8;
+  const hudRight = pauseBtn.x - pauseBtn.r - 8;
   const hudW = hudRight - hudLeft;
-
-  const barW = Math.min(124, Math.floor(hudW * 0.32));
-  const barH = 10;
+  const barW = Math.min(96, Math.floor(hudW * 0.32));
 
   ctx.font = 'bold 11px "Courier New", monospace';
   ctx.textBaseline = 'top';
+  ctx.fillStyle = LCD_PALETTE.ink;
 
-  // Left: CORE HP segmented bar
+  // Left: CORE HP
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#ffe066';
-  ctx.fillText(`CORE ${coreHp}`, hudLeft, 7);
-  drawSegmentedBar(
-    ctx,
-    hudLeft,
-    22,
-    barW,
-    barH,
-    coreHp / coreMax,
-    10,
-    coreHp <= 30 ? '#ff4d6d' : '#ffe066'
-  );
+  ctx.fillText(`HP ${coreHp}`, hudLeft, screenY + 6);
+  drawLcdSegmentedBar(ctx, hudLeft, screenY + 22, barW, 10, coreHp / coreMax, 8);
 
-  // Center: WAVE & TILES counter
+  // Center: WAVE / SHIP / XP
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#9be5e5';
-  ctx.fillText(`W${world.wave}`, hudLeft + hudW / 2, 7);
-  ctx.fillStyle = '#7ea8b3';
-  ctx.fillText(`SHIP ${world.player.tiles.length}  XP ${world.xp}`, hudLeft + hudW / 2, 22);
+  ctx.fillText(`W${world.wave}  S:${world.player.tiles.length}`, hudLeft + hudW / 2, screenY + 6);
+  ctx.fillText(`XP ${world.xp}`, hudLeft + hudW / 2, screenY + 22);
 
-  // Right: ENERGY segmented bar
+  // Right: SKILL CD (no energy gauge)
+  const cdRatio = world.skillMaxCooldown > 0
+    ? 1 - world.skillCooldown / world.skillMaxCooldown
+    : 1;
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#64dfdf';
-  ctx.fillText(`NRG ${Math.round(world.energy)}`, hudRight, 7);
-  drawSegmentedBar(
-    ctx,
-    hudRight - barW,
-    22,
-    barW,
-    barH,
-    world.energy / world.maxEnergy,
-    10,
-    world.captureActive ? '#80ffdb' : '#48bfe3'
+  ctx.fillText(
+    world.skillCooldown <= 0 ? 'SKL RDY' : `CD ${world.skillCooldown.toFixed(1)}`,
+    hudRight,
+    screenY + 6
   );
+  drawLcdSegmentedBar(ctx, hudRight - barW, screenY + 22, barW, 10, cdRatio, 8);
+}
 
-  // Top-right LCD Pause button
-  drawPauseButton(ctx, layout.pauseBtn, world.status === 'paused');
+function renderDesktopLcdSidePanel(ctx, world, layout) {
+  const { fieldX, fieldW, screenY, screenH, sidePanelW } = layout;
+  const px = fieldX + fieldW;
 
-  // Tactile LCD Controls (always visible on mobile; subtle bezel legend on PC)
-  drawTouchControls(ctx, world, inputState, stickZone, buttons, isPortrait);
+  // Vertical LCD ink divider between playfield and integrated Brick-Game readout panel
+  ctx.strokeStyle = LCD_PALETTE.ink;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(px + 1, screenY);
+  ctx.lineTo(px + 1, screenY + screenH);
+  ctx.stroke();
 
-  // Desktop left bezel: concise key legend (only when there is room)
-  if (!isPortrait && fieldX >= 110) {
-    const lx = Math.floor(fieldX / 2);
-    const ly = fieldY + 34;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#557b85';
-    ctx.font = 'bold 11px "Courier New", monospace';
-    ctx.fillText('TSk v' + world.version, lx, ly);
-    ctx.fillStyle = '#3f6069';
-    ctx.font = '10px "Courier New", monospace';
-    ctx.fillText('WASD  MOVE', lx, ly + 26);
-    ctx.fillText('J/E   ROT 90', lx, ly + 44);
-    ctx.fillText('K/SPC CAPTURE', lx, ly + 62);
-    ctx.fillText('P     PAUSE', lx, ly + 80);
-  }
+  const innerX = px + 12;
+  const innerW = sidePanelW - 24;
+  const core = world.player.tiles.find((t) => t.isCore);
+  const coreHp = core ? Math.max(0, core.hp) : 0;
+  const coreMax = core ? core.maxHp : 100;
 
-  // Pause / Game Over diegetic LCD overlay
-  if (world.status === 'paused' || world.status === 'gameover') {
-    drawStatusOverlay(ctx, world, fieldX, fieldY, fieldW, fieldH);
-  }
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = LCD_PALETTE.ink;
 
-  ctx.restore();
+  // Header
+  ctx.font = 'bold 14px "Courier New", monospace';
+  ctx.fillText('TSk', innerX, screenY + 14);
+  ctx.font = 'bold 10px "Courier New", monospace';
+  ctx.fillStyle = LCD_PALETTE.inkMid;
+  ctx.fillText(`v${world.version}`, innerX, screenY + 32);
+
+  let y = screenY + 60;
+
+  // CORE HP
+  ctx.fillStyle = LCD_PALETTE.ink;
+  ctx.font = 'bold 11px "Courier New", monospace';
+  ctx.fillText(`CORE HP`, innerX, y);
+  ctx.font = 'bold 18px "Courier New", monospace';
+  ctx.fillText(`${coreHp}`, innerX, y + 14);
+  drawLcdSegmentedBar(ctx, innerX, y + 36, innerW, 10, coreHp / coreMax, 10);
+
+  y += 64;
+
+  // WAVE / SHIP / XP
+  const drawStat = (label, val) => {
+    ctx.fillStyle = LCD_PALETTE.inkMid;
+    ctx.font = 'bold 10px "Courier New", monospace';
+    ctx.fillText(label, innerX, y);
+    ctx.fillStyle = LCD_PALETTE.ink;
+    ctx.font = 'bold 18px "Courier New", monospace';
+    ctx.fillText(String(val), innerX, y + 13);
+    y += 42;
+  };
+
+  drawStat('WAVE', world.wave);
+  drawStat('SHIP TILES', world.player.tiles.length);
+  drawStat('XP', world.xp);
+
+  // SKILL COOLDOWN (replaces energy gauge)
+  const cdRatio = world.skillMaxCooldown > 0
+    ? 1 - world.skillCooldown / world.skillMaxCooldown
+    : 1;
+  ctx.fillStyle = LCD_PALETTE.inkMid;
+  ctx.font = 'bold 10px "Courier New", monospace';
+  ctx.fillText('SKILL CD', innerX, y);
+  ctx.fillStyle = LCD_PALETTE.ink;
+  ctx.font = 'bold 14px "Courier New", monospace';
+  ctx.fillText(
+    world.skillCooldown <= 0 ? 'READY' : `${world.skillCooldown.toFixed(1)}s`,
+    innerX,
+    y + 13
+  );
+  drawLcdSegmentedBar(ctx, innerX, y + 32, innerW, 10, cdRatio, 10);
+
+  // Single concise key reminder at bottom of LCD panel (no duplicates!)
+  const ky = screenY + screenH - 74;
+  ctx.strokeStyle = LCD_PALETTE.inkSoft;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(innerX, ky - 8);
+  ctx.lineTo(innerX + innerW, ky - 8);
+  ctx.stroke();
+
+  ctx.fillStyle = LCD_PALETTE.inkMid;
+  ctx.font = 'bold 10px "Courier New", monospace';
+  ctx.fillText('WASD  MOVE', innerX, ky);
+  ctx.fillText('SPC/J ROT 90', innerX, ky + 15);
+  ctx.fillText('K     SKILL', innerX, ky + 30);
+  ctx.fillText('M     SFX', innerX, ky + 45);
 }
 
 function drawPauseButton(ctx, pb, isPaused) {
   const { x, y, r } = pb;
-  const cut = 4;
   ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(x - r + cut, y - r);
-  ctx.lineTo(x + r - cut, y - r);
-  ctx.lineTo(x + r, y - r + cut);
-  ctx.lineTo(x + r, y + r - cut);
-  ctx.lineTo(x + r - cut, y + r);
-  ctx.lineTo(x - r + cut, y + r);
-  ctx.lineTo(x - r, y + r - cut);
-  ctx.lineTo(x - r, y - r + cut);
-  ctx.closePath();
-  ctx.fillStyle = isPaused ? '#ffe066' : '#101d22';
-  ctx.fill();
-  ctx.strokeStyle = isPaused ? '#ffe066' : '#4a6e78';
+  ctx.fillStyle = isPaused ? LCD_PALETTE.ink : 'rgba(23, 32, 19, 0.12)';
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.strokeStyle = LCD_PALETTE.ink;
   ctx.lineWidth = 1.5;
-  ctx.stroke();
+  ctx.strokeRect(x - r + 0.5, y - r + 0.5, r * 2 - 1, r * 2 - 1);
 
-  ctx.fillStyle = isPaused ? '#070e10' : '#9be5e5';
+  ctx.fillStyle = isPaused ? LCD_PALETTE.glassBg : LCD_PALETTE.ink;
   if (isPaused) {
-    // Play triangle
     ctx.beginPath();
     ctx.moveTo(x - 3, y - 5);
     ctx.lineTo(x + 6, y);
@@ -238,83 +333,69 @@ function drawPauseButton(ctx, pb, isPaused) {
     ctx.closePath();
     ctx.fill();
   } else {
-    // Pause bars
     ctx.fillRect(x - 4.5, y - 5, 3, 10);
     ctx.fillRect(x + 1.5, y - 5, 3, 10);
   }
   ctx.restore();
 }
 
-function drawTouchControls(ctx, world, inputState, stickZone, buttons, isPortrait) {
-  // Left virtual thumbstick ring (only draw prominently on portrait/touch)
-  if (isPortrait) {
-    const cx = inputState.stickOrigin ? inputState.stickOrigin.x : stickZone.cx;
-    const cy = inputState.stickOrigin ? inputState.stickOrigin.y : stickZone.cy;
-    const r = stickZone.r;
+function drawMobileControls(ctx, world, inputState, layout) {
+  const { stickZone, buttons } = layout;
 
-    ctx.strokeStyle = 'rgba(100, 223, 223, 0.35)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
+  // Classic Brick-Game recessed D-pad / virtual thumbstick on left
+  const cx = inputState.stickOrigin ? inputState.stickOrigin.x : stickZone.cx;
+  const cy = inputState.stickOrigin ? inputState.stickOrigin.y : stickZone.cy;
+  const r = stickZone.r;
 
-    const kx = cx + (inputState.moveX || 0) * (r * 0.65);
-    const ky = cy + (inputState.moveY || 0) * (r * 0.65);
-    ctx.fillStyle = '#64dfdf';
-    ctx.beginPath();
-    ctx.arc(kx, ky, Math.max(12, r * 0.34), 0, Math.PI * 2);
-    ctx.fill();
-  }
+  ctx.strokeStyle = '#6c7462';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
 
-  // Right-hand tactile LCD buttons (ROT, CAP, SKL)
+  const kx = cx + (inputState.moveX || 0) * (r * 0.65);
+  const ky = cy + (inputState.moveY || 0) * (r * 0.65);
+  ctx.fillStyle = '#d8b444';
+  ctx.beginPath();
+  ctx.arc(kx, ky, Math.max(13, r * 0.34), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#181d15';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Tactile retro handheld buttons: ROT (classic yellow) & SKL (classic terracotta)
   const specs = [
-    { key: 'rotate', active: inputState.rotatePressed || world.rotatePulse > 0, color: '#ffe066' },
-    { key: 'capture', active: world.captureActive, color: '#64dfdf' },
-    { key: 'skill', active: inputState.skillPressed, color: '#c77dff', disabled: true },
+    { key: 'rotate', active: inputState.rotatePressed || world.rotatePulse > 0, fill: '#e0b83a', text: '#181d15' },
+    { key: 'skill', active: inputState.skillPressed, fill: '#c85a48', text: '#f2ece1', cd: world.skillCooldown > 0 },
   ];
 
   for (const s of specs) {
     const b = buttons[s.key];
+    if (!b) continue;
     ctx.save();
-    ctx.globalAlpha = s.disabled ? 0.32 : 1.0;
+    ctx.globalAlpha = s.cd ? 0.5 : 1.0;
 
-    // Octagonal notched LCD button silhouette (no plain circle/rectangle officeware)
-    const r = b.r;
-    const cut = r * 0.38;
     ctx.beginPath();
-    ctx.moveTo(b.x - r + cut, b.y - r);
-    ctx.lineTo(b.x + r - cut, b.y - r);
-    ctx.lineTo(b.x + r, b.y - r + cut);
-    ctx.lineTo(b.x + r, b.y + r - cut);
-    ctx.lineTo(b.x + r - cut, b.y + r);
-    ctx.lineTo(b.x - r + cut, b.y + r);
-    ctx.lineTo(b.x - r, b.y + r - cut);
-    ctx.lineTo(b.x - r, b.y - r + cut);
-    ctx.closePath();
-
-    ctx.fillStyle = s.active ? s.color : '#101d22';
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fillStyle = s.active ? '#f5df88' : s.fill;
     ctx.fill();
-    ctx.strokeStyle = s.color;
-    ctx.lineWidth = s.active ? 2.5 : 1.75;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#181d15';
     ctx.stroke();
 
-    ctx.fillStyle = s.active ? '#070e10' : s.color;
-    ctx.font = `bold ${Math.max(10, Math.round(r * 0.36))}px "Courier New", monospace`;
+    ctx.fillStyle = s.text;
+    ctx.font = `bold ${Math.max(11, Math.round(b.r * 0.42))}px "Courier New", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(b.label, b.x, b.y - (isPortrait ? 0 : 5));
-    if (!isPortrait) {
-      ctx.font = 'bold 9px "Courier New", monospace';
-      ctx.fillStyle = s.active ? '#070e10' : '#6c8d96';
-      ctx.fillText(`[${b.key}]`, b.x, b.y + 10);
-    }
+    const label = s.cd ? `${Math.ceil(world.skillCooldown)}s` : b.label;
+    ctx.fillText(label, b.x, b.y);
     ctx.restore();
   }
 }
 
 function drawStatusOverlay(ctx, world, fieldX, fieldY, fieldW, fieldH) {
   ctx.save();
-  ctx.fillStyle = 'rgba(7, 14, 16, 0.78)';
+  ctx.fillStyle = 'rgba(158, 173, 134, 0.84)';
   ctx.fillRect(fieldX, fieldY, fieldW, fieldH);
 
   const cx = fieldX + fieldW / 2;
@@ -323,42 +404,30 @@ function drawStatusOverlay(ctx, world, fieldX, fieldY, fieldW, fieldH) {
   const bh = 132;
   const bx = cx - bw / 2;
   const by = cy - bh / 2;
-  const cut = 12;
 
-  // Notched LCD cartridge panel
-  ctx.beginPath();
-  ctx.moveTo(bx + cut, by);
-  ctx.lineTo(bx + bw - cut, by);
-  ctx.lineTo(bx + bw, by + cut);
-  ctx.lineTo(bx + bw, by + bh - cut);
-  ctx.lineTo(bx + bw - cut, by + bh);
-  ctx.lineTo(bx + cut, by + bh);
-  ctx.lineTo(bx, by + bh - cut);
-  ctx.lineTo(bx, by + cut);
-  ctx.closePath();
-  ctx.fillStyle = '#0d1a1f';
-  ctx.fill();
-  ctx.strokeStyle = world.status === 'gameover' ? '#ff4d6d' : '#64dfdf';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  ctx.fillStyle = LCD_PALETTE.glassBg;
+  ctx.fillRect(bx, by, bw, bh);
+  ctx.strokeStyle = LCD_PALETTE.ink;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(bx, by, bw, bh);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(bx + 4, by + 4, bw - 8, bh - 8);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = world.status === 'gameover' ? '#ff4d6d' : '#ffe066';
+  ctx.fillStyle = LCD_PALETTE.ink;
   ctx.font = 'bold 20px "Courier New", monospace';
-  ctx.fillText(world.status === 'gameover' ? 'CORE LOST' : 'PAUSED', cx, by + 34);
+  ctx.fillText(world.status === 'gameover' ? 'GAME OVER' : 'PAUSED', cx, by + 34);
 
-  ctx.fillStyle = '#a8dadc';
   ctx.font = 'bold 12px "Courier New", monospace';
   ctx.fillText(`WAVE ${world.wave}  ·  XP ${world.xp}`, cx, by + 66);
-  ctx.fillText(`CAPTURED ${world.tilesCaptured}  ·  KILLS ${world.tilesDestroyed}`, cx, by + 84);
+  ctx.fillText(`WELDED ${world.tilesCaptured}  ·  KILLS ${world.tilesDestroyed}`, cx, by + 84);
 
-  ctx.fillStyle = '#64dfdf';
   ctx.font = 'bold 11px "Courier New", monospace';
   ctx.fillText(
     world.status === 'gameover' ? 'TAP OR [R] TO REBOOT' : 'TAP OR [P] TO RESUME',
     cx,
-    by + 112
+    by + 110
   );
   ctx.restore();
 }

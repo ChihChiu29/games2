@@ -4,8 +4,8 @@ export const WEAPONS = {
   core_cannon: {
     id: 'core_cannon',
     name: 'CORE',
-    interval: 0.55,
-    speed: 22,       // grid cells per second
+    interval: 0.65,
+    speed: 14,       // grid cells per second
     baseDamage: 12,
     pellets: 1,
     spreadRad: 0,
@@ -17,8 +17,8 @@ export const WEAPONS = {
   autocannon: {
     id: 'autocannon',
     name: 'AUTO',
-    interval: 0.42,
-    speed: 19,
+    interval: 0.85,
+    speed: 10.5,
     baseDamage: 8,
     pellets: 1,
     spreadRad: 0,
@@ -31,8 +31,8 @@ export const WEAPONS = {
   scattershot: {
     id: 'scattershot',
     name: 'SPREAD',
-    interval: 1.05,
-    speed: 16,
+    interval: 1.55,
+    speed: 9.0,
     baseDamage: 6,
     pellets: 3,
     spreadRad: 0.32,
@@ -45,8 +45,8 @@ export const WEAPONS = {
   railgun: {
     id: 'railgun',
     name: 'RAIL',
-    interval: 1.85,
-    speed: 44,
+    interval: 2.3,
+    speed: 22,
     baseDamage: 22,
     pellets: 1,
     spreadRad: 0,
@@ -59,14 +59,14 @@ export const WEAPONS = {
   missile: {
     id: 'missile',
     name: 'SEEKER',
-    interval: 1.55,
-    speed: 12,
+    interval: 2.0,
+    speed: 7.5,
     baseDamage: 16,
     pellets: 1,
     spreadRad: 0,
     radius: 0.28,
     pierce: 0,
-    homing: 2.6,     // radians/sec turn rate
+    homing: 2.2,     // radians/sec turn rate
     color: '#ff6b9d',
     spawnWeight: 0.55,
   },

@@ -1,4 +1,4 @@
-// TetriStriKe — Retro-Modern LCD Battlefield Renderer (read-only over world state)
+// TetriStriKe — Authentic Retro Tetris (Brick Game) Discrete LCD Renderer with 残影
 
 import {
   GRID_W,
@@ -9,19 +9,80 @@ import {
   isDirectionBlockedByAdjacent,
 } from '../sim/grid.js';
 
-// HP color ramp: Green (low) -> Teal -> Blue -> Indigo -> Purple (very high)
-export function hpToLcdColor(hp) {
-  if (hp <= 25) return '#52d681';
-  if (hp <= 55) return '#2ec4b6';
-  if (hp <= 95) return '#4ea8de';
-  if (hp <= 150) return '#7b61ff';
-  return '#c77dff';
+// Authentic passive-matrix handheld LCD refresh rate (~14 Hz)
+export const LCD_REFRESH_HZ = 14;
+export const LCD_REFRESH_INTERVAL = 1 / LCD_REFRESH_HZ;
+
+// Classic Brick Game / Game Boy DMG-01 LCD palette
+export const LCD_PALETTE = {
+  shellBg: '#272b24',
+  bezelOuter: '#42483c',
+  bezelInner: '#181d15',
+  glassBg: '#9ead86',
+  glassBgDark: '#92a27a',
+  glassShadow: 'rgba(20, 29, 16, 0.16)',
+  ink: '#172013',
+  inkMid: '#2d3b26',
+  inkSoft: 'rgba(23, 32, 19, 0.42)',
+  offMatrix: 'rgba(23, 32, 19, 0.095)',
+  ghostInk: 'rgba(23, 32, 19, 0.30)',
+};
+
+/**
+ * Draws a single classic Brick Game double-framed LCD brick segment:
+ * crisp outer 1px-2px square border, clear LCD glass gap, and solid inner core.
+ */
+export function drawLcdBrickSegment(ctx, x, y, cellSize, color, style = 'solid', hpRatio = 1) {
+  const pad = Math.max(1, Math.floor(cellSize * 0.08));
+  const size = cellSize - pad * 2;
+  const px = x + pad;
+  const py = y + pad;
+  const border = Math.max(1, Math.floor(size * 0.13));
+
+  ctx.fillStyle = color;
+  // Outer square frame (4 edges so gap stays true LCD glass)
+  ctx.fillRect(px, py, size, border);
+  ctx.fillRect(px, py + size - border, size, border);
+  ctx.fillRect(px, py, border, size);
+  ctx.fillRect(px + size - border, py, border, size);
+
+  const gap = Math.max(1, Math.floor(size * 0.11));
+  const innerInset = border + gap;
+  const innerMax = Math.max(2, size - innerInset * 2);
+
+  if (style === 'off') {
+    // Classic unlit Brick Game matrix ghost segment
+    ctx.fillRect(px + innerInset, py + innerInset, innerMax, innerMax);
+    return;
+  }
+
+  if (style === 'hollow') {
+    // Enemy armor motif: inner hollow frame so enemies read distinctly from solid player bricks
+    const b2 = Math.max(1, Math.floor(innerMax * 0.3));
+    ctx.fillRect(px + innerInset, py + innerInset, innerMax, b2);
+    ctx.fillRect(px + innerInset, py + innerInset + innerMax - b2, innerMax, b2);
+    ctx.fillRect(px + innerInset, py + innerInset, b2, innerMax);
+    ctx.fillRect(px + innerInset + innerMax - b2, py + innerInset, b2, innerMax);
+    return;
+  }
+
+  // Solid inner core scaled subtly by HP fullness
+  const ratio = Math.max(0.35, Math.min(1, hpRatio));
+  const coreSize = Math.max(2, Math.round(innerMax * ratio));
+  const coreOff = Math.floor((innerMax - coreSize) / 2);
+  ctx.fillRect(px + innerInset + coreOff, py + innerInset + coreOff, coreSize, coreSize);
 }
 
 export class LcdRenderer {
   constructor() {
     this.bgCache = null;
     this.cachedCell = 0;
+
+    // LCD refresh clock & discrete latched framebuffer + 残影 (ghost persistence) grid
+    this.lcdAcc = LCD_REFRESH_INTERVAL;
+    this.lastWorldTime = -1;
+    this.ghostGrid = new Array(GRID_W * GRID_H).fill(null);
+    this.latched = null;
   }
 
   ensureBgCache(cellSize) {
@@ -32,127 +93,266 @@ export class LcdRenderer {
     c.height = GRID_H * cellSize;
     const g = c.getContext('2d');
 
-    // Deep backlit LCD substrate
-    g.fillStyle = '#0d171a';
+    // Classic sage-olive reflective LCD glass with gentle top-to-bottom tint
+    const grad = g.createLinearGradient(0, 0, c.width, c.height);
+    grad.addColorStop(0, '#a3b38b');
+    grad.addColorStop(1, '#93a37b');
+    g.fillStyle = grad;
     g.fillRect(0, 0, c.width, c.height);
 
-    // Subtle unlit LCD cell matrix (authentic Brick Game / Pocket LCD grid)
-    const pad = Math.max(1, Math.floor(cellSize * 0.1));
-    const inner = Math.max(1, cellSize - pad * 2);
-    g.strokeStyle = '#152429';
-    g.lineWidth = 1;
+    // Every cell shows the faint unlit Brick Game LCD brick segment
     for (let y = 0; y < GRID_H; y++) {
       for (let x = 0; x < GRID_W; x++) {
-        g.strokeRect(x * cellSize + pad + 0.5, y * cellSize + pad + 0.5, inner - 1, inner - 1);
+        drawLcdBrickSegment(
+          g,
+          x * cellSize,
+          y * cellSize,
+          cellSize,
+          LCD_PALETTE.offMatrix,
+          'off'
+        );
       }
     }
+
+    // Subtle recessed top/left bezel shadow cast onto the LCD glass
+    g.fillStyle = LCD_PALETTE.glassShadow;
+    g.fillRect(0, 0, c.width, 4);
+    g.fillRect(0, 0, 4, c.height);
+
     this.bgCache = c;
   }
 
-  renderPlayfield(ctx, world, layout) {
+  /**
+   * Captures a strictly integer-snapped snapshot of the world at LCD_REFRESH_HZ
+   * and updates the passive-matrix 残影 (ghost persistence) buffer.
+   */
+  latchLcdFrame(world) {
+    // 1. Decay existing LCD 残影 cells
+    for (let i = 0; i < this.ghostGrid.length; i++) {
+      const g = this.ghostGrid[i];
+      if (!g) continue;
+      g.alpha *= 0.56;
+      if (g.alpha < 0.08) this.ghostGrid[i] = null;
+    }
+
+    const stampGhost = (gx, gy, kind) => {
+      if (gx < 0 || gx >= GRID_W || gy < 0 || gy >= GRID_H) return;
+      this.ghostGrid[gy * GRID_W + gx] = { kind, alpha: 1.0 };
+    };
+
+    const snapshotEntity = (entity, alpha = 1) => {
+      const { gx, gy } = anchorGridPos(entity);
+      const tiles = [];
+      for (const t of entity.tiles) {
+        const wx = gx + t.dx;
+        const wy = gy + t.dy;
+        stampGhost(wx, wy, 'tile');
+        tiles.push({
+          dx: t.dx,
+          dy: t.dy,
+          wx,
+          wy,
+          hp: t.hp,
+          maxHp: t.maxHp,
+          isCore: t.isCore,
+          hitFlash: t.hitFlash,
+          shooter: t.shooter ? { angle: t.shooter.angle } : null,
+        });
+      }
+      return { kind: entity.kind, gx, gy, alpha, tiles };
+    };
+
+    const wrecks = [];
+    for (const w of world.wrecks) {
+      const blinkOff = w.decay < 2.2 && Math.floor(world.time * 10) % 2 === 0;
+      if (!blinkOff) wrecks.push(snapshotEntity(w, 0.72));
+    }
+
+    const enemies = world.enemies.map((e) => snapshotEntity(e, 1.0));
+    const player = snapshotEntity(world.player, 1.0);
+
+    // Bullets snapped strictly to integer LCD cells (gx, gy)
+    const bullets = [];
+    for (const b of world.bullets) {
+      const gx = Number.isInteger(b.gx) ? b.gx : Math.floor(b.x);
+      const gy = Number.isInteger(b.gy) ? b.gy : Math.floor(b.y);
+      if (gx >= 0 && gx < GRID_W && gy >= 0 && gy < GRID_H) {
+        stampGhost(gx, gy, 'bullet');
+        bullets.push({ gx, gy, ownerKind: b.ownerKind, angle: b.angle });
+      }
+    }
+
+    const explosions = world.explosions.map((ex) => ({
+      gx: Math.floor(ex.x),
+      gy: Math.floor(ex.y),
+      radius: ex.radius,
+      t: 1 - ex.life / ex.maxLife,
+    }));
+
+    const floatingTexts = world.floatingTexts.map((ft) => ({
+      gx: Math.floor(ft.x),
+      gy: Math.floor(ft.y),
+      text: ft.text,
+      alpha: Math.max(0, Math.min(1, ft.life / ft.maxLife)),
+    }));
+
+    // Collect magnetized tractor-beam links for enemies/wrecks being pulled into the Core
+    const magnetLinks = [];
+    for (const e of world.enemies) {
+      if (!e.immune && entityTouchesConstructionZone(world.player, e)) {
+        const { gx, gy } = anchorGridPos(e);
+        magnetLinks.push({ gx, gy });
+      }
+    }
+    for (const w of world.wrecks) {
+      if (!w.immune && entityTouchesConstructionZone(world.player, w)) {
+        const { gx, gy } = anchorGridPos(w);
+        magnetLinks.push({ gx, gy });
+      }
+    }
+
+    const { gx: pgx, gy: pgy } = anchorGridPos(world.player);
+    this.latched = {
+      time: world.time,
+      rotatePulse: world.rotatePulse,
+      shake: world.shake,
+      zone: { gx: pgx, gy: pgy, r: world.player.constructRadius },
+      player,
+      enemies,
+      wrecks,
+      bullets,
+      explosions,
+      floatingTexts,
+      magnetLinks,
+    };
+  }
+
+  renderPlayfield(ctx, world, layout, frameDt = 1 / 60) {
+    if (world.time < this.lastWorldTime) {
+      this.ghostGrid.fill(null);
+      this.latched = null;
+      this.lcdAcc = LCD_REFRESH_INTERVAL;
+    }
+    this.lastWorldTime = world.time;
+
+    if (!this.latched) {
+      this.latchLcdFrame(world);
+      this.lcdAcc = 0;
+    } else if (world.status === 'playing') {
+      this.lcdAcc += Math.min(frameDt, 0.1);
+      if (this.lcdAcc >= LCD_REFRESH_INTERVAL) {
+        this.lcdAcc %= LCD_REFRESH_INTERVAL;
+        this.latchLcdFrame(world);
+      }
+    }
+
+    const snap = this.latched;
     const { fieldX, fieldY, cellSize } = layout;
     const fieldW = GRID_W * cellSize;
     const fieldH = GRID_H * cellSize;
     this.ensureBgCache(cellSize);
 
     ctx.save();
-    // Subtle screen shake
-    const shakeMag = world.shake * cellSize * 0.45;
-    const sx = shakeMag > 0.2 ? (Math.sin(world.time * 95) * shakeMag) : 0;
-    const sy = shakeMag > 0.2 ? (Math.cos(world.time * 110) * shakeMag) : 0;
+    // Quantized integer-pixel LCD shake
+    const shakeMag = snap.shake * cellSize * 0.35;
+    const sx = shakeMag > 0.4 ? Math.round(Math.sin(snap.time * 95) * shakeMag) : 0;
+    const sy = shakeMag > 0.4 ? Math.round(Math.cos(snap.time * 110) * shakeMag) : 0;
     ctx.translate(fieldX + sx, fieldY + sy);
-
-    // Recessed LCD screen frame
-    ctx.fillStyle = '#070e10';
-    ctx.fillRect(-4, -4, fieldW + 8, fieldH + 8);
-    ctx.strokeStyle = '#29434c';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-4, -4, fieldW + 8, fieldH + 8);
 
     // Clip to playfield
     ctx.beginPath();
     ctx.rect(0, 0, fieldW, fieldH);
     ctx.clip();
 
-    // Draw cached unlit LCD matrix
+    // 0. Classic sage-olive LCD glass + unlit Brick Game cell matrix
     ctx.drawImage(this.bgCache, 0, 0);
 
-    // 1. Construction Zone perimeter (driven by exact player.constructRadius)
-    this.drawConstructionZone(ctx, world, cellSize);
+    // 1. Passive-matrix LCD 残影 (dark ink ghosting on vacated integer cells)
+    this.drawGhostGrid(ctx, cellSize);
 
-    // 2. Wrecks
-    for (const w of world.wrecks) {
-      const blinkOff = w.decay < 2.2 && Math.floor(world.time * 14) % 2 === 0;
-      if (!blinkOff) this.drawEntity(ctx, w, cellSize, world, 0.78);
+    // 2. Construction Zone perimeter (always active — touch to weld!)
+    this.drawConstructionZone(ctx, snap, cellSize);
+
+    // 3. Wrecks
+    for (const w of snap.wrecks) this.drawEntity(ctx, w, cellSize, snap.time);
+
+    // 4. Enemies
+    for (const e of snap.enemies) this.drawEntity(ctx, e, cellSize, snap.time);
+
+    // 5. Player Ship
+    this.drawEntity(ctx, snap.player, cellSize, snap.time);
+
+    // 6. Magnetic tractor-beam dotted lines from Core to magnetized pieces
+    this.drawMagnetLinks(ctx, snap, cellSize);
+
+    // 7. Discrete LCD Bullets
+    for (const b of snap.bullets) {
+      this.drawLcdBullet(ctx, b, cellSize);
     }
 
-    // 3. Enemies
-    for (const e of world.enemies) {
-      this.drawEntity(ctx, e, cellSize, world, 1.0);
-    }
-
-    // 4. Player Ship
-    this.drawEntity(ctx, world.player, cellSize, world, 1.0);
-
-    // 5. Aim-vector telegraphs for shooter tiles inside Construction Zone
-    this.drawAimPreviews(ctx, world, cellSize);
-
-    // 6. Bullets
-    for (const b of world.bullets) {
-      this.drawBullet(ctx, b, cellSize);
-    }
-
-    // 7. Explosions
-    for (const ex of world.explosions) {
-      const t = 1 - ex.life / ex.maxLife;
-      const r = (0.4 + t * ex.radius * 1.4) * cellSize;
+    // 8. Discrete LCD Explosions (pixel square rings)
+    for (const ex of snap.explosions) {
+      const rCells = Math.max(1, Math.round(ex.t * ex.radius * 2));
       ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - t);
-      ctx.strokeStyle = ex.color;
-      ctx.lineWidth = Math.max(2, cellSize * 0.14);
-      ctx.strokeRect(ex.x * cellSize - r * 0.7, ex.y * cellSize - r * 0.7, r * 1.4, r * 1.4);
+      ctx.globalAlpha = Math.max(0, 1 - ex.t) * 0.85;
+      ctx.strokeStyle = LCD_PALETTE.ink;
+      ctx.lineWidth = Math.max(2, Math.floor(cellSize * 0.16));
+      const x0 = (ex.gx - rCells) * cellSize + 1;
+      const y0 = (ex.gy - rCells) * cellSize + 1;
+      const span = (rCells * 2 + 1) * cellSize - 2;
+      ctx.strokeRect(x0, y0, span, span);
       ctx.restore();
     }
 
-    // 8. Floating damage numbers
-    this.drawFloatingTexts(ctx, world, cellSize);
+    // 9. Floating LCD numbers
+    this.drawFloatingTexts(ctx, snap.floatingTexts, cellSize);
 
     ctx.restore();
   }
 
-  drawConstructionZone(ctx, world, cellSize) {
-    const p = world.player;
-    const { gx, gy } = anchorGridPos(p);
-    const r = p.constructRadius;
+  drawGhostGrid(ctx, cellSize) {
+    const bulletPad = Math.max(2, Math.floor(cellSize * 0.28));
+    const bulletSize = Math.max(2, cellSize - bulletPad * 2);
+
+    ctx.save();
+    for (let y = 0; y < GRID_H; y++) {
+      for (let x = 0; x < GRID_W; x++) {
+        const g = this.ghostGrid[y * GRID_W + x];
+        if (!g || g.alpha >= 0.99) continue;
+        ctx.globalAlpha = g.alpha * 0.30;
+        if (g.kind === 'bullet') {
+          ctx.fillStyle = LCD_PALETTE.ink;
+          ctx.fillRect(x * cellSize + bulletPad, y * cellSize + bulletPad, bulletSize, bulletSize);
+        } else {
+          drawLcdBrickSegment(ctx, x * cellSize, y * cellSize, cellSize, LCD_PALETTE.ink, 'solid', 1);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  drawConstructionZone(ctx, snap, cellSize) {
+    const { gx, gy, r } = snap.zone;
     const x0 = (gx - r) * cellSize;
     const y0 = (gy - r) * cellSize;
     const size = (r * 2 + 1) * cellSize;
-
-    const active = world.captureActive;
-    const pulsing = world.rotatePulse > 0;
+    const pulsing = snap.rotatePulse > 0;
 
     ctx.save();
-    if (active) {
-      ctx.fillStyle = 'rgba(100, 223, 223, 0.09)';
-      ctx.fillRect(x0, y0, size, size);
-    } else if (pulsing) {
-      ctx.fillStyle = 'rgba(255, 224, 102, 0.11)';
+    if (pulsing) {
+      ctx.fillStyle = 'rgba(23, 32, 19, 0.10)';
       ctx.fillRect(x0, y0, size, size);
     }
 
-    ctx.strokeStyle = active
-      ? '#64dfdf'
-      : pulsing
-        ? '#ffe066'
-        : 'rgba(100, 223, 223, 0.28)';
-    ctx.lineWidth = active || pulsing ? 2 : 1.25;
-    ctx.setLineDash([Math.max(4, cellSize * 0.35), Math.max(3, cellSize * 0.25)]);
+    ctx.strokeStyle = pulsing ? LCD_PALETTE.ink : 'rgba(23, 32, 19, 0.40)';
+    ctx.lineWidth = pulsing ? 2 : 1.25;
+    ctx.setLineDash([Math.max(3, cellSize * 0.28), Math.max(3, cellSize * 0.24)]);
     ctx.strokeRect(x0 + 1, y0 + 1, size - 2, size - 2);
     ctx.setLineDash([]);
 
-    // LCD corner brackets
-    const bLen = Math.max(6, cellSize * 0.65);
-    ctx.strokeStyle = active ? '#80ffdb' : 'rgba(100, 223, 223, 0.55)';
+    // Crisp LCD corner brackets
+    const bLen = Math.max(5, Math.floor(cellSize * 0.55));
+    ctx.strokeStyle = LCD_PALETTE.ink;
     ctx.lineWidth = 2;
     const corners = [
       [x0, y0, 1, 1],
@@ -170,154 +370,112 @@ export class LcdRenderer {
     ctx.restore();
   }
 
-  drawEntity(ctx, entity, cellSize, world, alpha = 1) {
-    // Use smooth visual offset while keeping grid-accurate alignment
-    const ox = entity.kind === 'wreck'
-      ? entity.gx
-      : entity.gx + (entity.moveAccX || 0);
-    const oy = entity.kind === 'wreck'
-      ? entity.gy
-      : entity.gy + (entity.moveAccY || 0);
-
-    const pad = Math.max(1, Math.floor(cellSize * 0.08));
-    const size = cellSize - pad * 2;
-
+  drawEntity(ctx, entity, cellSize, time) {
+    const isPlayer = entity.kind === 'player';
     ctx.save();
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = entity.alpha;
 
     for (const tile of entity.tiles) {
-      const px = (ox + tile.dx) * cellSize + pad;
-      const py = (oy + tile.dy) * cellSize + pad;
+      const px = tile.wx * cellSize;
+      const py = tile.wy * cellSize;
+      const hpRatio = tile.hp / Math.max(1, tile.maxHp);
 
-      const baseColor = tile.isCore ? '#ffe066' : hpToLcdColor(tile.hp);
-      const fill = tile.hitFlash > 0 ? '#ffffff' : baseColor;
-
-      // Outer tile block
-      ctx.fillStyle = fill;
-      ctx.fillRect(px, py, size, size);
-
-      // Inner LCD recess (shows HP fullness diegetically!)
-      const hpRatio = Math.max(0.15, Math.min(1, tile.hp / Math.max(1, tile.maxHp)));
-      const inset = Math.max(2, Math.floor(size * 0.2));
-      const innerSize = size - inset * 2;
-      ctx.fillStyle = '#0d171a';
-      ctx.fillRect(px + inset, py + inset, innerSize, innerSize);
-
-      const coreFill = Math.max(2, Math.round(innerSize * hpRatio));
-      const coreOffset = Math.floor((innerSize - coreFill) / 2);
-      ctx.fillStyle = fill;
-      ctx.fillRect(px + inset + coreOffset, py + inset + coreOffset, coreFill, coreFill);
-
-      // Player Core pulsing cross glyph
-      if (tile.isCore) {
-        const pulse = 0.55 + 0.45 * Math.sin(world.time * 8);
-        ctx.fillStyle = `rgba(13, 23, 26, ${pulse.toFixed(2)})`;
-        const bar = Math.max(2, Math.floor(size * 0.22));
-        ctx.fillRect(px + (size - bar) / 2, py + 2, bar, size - 4);
-        ctx.fillRect(px + 2, py + (size - bar) / 2, size - 4, bar);
+      if (tile.hitFlash > 0) {
+        // Brief LCD inversion flash on hit
+        drawLcdBrickSegment(ctx, px, py, cellSize, LCD_PALETTE.inkSoft, 'hollow', 1);
+        continue;
       }
 
-      // Shooter tile: crisp red boundary + directional barrel notch
-      if (tile.shooter) {
-        ctx.strokeStyle = '#ff3b5c';
-        ctx.lineWidth = Math.max(1.5, cellSize * 0.12);
-        ctx.strokeRect(px + 0.5, py + 0.5, size - 1, size - 1);
+      if (tile.isCore) {
+        // Player Core: bold solid LCD brick with pulsing hollow center cross
+        drawLcdBrickSegment(ctx, px, py, cellSize, LCD_PALETTE.ink, 'solid', 1);
+        const blink = Math.floor(time * 5) % 2 === 0;
+        const bar = Math.max(2, Math.floor(cellSize * 0.18));
+        const margin = Math.max(3, Math.floor(cellSize * 0.24));
+        ctx.fillStyle = blink ? LCD_PALETTE.glassBg : LCD_PALETTE.inkMid;
+        ctx.fillRect(px + Math.floor((cellSize - bar) / 2), py + margin, bar, cellSize - margin * 2);
+        ctx.fillRect(px + margin, py + Math.floor((cellSize - bar) / 2), cellSize - margin * 2, bar);
+      } else {
+        // Player bricks = solid dark inner square; Enemy/Wreck bricks = hollow double-frame so sides are unmistakable
+        const style = isPlayer ? 'solid' : 'hollow';
+        drawLcdBrickSegment(ctx, px, py, cellSize, LCD_PALETTE.ink, style, hpRatio);
+      }
 
-        const cx = px + size / 2;
-        const cy = py + size / 2;
-        const bx = cx + Math.cos(tile.shooter.angle) * (size * 0.52);
-        const by = cy + Math.sin(tile.shooter.angle) * (size * 0.52);
-        ctx.strokeStyle = '#ff3b5c';
-        ctx.lineWidth = Math.max(2, cellSize * 0.16);
+      // Shooter turret indicator: crisp dark LCD barrel notch pointing along firing angle
+      if (tile.shooter) {
+        const cx = px + cellSize / 2;
+        const cy = py + cellSize / 2;
+        const bx = cx + Math.cos(tile.shooter.angle) * (cellSize * 0.48);
+        const by = cy + Math.sin(tile.shooter.angle) * (cellSize * 0.48);
+
+        ctx.strokeStyle = LCD_PALETTE.ink;
+        ctx.lineWidth = Math.max(2, Math.floor(cellSize * 0.18));
         ctx.beginPath();
         ctx.moveTo(cx, cy);
         ctx.lineTo(bx, by);
         ctx.stroke();
+
+        // Tiny bright center pivot dot so shooter tiles read immediately as turrets
+        const dot = Math.max(2, Math.floor(cellSize * 0.16));
+        ctx.fillStyle = LCD_PALETTE.glassBg;
+        ctx.fillRect(Math.round(cx - dot / 2), Math.round(cy - dot / 2), dot, dot);
       }
     }
 
     ctx.restore();
   }
 
-  drawAimPreviews(ctx, world, cellSize) {
-    const player = world.player;
-    const drawForEntity = (entity, isPlayer) => {
-      const localMap = buildLocalMap(entity.tiles);
-      const ox = entity.kind === 'wreck' ? entity.gx : entity.gx + (entity.moveAccX || 0);
-      const oy = entity.kind === 'wreck' ? entity.gy : entity.gy + (entity.moveAccY || 0);
-
-      for (const tile of entity.tiles) {
-        if (!tile.shooter) continue;
-        const blocked = isDirectionBlockedByAdjacent(localMap, tile.dx, tile.dy, tile.shooter.angle);
-        if (blocked) continue;
-        const cx = (ox + tile.dx + 0.5) * cellSize;
-        const cy = (oy + tile.dy + 0.5) * cellSize;
-        const len = (isPlayer ? 2.6 : 4.2) * cellSize;
-        const ex = cx + Math.cos(tile.shooter.angle) * len;
-        const ey = cy + Math.sin(tile.shooter.angle) * len;
-
-        ctx.save();
-        ctx.strokeStyle = isPlayer
-          ? 'rgba(100, 223, 223, 0.35)'
-          : 'rgba(255, 77, 109, 0.65)';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([3, 3]);
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(ex, ey);
-        ctx.stroke();
-        ctx.restore();
-      }
-    };
-
-    // Always telegraph shooters inside the Construction Zone; also show player turret rays during Capture
-    if (world.captureActive) {
-      drawForEntity(player, true);
-    }
-    for (const e of world.enemies) {
-      if (entityTouchesConstructionZone(player, e)) {
-        drawForEntity(e, false);
-      }
-    }
-    for (const w of world.wrecks) {
-      if (entityTouchesConstructionZone(player, w)) {
-        drawForEntity(w, false);
-      }
-    }
-  }
-
-  drawBullet(ctx, b, cellSize) {
-    const x = b.x * cellSize;
-    const y = b.y * cellSize;
-    const r = Math.max(2, b.radius * cellSize);
+  drawMagnetLinks(ctx, snap, cellSize) {
+    if (!snap.magnetLinks || snap.magnetLinks.length === 0) return;
+    const cx = (snap.zone.gx + 0.5) * cellSize;
+    const cy = (snap.zone.gy + 0.5) * cellSize;
 
     ctx.save();
-    // Crisp LCD pixel streak
-    ctx.strokeStyle = b.color;
-    ctx.lineWidth = Math.max(2, r * 1.15);
-    ctx.beginPath();
-    ctx.moveTo(x - Math.cos(b.angle) * r * 1.6, y - Math.sin(b.angle) * r * 1.6);
-    ctx.lineTo(x + Math.cos(b.angle) * r * 0.6, y + Math.sin(b.angle) * r * 0.6);
-    ctx.stroke();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x - r * 0.45, y - r * 0.45, r * 0.9, r * 0.9);
+    ctx.strokeStyle = 'rgba(23, 32, 19, 0.52)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([2, 3]);
+    for (const link of snap.magnetLinks) {
+      const tx = (link.gx + 0.5) * cellSize;
+      const ty = (link.gy + 0.5) * cellSize;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
-  drawFloatingTexts(ctx, world, cellSize) {
-    const fontSize = Math.max(10, Math.round(cellSize * 0.68));
+  drawLcdBullet(ctx, b, cellSize) {
+    const pad = Math.max(2, Math.floor(cellSize * 0.25));
+    const size = Math.max(3, cellSize - pad * 2);
+    const px = b.gx * cellSize + pad;
+    const py = b.gy * cellSize + pad;
+
+    if (b.ownerKind === 'player') {
+      // Solid dark LCD pixel pellet
+      ctx.fillStyle = LCD_PALETTE.ink;
+      ctx.fillRect(px, py, size, size);
+    } else {
+      // Hollow dark LCD square (instantly readable vs solid player pellets)
+      ctx.strokeStyle = LCD_PALETTE.ink;
+      ctx.lineWidth = Math.max(1.5, Math.floor(cellSize * 0.12));
+      ctx.strokeRect(px + 0.5, py + 0.5, size - 1, size - 1);
+    }
+  }
+
+  drawFloatingTexts(ctx, floatingTexts, cellSize) {
+    const fontSize = Math.max(10, Math.round(cellSize * 0.64));
     ctx.save();
     ctx.font = `bold ${fontSize}px "Courier New", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (const ft of world.floatingTexts) {
-      ctx.globalAlpha = Math.max(0, Math.min(1, ft.life / ft.maxLife));
-      const x = ft.x * cellSize;
-      const y = ft.y * cellSize;
-      ctx.fillStyle = '#070e10';
+    for (const ft of floatingTexts) {
+      ctx.globalAlpha = ft.alpha;
+      const x = (ft.gx + 0.5) * cellSize;
+      const y = (ft.gy + 0.5) * cellSize;
+      ctx.fillStyle = LCD_PALETTE.glassBg;
       ctx.fillText(ft.text, x + 1, y + 1);
-      ctx.fillStyle = ft.color;
+      ctx.fillStyle = LCD_PALETTE.ink;
       ctx.fillText(ft.text, x, y);
     }
     ctx.restore();

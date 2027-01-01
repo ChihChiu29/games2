@@ -1,9 +1,10 @@
 // TetriStriKe — Main Loop (fixed-timestep sim + LCD Canvas renderer)
 
 import { createWorld, stepWorld } from './sim/world.js';
-import { LcdRenderer } from './render/lcd_renderer.js';
-import { computeLayout, renderHud } from './render/hud_renderer.js';
+import { LcdRenderer, LCD_PALETTE } from './render/lcd_renderer.js';
+import { computeLayout, renderHud, renderScreenFrame } from './render/hud_renderer.js';
 import { InputManager } from './input/input_manager.js';
+import { RetroSfx } from './audio/sfx.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -11,6 +12,7 @@ const ctx = canvas.getContext('2d');
 let layout = null;
 let world = createWorld();
 const lcd = new LcdRenderer();
+const sfx = new RetroSfx();
 
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -28,16 +30,24 @@ window.addEventListener('resize', resize);
 resize();
 
 const input = new InputManager(canvas, () => layout, {
+  onAnyInteraction: () => sfx.unlock(),
+  onToggleMute: () => {
+    sfx.unlock();
+    sfx.toggleMute();
+  },
   onTogglePause: () => {
+    sfx.unlock();
     if (world.status === 'playing') world.status = 'paused';
     else if (world.status === 'paused') world.status = 'playing';
   },
   onRestartIfOver: () => {
+    sfx.unlock();
     if (world.status === 'gameover') {
       world = createWorld();
     }
   },
   onOverlayTap: () => {
+    sfx.unlock();
     if (world.status === 'gameover') {
       world = createWorld();
       return true;
@@ -70,11 +80,20 @@ function frame(ts) {
     input.consumeDiscrete();
   }
 
-  // Clear full handheld bezel background
-  ctx.fillStyle = '#060c0e';
+  // Drain simulation SFX events to the 1-bit retro audio synth
+  if (world.sfxEvents && world.sfxEvents.length > 0) {
+    for (const evt of world.sfxEvents) {
+      sfx.play(evt);
+    }
+    world.sfxEvents.length = 0;
+  }
+
+  // Clear full retro handheld plastic shell background
+  ctx.fillStyle = LCD_PALETTE.shellBg;
   ctx.fillRect(0, 0, layout.canvasW, layout.canvasH);
 
-  lcd.renderPlayfield(ctx, world, layout);
+  renderScreenFrame(ctx, layout);
+  lcd.renderPlayfield(ctx, world, layout, dt);
   renderHud(ctx, world, sampled, layout);
 
   requestAnimationFrame(frame);

@@ -2,7 +2,7 @@
 
 import { GRID_W, GRID_H, getEntityBounds } from './grid.js';
 import {
-  CAPTURE_ENERGY_PER_SEC,
+  applyMagneticPull,
   performRotateInZone,
   performTouchCapture,
   resolvePlayerOverlaps,
@@ -10,7 +10,7 @@ import {
 import { updateBullets, updateShooters } from './combat.js';
 import { spawnEnemy, updateEnemiesAndWrecks } from './ai.js';
 
-export const VERSION = '0.1.2';
+export const VERSION = '0.4.0';
 
 function createSeededRng(seed) {
   let s = seed >>> 0;
@@ -28,18 +28,15 @@ export function createWorld(opts = {}) {
     time: 0,
     wave: 1,
     waveTimer: 0,
-    spawnTimer: 0.6,
+    spawnTimer: 1.0,
     rng,
     nextEntityId: 1,
     nextTileId: 1,
     nextBulletId: 1,
 
-    // Energy & Progression state (Phase 1 foundation, Phase 2 upgrades plug right in)
-    energy: 100,
-    maxEnergy: 100,
-    energyRegen: 22,
-    energyRegenDelay: 0.45,
-    energyRegenTimer: 0,
+    // Progression & Skill Cooldown state (no energy gauge; skill controlled by CD)
+    skillCooldown: 0,
+    skillMaxCooldown: 8.0,
     xp: 0,
     level: 1,
     totalDamageDealt: 0,
@@ -47,10 +44,10 @@ export function createWorld(opts = {}) {
     tilesCaptured: 0,
 
     // Visual-feedback timers driven by sim
-    captureActive: false,
     rotatePulse: 0,
     shake: 0,
     prevRotatePressed: false,
+    prevSkillPressed: false,
 
     player: null,
     enemies: [],
@@ -58,6 +55,7 @@ export function createWorld(opts = {}) {
     bullets: [],
     floatingTexts: [],
     explosions: [],
+    sfxEvents: [],
   };
 
   world.player = {
@@ -67,7 +65,7 @@ export function createWorld(opts = {}) {
     gy: GRID_H - 9,
     moveAccX: 0,
     moveAccY: 0,
-    speed: 13.5, // grid cells/sec
+    speed: 9.5, // grid cells/sec (measured retro LCD pace)
     constructRadius: 3,
     coreCooldown: 0.3,
     tiles: [
@@ -85,8 +83,8 @@ export function createWorld(opts = {}) {
   };
 
   if (!opts.empty) {
-    spawnEnemy(world, { gx: 8, gy: 6 });
-    spawnEnemy(world, { gx: 20, gy: 8 });
+    spawnEnemy(world, { gx: 8, gy: 4 });
+    spawnEnemy(world, { gx: 20, gy: 6 });
   }
 
   return world;
@@ -175,16 +173,7 @@ export function stepWorld(world, input = {}, dt = 1 / 60) {
   // 1. Player movement
   updatePlayerMovement(world, input, clampedDt);
 
-  // 2. Capture mode energy drain
-  const wantsCapture = Boolean(input.captureHeld) && world.energy > 0;
-  world.captureActive = wantsCapture;
-  if (wantsCapture) {
-    world.energy = Math.max(0, world.energy - CAPTURE_ENERGY_PER_SEC * clampedDt);
-    world.energyRegenTimer = world.energyRegenDelay;
-    if (world.energy <= 0) world.captureActive = false;
-  }
-
-  // 3. Rotate action (rising edge)
+  // 2. Rotate action (rising edge, free — no energy cost)
   const rotateEdge = Boolean(input.rotatePressed) && !world.prevRotatePressed;
   world.prevRotatePressed = Boolean(input.rotatePressed);
   if (rotateEdge) {
@@ -192,38 +181,40 @@ export function stepWorld(world, input = {}, dt = 1 / 60) {
     if (world.status !== 'playing') return;
   }
 
-  // 4. Energy regeneration when not draining
-  if (!world.captureActive && !rotateEdge) {
-    if (world.energyRegenTimer > 0) {
-      world.energyRegenTimer = Math.max(0, world.energyRegenTimer - clampedDt);
-    } else if (world.energy < world.maxEnergy) {
-      world.energy = Math.min(world.maxEnergy, world.energy + world.energyRegen * clampedDt);
-    }
+  // 3. Skill cooldown tick (controlled purely by CD)
+  if (world.skillCooldown > 0) {
+    world.skillCooldown = Math.max(0, world.skillCooldown - clampedDt);
+  }
+  const skillEdge = Boolean(input.skillPressed) && !world.prevSkillPressed;
+  world.prevSkillPressed = Boolean(input.skillPressed);
+  if (skillEdge && world.skillCooldown <= 0) {
+    // Phase 2 skills plug in here; cooldown foundation ready
   }
 
+  // 4. Magnetic tractor pull inside Construction Zone + auto Touch-to-Capture BEFORE overlap clash
+  applyMagneticPull(world, clampedDt);
+  performTouchCapture(world);
+
   // 5. Resolve any direct player-enemy/wreck cell overlaps via mutual HP clash
-  //    (prevents sitting inside enemy cells or silently dropping tiles on Capture)
   resolvePlayerOverlaps(world);
   if (world.status !== 'playing') return;
 
-  // 6. Touch-to-Capture (adjacent non-overlapping tiles weld cleanly)
-  if (world.captureActive) {
-    performTouchCapture(world);
-  }
-
-  // 7. Enemy spawner, AI movement, enemy-enemy merge & wreck physics
+  // 6. Enemy spawner, AI movement, enemy-enemy merge & wreck physics
   updateEnemiesAndWrecks(world, clampedDt);
+
+  // Auto-capture if an enemy/wreck stepped adjacent to player inside Construction Zone
+  performTouchCapture(world);
 
   // Resolve any movement-induced overlaps after AI step
   resolvePlayerOverlaps(world);
   if (world.status !== 'playing') return;
 
-  // 8. Shooters firing
+  // 7. Shooters firing
   updateShooters(world, clampedDt);
 
-  // 9. Bullets movement & collision
+  // 8. Bullets movement & collision
   updateBullets(world, clampedDt);
 
-  // 10. Cosmetic timers
+  // 9. Cosmetic timers
   updateCosmeticTimers(world, clampedDt);
 }

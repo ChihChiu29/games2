@@ -1,21 +1,104 @@
 // TetriStriKe — Construction Zone rotation, deterministic collisions & touch-to-capture
 
 import {
+  DIRS4,
   anchorGridPos,
   areEntitiesTouching,
+  buildLocalMap,
   cellKey,
   entityTouchesConstructionZone,
   findConnectedComponents,
   getWorldCells,
+  isDirectionBlockedByAdjacent,
   isInsideConstructionZone,
+  normalizeAngle,
   recenterEntity,
   rotateTilesCW,
   wallKickDelta,
 } from './grid.js';
 import { addExplosion, addFloatingText, applyTileDamage, spawnWreckFromTiles, splitEntityAfterLoss } from './combat.js';
 
-export const ROTATE_ENERGY_COST = 12;
-export const CAPTURE_ENERGY_PER_SEC = 18;
+export const MAGNET_PULL_SPEED = 3.2; // grid cells/sec toward Core inside Construction Zone
+
+/**
+ * Computes an unblocked outward firing angle for a captured player turret tile.
+ * Aims away from the Core (slightly upward-biased so front/side wings shoot forward/outward).
+ */
+export function computeOutwardTurretAngle(localMap, dx, dy) {
+  // Primary outward vector from Core (0,0) with slight upward bias
+  const ideal = normalizeAngle(Math.atan2(dy - 0.35, dx));
+  if (!isDirectionBlockedByAdjacent(localMap, dx, dy, ideal)) {
+    return ideal;
+  }
+
+  // Fallback: check 8 cardinal/diagonal directions sorted by closeness to ideal outward angle
+  const candidates = [
+    -Math.PI / 2,       // Up
+    -Math.PI / 4,       // Up-Right
+    (-3 * Math.PI) / 4, // Up-Left
+    0,                  // Right
+    Math.PI,            // Left
+    Math.PI / 4,        // Down-Right
+    (3 * Math.PI) / 4,  // Down-Left
+    Math.PI / 2,        // Down
+  ].sort((a, b) => Math.abs(normalizeAngle(a - ideal)) - Math.abs(normalizeAngle(b - ideal)));
+
+  for (const ang of candidates) {
+    if (!isDirectionBlockedByAdjacent(localMap, dx, dy, ang)) {
+      return ang;
+    }
+  }
+  return -Math.PI / 2;
+}
+
+/**
+ * Magnetically pulls non-immune enemies & wrecks touching the Construction Zone toward the Core.
+ * Moves 1 integer cell at a time and stops as soon as orthogonally adjacent so welding is clean.
+ */
+export function applyMagneticPull(world, dt) {
+  const player = world.player;
+  const { gx: pgx, gy: pgy } = anchorGridPos(player);
+  const entities = [...world.enemies, ...world.wrecks];
+
+  for (const entity of entities) {
+    if (entity.immune) continue;
+    if (!entityTouchesConstructionZone(player, entity)) {
+      entity.magnetized = false;
+      continue;
+    }
+    if (!entity.magnetized) {
+      entity.magnetized = true;
+      world.sfxEvents?.push('magnet');
+    }
+    if (areEntitiesTouching(player, entity)) continue;
+
+    // For wrecks, damp drift velocity so magnet takes clean control
+    if (entity.kind === 'wreck') {
+      entity.vx = 0;
+      entity.vy = 0;
+    }
+
+    const { gx: egx, gy: egy } = anchorGridPos(entity);
+    const dx = pgx - egx;
+    const dy = pgy - egy;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.01) continue;
+
+    entity.magAccX = (entity.magAccX || 0) + (dx / dist) * MAGNET_PULL_SPEED * dt;
+    entity.magAccY = (entity.magAccY || 0) + (dy / dist) * MAGNET_PULL_SPEED * dt;
+
+    while (Math.abs(entity.magAccX) >= 1 && !areEntitiesTouching(player, entity)) {
+      const step = Math.sign(entity.magAccX);
+      entity.gx = Math.round(entity.gx) + step;
+      entity.magAccX -= step;
+    }
+    while (Math.abs(entity.magAccY) >= 1 && !areEntitiesTouching(player, entity)) {
+      const step = Math.sign(entity.magAccY);
+      entity.gy = Math.round(entity.gy) + step;
+      entity.magAccY -= step;
+    }
+  }
+}
 
 /**
  * Merges source entity into target entity.
@@ -70,24 +153,19 @@ export function mergeEntities(target, source) {
  *   4. Flood-Fill Split on affected entities
  */
 export function performRotateInZone(world) {
-  if (world.energy < ROTATE_ENERGY_COST) return false;
-
   const player = world.player;
   const targets = [
     ...world.enemies.filter((e) => !e.immune && entityTouchesConstructionZone(player, e)),
     ...world.wrecks.filter((w) => !w.immune && entityTouchesConstructionZone(player, w)),
   ];
 
-  // Consume energy even if empty? Better: only spend energy when at least 1 target is rotated (or always give tactile feedback).
-  // Spending energy only when targets exist prevents accidental waste, while still pulsing the zone.
   if (targets.length === 0) {
     world.rotatePulse = 0.18;
     return false;
   }
 
-  world.energy = Math.max(0, world.energy - ROTATE_ENERGY_COST);
-  world.energyRegenTimer = world.energyRegenDelay;
   world.rotatePulse = 0.25;
+  world.sfxEvents?.push('rotate');
 
   // Step 1: Rotate each target + wall kick
   for (const entity of targets) {
@@ -201,9 +279,10 @@ export function resolvePlayerOverlaps(world) {
 }
 
 /**
- * Touch-to-Capture: while Capture is held and energy > 0, welds any orthogonally adjacent
- * rotatable/capturable enemy or wreck onto the player ship inside the Construction Zone.
- * Overhanging tiles outside the zone shear off cleanly as drifting Wrecks.
+ * Always-on Touch-to-Capture: welds any orthogonally adjacent rotatable/capturable
+ * enemy or wreck onto the player ship inside the Construction Zone on contact.
+ * Only tiles connected to the player ship through inside-zone cells weld on (preventing
+ * detached phantom captures that immediately eject/escape); overhanging tiles shear off as Wrecks.
  */
 export function performTouchCapture(world) {
   const player = world.player;
@@ -223,34 +302,82 @@ export function performTouchCapture(world) {
     if (!areEntitiesTouching(player, entity)) continue;
 
     const { gx: egx, gy: egy } = anchorGridPos(entity);
-    const insideTiles = [];
-    const overhangTiles = [];
+    const insideByKey = new Map();
+    const otherTiles = [];
 
     for (const tile of entity.tiles) {
       const wx = egx + tile.dx;
       const wy = egy + tile.dy;
       const key = cellKey(wx, wy);
       if (isInsideConstructionZone(player, wx, wy) && !playerOccupied.has(key)) {
-        insideTiles.push({
-          ...tile,
-          dx: wx - pgx,
-          dy: wy - pgy,
-          isCore: false,
-          hitFlash: 0.22,
-        });
+        insideByKey.set(key, { tile, wx, wy });
       } else if (!playerOccupied.has(key)) {
-        overhangTiles.push(tile);
+        otherTiles.push(tile);
       }
     }
 
-    if (insideTiles.length === 0) continue;
+    if (insideByKey.size === 0) continue;
 
-    const beforeCount = player.tiles.length;
+    // BFS from existing player tiles into insideByKey so ONLY tiles actually connected
+    // to the player ship through the Construction Zone get welded (no detached "escaping" tiles!)
+    const connectedInside = [];
+    const visited = new Set();
+    const queue = [];
 
-    // Weld inside tiles onto player ship
-    for (const t of insideTiles) {
-      player.tiles.push(t);
-      playerOccupied.add(cellKey(pgx + t.dx, pgy + t.dy));
+    for (const [key, entry] of insideByKey.entries()) {
+      const touchesPlayer = DIRS4.some(([ox, oy]) =>
+        playerOccupied.has(cellKey(entry.wx + ox, entry.wy + oy))
+      );
+      if (touchesPlayer) {
+        visited.add(key);
+        queue.push(entry);
+      }
+    }
+
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      connectedInside.push(cur);
+      for (const [ox, oy] of DIRS4) {
+        const nk = cellKey(cur.wx + ox, cur.wy + oy);
+        if (!visited.has(nk) && insideByKey.has(nk)) {
+          visited.add(nk);
+          queue.push(insideByKey.get(nk));
+        }
+      }
+    }
+
+    if (connectedInside.length === 0) continue;
+
+    // Any inside tiles not reachable from player become overhang too
+    for (const [key, entry] of insideByKey.entries()) {
+      if (!visited.has(key)) otherTiles.push(entry.tile);
+    }
+
+    // Weld connected inside tiles onto player ship
+    const newlyWelded = [];
+    for (const { tile, wx, wy } of connectedInside) {
+      const welded = {
+        ...tile,
+        dx: wx - pgx,
+        dy: wy - pgy,
+        isCore: false,
+        hitFlash: 0.22,
+      };
+      player.tiles.push(welded);
+      newlyWelded.push(welded);
+      playerOccupied.add(cellKey(wx, wy));
+    }
+
+    // Automatically aim newly captured turrets outward from Core!
+    const playerLocal = buildLocalMap(player.tiles);
+    for (const welded of newlyWelded) {
+      if (welded.shooter) {
+        welded.shooter = {
+          ...welded.shooter,
+          angle: computeOutwardTurretAngle(playerLocal, welded.dx, welded.dy),
+          cooldown: Math.min(welded.shooter.cooldown, 0.15),
+        };
+      }
     }
 
     // Remove original entity
@@ -261,21 +388,16 @@ export function performTouchCapture(world) {
     }
 
     // Shear disconnected overhang components into separate drifting wrecks
-    if (overhangTiles.length > 0) {
-      for (const comp of findConnectedComponents(overhangTiles)) {
+    if (otherTiles.length > 0) {
+      for (const comp of findConnectedComponents(otherTiles)) {
         spawnWreckFromTiles(world, comp, egx, egy, pgx + 0.5, pgy + 0.5);
       }
     }
 
-    // Ensure every welded tile is actually connected to the Core (in case overhang was the bridge)
-    splitEntityAfterLoss(world, player, pgx + 0.5, pgy + 0.5);
-
-    const netCaptured = Math.max(0, player.tiles.length - beforeCount);
-    if (netCaptured > 0) {
-      addExplosion(world, egx + 0.5, egy + 0.5, '#64dfdf', 0.9);
-      addFloatingText(world, pgx + 0.5, pgy - 1.2, `+${netCaptured}`, '#64dfdf');
-      world.tilesCaptured += netCaptured;
-    }
+    addExplosion(world, egx + 0.5, egy + 0.5, '#64dfdf', 0.9);
+    addFloatingText(world, pgx + 0.5, pgy - 1.2, `+${connectedInside.length}`, '#64dfdf');
+    world.tilesCaptured += connectedInside.length;
+    world.sfxEvents?.push('weld');
     capturedAny = true;
   }
 

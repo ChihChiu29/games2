@@ -8,6 +8,7 @@ import {
   anchorGridPos,
   areEntitiesTouching,
   buildLocalMap,
+  entityTouchesConstructionZone,
   getEntityBounds,
   pickValidDownwardAngle,
   recenterEntity,
@@ -78,8 +79,8 @@ export function spawnEnemy(world, opts = {}) {
     moveAccX: 0,
     moveAccY: 0,
     strafeDir: world.rng() < 0.5 ? -1 : 1,
-    strafeTimer: 1.2 + world.rng() * 1.8,
-    speed: 2.4 + Math.min(2.2, wave * 0.18),
+    strafeTimer: 1.8 + world.rng() * 2.2,
+    speed: 1.1 + Math.min(2.1, (wave - 1) * 0.22),
     immune: Boolean(opts.immune),
     tiles,
   };
@@ -93,20 +94,23 @@ export function spawnEnemy(world, opts = {}) {
 }
 
 export function updateEnemiesAndWrecks(world, dt) {
-  // 1. Wave spawner
+  // 1. Wave spawner (gentle opening pace, ramps steadily with wave)
   world.waveTimer += dt;
-  world.wave = 1 + Math.floor(world.waveTimer / 25);
+  world.wave = 1 + Math.floor(world.waveTimer / 28);
 
   world.spawnTimer -= dt;
-  const maxEnemies = Math.min(12, 4 + world.wave);
+  const maxEnemies = Math.min(10, 3 + world.wave);
   if (world.spawnTimer <= 0 && world.enemies.length < maxEnemies) {
     spawnEnemy(world);
-    world.spawnTimer = Math.max(1.3, 3.0 - world.wave * 0.16);
+    world.spawnTimer = Math.max(1.8, 4.4 - (world.wave - 1) * 0.25);
   }
 
-  // 2. Enemy arcade movement (descend & strafe toward player's horizontal band)
+  // 2. Enemy arcade movement (skip magnetized enemies — tractor pull owns their motion)
   const { gx: pgx, gy: pgy } = anchorGridPos(world.player);
   for (const e of world.enemies) {
+    if (!e.immune && entityTouchesConstructionZone(world.player, e)) {
+      continue;
+    }
     e.strafeTimer -= dt;
     if (e.strafeTimer <= 0) {
       // Bias strafe toward player X

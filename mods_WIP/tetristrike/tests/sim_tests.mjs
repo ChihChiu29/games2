@@ -278,7 +278,7 @@ test('9. 10-second headless soak test runs cleanly without NaN or out-of-bounds'
       moveX: Math.sin(i * 0.05),
       moveY: Math.cos(i * 0.03) * 0.4,
       rotatePressed: i % 90 === 0,
-      captureHeld: i % 120 < 30,
+      skillPressed: i % 180 === 0,
     };
     stepWorld(world, input, 1 / 60);
     if (world.status === 'gameover') break;
@@ -380,11 +380,18 @@ test('12. Rotation never merges immune enemies', () => {
   assert.equal(world.enemies.length, 2, 'Immune enemy must not be merged by rotation');
 });
 
-test('13. Layout buttons never overlap each other or playfield bezel (mobile & desktop)', () => {
+test('13. Layout buttons never overlap (2 mobile buttons, 0 desktop buttons, bigger web LCD)', () => {
   for (const [w, h] of [[390, 844], [360, 640], [412, 915], [1280, 720]]) {
     const layout = computeLayout(w, h);
     const list = Object.values(layout.buttons);
     const fieldBottom = layout.fieldY + layout.fieldH + 4;
+    if (layout.isPortrait) {
+      assert.equal(list.length, 2, `${w}x${h}: mobile should have exactly 2 buttons (ROT, SKL)`);
+      assert.equal(layout.buttons.capture, undefined, 'CAP button must be removed');
+    } else {
+      assert.equal(list.length, 0, `${w}x${h}: desktop should have 0 on-canvas touch buttons`);
+      assert.ok(layout.fieldH >= h * 0.85, `${w}x${h}: desktop LCD playfield should fill >=85% viewport height`);
+    }
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
       if (layout.isPortrait) {
@@ -422,6 +429,184 @@ test('14. Rotation clash destroying Core short-circuits tick (no double explosio
   stepWorld(world, { rotatePressed: true }, 1 / 60);
   assert.equal(world.status, 'gameover');
   assert.equal(world.explosions.length, 1, 'Core loss must trigger exactly 1 explosion, not 2');
+});
+
+test('15. Auto touch-to-capture welds without any key & stays welded across movement', () => {
+  const world = createWorld({ seed: 15, empty: true });
+  assert.equal(world.energy, undefined, 'Energy gauge must be completely removed');
+  assert.equal(world.captureActive, undefined, 'captureActive flag must be completely removed');
+  assert.equal(typeof world.skillCooldown, 'number', 'Skill cooldown must be tracked');
+  world.player.gx = 14;
+  world.player.gy = 20;
+  world.enemies.push({
+    id: world.nextEntityId++,
+    kind: 'enemy',
+    gx: 15,
+    gy: 20,
+    moveAccX: 0,
+    moveAccY: 0,
+    immune: false,
+    tiles: [
+      { id: world.nextTileId++, dx: 0, dy: 0, hp: 30, maxHp: 30, shooter: { weaponId: 'autocannon', angle: -Math.PI / 2, damage: 10, cooldown: 5 }, hitFlash: 0 },
+      { id: world.nextTileId++, dx: 1, dy: 0, hp: 30, maxHp: 30, shooter: null, hitFlash: 0 },
+    ],
+  });
+
+  // No capture key needed — 1 tick of contact auto-welds both tiles!
+  stepWorld(world, {}, 1 / 60);
+  assert.equal(world.enemies.length, 0);
+  assert.equal(world.player.tiles.length, 3);
+
+  // Move around for 60 ticks -> captured tiles must remain attached!
+  for (let i = 0; i < 60; i++) {
+    stepWorld(world, { moveX: -1, moveY: -0.5 }, 1 / 60);
+  }
+  assert.equal(world.player.tiles.length, 3, 'Captured tiles must stay welded during movement');
+  assert.equal(world.wrecks.length, 0, 'Captured tiles must not detach into wrecks');
+});
+
+test('16. Contact outside Construction Zone does not phantom-capture & eject disconnected tiles', () => {
+  const world = createWorld({ seed: 16, empty: true });
+  world.player.gx = 14;
+  world.player.gy = 20;
+  world.player.constructRadius = 1; // Zone X: [13..15], Y: [19..21]
+  // Player has an armor tile at (15,20); enemy has a bridge at (16,20) OUTSIDE zone and a tail at (16,19)->(15,19) INSIDE zone (not touching player directly? Wait: (15,19) touches (15,20)!)
+  // Better: enemy touches player at (15,20) via (16,20) OUTSIDE zone, and loops via (16,18)->(14,18)->(14,19) wait (14,19) touches Core (14,20)!
+  // Clean case: Core at (14,20), constructRadius=1. Enemy has (16,20) outside zone touching (15,20) NO—put player arm at (15,20), enemy at (16,20) outside zone + (16,21) outside + (15,21) inside? (15,21) touches (15,20).
+  // Put player arm at (15,20), enemy at (16,20)[outside], (16,21)[outside], (16,22)[outside], (15,22)[outside], (14,22)[outside], (13,22)[outside], (13,21)[inside, NOT adjacent to (14,20) or (15,20)!]
+  world.player.tiles.push({ id: world.nextTileId++, dx: 1, dy: 0, hp: 30, maxHp: 30, isCore: false, shooter: null, hitFlash: 0 });
+  world.enemies.push({
+    id: world.nextEntityId++,
+    kind: 'enemy',
+    gx: 14,
+    gy: 20,
+    moveAccX: 0,
+    moveAccY: 0,
+    immune: false,
+    tiles: [
+      { id: world.nextTileId++, dx: 2, dy: 0, hp: 20, maxHp: 20, shooter: { weaponId: 'autocannon', angle: Math.PI / 2, damage: 10, cooldown: 5 }, hitFlash: 0 },
+      { id: world.nextTileId++, dx: 2, dy: 2, hp: 20, maxHp: 20, shooter: null, hitFlash: 0 },
+      { id: world.nextTileId++, dx: -1, dy: 1, hp: 20, maxHp: 20, shooter: null, hitFlash: 0 }, // inside zone at (13,21), NOT orthogonally adjacent to Core (14,20) or (15,20)
+    ],
+  });
+  const captured = performTouchCapture(world);
+  assert.equal(captured, false, 'Disconnected inside tile must not trigger phantom capture/eject');
+  assert.equal(world.enemies.length, 1);
+  assert.equal(world.wrecks.length, 0);
+});
+
+test('17. Diagonal bullets step through integer LCD cells (gx, gy)', () => {
+  const world = createWorld({ seed: 17, empty: true });
+  world.bullets.push({
+    id: 99,
+    ownerKind: 'player',
+    sourceEntityId: 1,
+    sourceTileId: 1,
+    x: 10.5,
+    y: 20.5,
+    gx: 10,
+    gy: 20,
+    vx: 12,
+    vy: -12,
+    angle: -Math.PI / 4,
+    speed: Math.hypot(12, -12),
+    damage: 10,
+    radius: 0.2,
+    pierceLeft: 0,
+    homing: 0,
+    color: '#ffe066',
+    life: 2,
+    hitTiles: new Set(),
+  });
+  const visited = new Set();
+  for (let i = 0; i < 15; i++) {
+    updateBullets(world, 1 / 60);
+    const b = world.bullets[0];
+    assert.ok(Number.isInteger(b.gx) && Number.isInteger(b.gy), 'Bullet gx/gy must always be integers');
+    visited.add(`${b.gx},${b.gy}`);
+  }
+  assert.ok(visited.size >= 3, `Diagonal bullet should step through multiple integer LCD cells, got ${visited.size}`);
+});
+
+test('18. Captured turrets automatically re-aim outward away from Core', () => {
+  const world = createWorld({ seed: 18, empty: true });
+  world.player.gx = 14;
+  world.player.gy = 20;
+  // Enemy touching top of Core at (14,19) with turret initially aimed DOWN (+PI/2, straight into Core!)
+  world.enemies.push({
+    id: world.nextEntityId++,
+    kind: 'enemy',
+    gx: 14,
+    gy: 19,
+    moveAccX: 0,
+    moveAccY: 0,
+    immune: false,
+    tiles: [
+      { id: world.nextTileId++, dx: 0, dy: 0, hp: 30, maxHp: 30, shooter: { weaponId: 'autocannon', angle: Math.PI / 2, damage: 10, cooldown: 0.5 }, hitFlash: 0 },
+    ],
+  });
+  performTouchCapture(world);
+  const captured = world.player.tiles.find((t) => !t.isCore);
+  assert.ok(captured && captured.shooter, 'Captured turret must exist on player');
+  // Outward from Core for tile (0, -1) is UP (-PI/2), definitely NOT downward (+PI/2)!
+  assert.ok(Math.sin(captured.shooter.angle) < -0.5, `Expected outward upward angle, got ${captured.shooter.angle}`);
+});
+
+test('19. Magnetic Construction Zone pulls non-immune enemy smoothly into clean weld', () => {
+  const world = createWorld({ seed: 19, empty: true });
+  world.spawnTimer = 99;
+  world.player.gx = 14;
+  world.player.gy = 20;
+  world.player.constructRadius = 3;
+  // Place enemy at (14, 17) — inside zone, 3 cells above Core (not touching yet)
+  world.enemies.push({
+    id: world.nextEntityId++,
+    kind: 'enemy',
+    gx: 14,
+    gy: 17,
+    moveAccX: 0,
+    moveAccY: 0,
+    immune: false,
+    tiles: [
+      { id: world.nextTileId++, dx: 0, dy: 0, hp: 30, maxHp: 30, shooter: { weaponId: 'autocannon', angle: Math.PI / 2, damage: 10, cooldown: 10 }, hitFlash: 0 },
+    ],
+  });
+  // Step 1.5 seconds with zero player input — magnet should pull it in and weld it cleanly!
+  for (let i = 0; i < 90; i++) {
+    stepWorld(world, {}, 1 / 60);
+  }
+  assert.equal(world.enemies.length, 0, 'Magnetized enemy should be pulled in and welded');
+  assert.equal(world.player.tiles.length, 2, 'Core + magnetized enemy tile should be welded');
+  assert.equal(world.player.tiles[0].hp, 100, 'Clean magnetic weld should not damage Core');
+});
+
+test('20. Enemy inside Construction Zone is jammed and stops shooting', () => {
+  const world = createWorld({ seed: 20, empty: true });
+  world.player.gx = 14;
+  world.player.gy = 20;
+  world.player.constructRadius = 3;
+  // Enemy inside Construction Zone with cooldown = 0 (ready to fire)
+  world.enemies.push({
+    id: world.nextEntityId++,
+    kind: 'enemy',
+    gx: 14,
+    gy: 17,
+    moveAccX: 0,
+    moveAccY: 0,
+    immune: false,
+    tiles: [
+      { id: world.nextTileId++, dx: 0, dy: 0, hp: 30, maxHp: 30, shooter: { weaponId: 'autocannon', angle: Math.PI / 2, damage: 10, cooldown: 0 }, hitFlash: 0 },
+    ],
+  });
+  updateShooters(world, 1 / 60);
+  const enemyBullets = world.bullets.filter((b) => b.ownerKind === 'enemy');
+  assert.equal(enemyBullets.length, 0, 'Enemy inside Construction Zone must be jammed and not fire');
+
+  // Move enemy outside Construction Zone -> should fire immediately
+  world.enemies[0].gy = 10;
+  updateShooters(world, 1 / 60);
+  const enemyBulletsAfter = world.bullets.filter((b) => b.ownerKind === 'enemy');
+  assert.ok(enemyBulletsAfter.length > 0, 'Enemy outside Construction Zone should shoot normally');
 });
 
 console.log(`\nAll ${passed} Phase 1 simulation tests PASSED!`);

@@ -13,12 +13,10 @@ export class InputManager {
 
     this.touchButtons = {
       rotate: new Set(),
-      capture: new Set(),
       skill: new Set(),
     };
     this.mouseButtons = {
       rotate: false,
-      capture: false,
       skill: false,
     };
     // Latched discrete tap actions so fast sub-frame taps are never dropped between rAF ticks
@@ -30,6 +28,7 @@ export class InputManager {
 
   bindEvents() {
     window.addEventListener('keydown', (e) => {
+      this.callbacks.onAnyInteraction?.();
       const code = e.code;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
         e.preventDefault();
@@ -37,11 +36,13 @@ export class InputManager {
       if (!this.keys.has(code)) {
         if (code === 'KeyP' || code === 'Escape') {
           this.callbacks.onTogglePause?.();
+        } else if (code === 'KeyM') {
+          this.callbacks.onToggleMute?.();
         } else if (code === 'KeyR' || code === 'Enter') {
           this.callbacks.onRestartIfOver?.();
-        } else if (code === 'KeyJ' || code === 'KeyE') {
+        } else if (code === 'KeyJ' || code === 'KeyE' || code === 'Space') {
           this.pendingRotate = true;
-        } else if (code === 'KeyL' || code === 'KeyQ') {
+        } else if (code === 'KeyK' || code === 'KeyL' || code === 'KeyQ') {
           this.pendingSkill = true;
         }
       }
@@ -58,7 +59,6 @@ export class InputManager {
       this.stickOrigin = null;
       this.stickVec = { x: 0, y: 0 };
       this.touchButtons.rotate.clear();
-      this.touchButtons.capture.clear();
       this.touchButtons.skill.clear();
     });
 
@@ -90,6 +90,7 @@ export class InputManager {
 
     this.canvas.addEventListener('touchstart', (e) => {
       e.preventDefault();
+      this.callbacks.onAnyInteraction?.();
       const layout = this.getLayout();
       for (const t of e.changedTouches) {
         const pos = toCanvasPos(t.clientX, t.clientY);
@@ -140,7 +141,6 @@ export class InputManager {
           this.stickVec = { x: 0, y: 0 };
         }
         this.touchButtons.rotate.delete(t.identifier);
-        this.touchButtons.capture.delete(t.identifier);
         this.touchButtons.skill.delete(t.identifier);
       }
     };
@@ -149,6 +149,7 @@ export class InputManager {
 
     // Mouse click support for on-canvas buttons & overlays
     this.canvas.addEventListener('mousedown', (e) => {
+      this.callbacks.onAnyInteraction?.();
       const pos = toCanvasPos(e.clientX, e.clientY);
       if (hitPause(pos)) {
         this.callbacks.onTogglePause?.();
@@ -164,7 +165,6 @@ export class InputManager {
     });
     window.addEventListener('mouseup', () => {
       this.mouseButtons.rotate = false;
-      this.mouseButtons.capture = false;
       this.mouseButtons.skill = false;
     });
   }
@@ -181,17 +181,13 @@ export class InputManager {
       this.pendingRotate ||
       this.keys.has('KeyJ') ||
       this.keys.has('KeyE') ||
+      this.keys.has('Space') ||
       this.touchButtons.rotate.size > 0 ||
       this.mouseButtons.rotate;
 
-    const captureHeld =
-      this.keys.has('KeyK') ||
-      this.keys.has('Space') ||
-      this.touchButtons.capture.size > 0 ||
-      this.mouseButtons.capture;
-
     const skillPressed =
       this.pendingSkill ||
+      this.keys.has('KeyK') ||
       this.keys.has('KeyL') ||
       this.keys.has('KeyQ') ||
       this.touchButtons.skill.size > 0 ||
@@ -201,7 +197,6 @@ export class InputManager {
       moveX,
       moveY,
       rotatePressed,
-      captureHeld,
       skillPressed,
       stickOrigin: this.stickOrigin,
     };

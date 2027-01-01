@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Twistrio" parent="android:Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/paper_cream</item>
+        <item name="android:statusBarColor">@color/kraft_dark</item>
+        <item name="android:navigationBarColor">@color/kraft_dark</item>
+    </style>
+
+    <color name="paper_cream">#F6EFE2</color>
+    <color name="kraft_dark">#6E4E33</color>
+</resources>

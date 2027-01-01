@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.dev_cert/
+release/*.apk
+release/*.idsig
+src/android/build/
+src/android/debug.keystore
+*.log
+

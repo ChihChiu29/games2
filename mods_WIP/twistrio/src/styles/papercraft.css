@@ -1,0 +1,355 @@
+/* Twistrio — True Style #1 Tactile Papercraft / Split-Pin Toybox UI */
+/* ZERO black comic outlines. ZERO stacked officeware boxes. Soft natural paper drop shadows only. */
+
+:root {
+  --cream: #f2ebd9;
+  --cream-light: #f8f2e4;
+  --cream-dark: #e4d7bc;
+  --kraft: #c39b6d;
+  --kraft-dark: #7a5635;
+  --mustard: #e9ba4b;
+  --teal: #55a59f;
+  --teal-dark: #428c86;
+  --coral: #dc5747;
+  --ink: #3a2a1d;
+  --shadow-soft: 0 10px 22px rgba(45, 28, 12, 0.26), 0 3px 6px rgba(45, 28, 12, 0.16);
+  --shadow-med: 0 6px 14px rgba(45, 28, 12, 0.24), 0 2px 4px rgba(45, 28, 12, 0.14);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--kraft);
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(90, 58, 28, 0.08) 0px,
+    rgba(90, 58, 28, 0.08) 2px,
+    transparent 2px,
+    transparent 6px
+  );
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  color: var(--ink);
+  touch-action: manipulation;
+}
+
+.toybox-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.toybox-stage {
+  position: relative;
+  width: min(100vw, calc(100vh * 9 / 16));
+  height: min(100vh, calc(100vw * 16 / 9));
+  max-width: 440px;
+  max-height: 782px;
+  overflow: hidden;
+  box-shadow: 0 18px 42px rgba(24, 16, 10, 0.45);
+  background: var(--cream);
+}
+
+.phaser-mount {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Transparent craft-table layer floating directly over Phaser's cardboard frame + teal hills */
+.toybox-home {
+  position: absolute;
+  inset: 16px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 26px 12px 14px;
+  pointer-events: none;
+}
+
+.toybox-home button {
+  pointer-events: auto;
+}
+
+/* Arched Folded Coral Paper Ribbon (SVG) */
+.ribbon-svg {
+  width: 88%;
+  max-width: 320px;
+  height: auto;
+  filter: drop-shadow(0 8px 10px rgba(45, 24, 12, 0.28));
+}
+
+/* Giant Physical Spinning Papercraft Wheel */
+.wheel-hero {
+  position: relative;
+  width: 248px;
+  height: 248px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: -6px;
+}
+
+.wheel-svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 12px 16px rgba(45, 28, 12, 0.28));
+  will-change: transform;
+}
+
+/* Center Brass-Pinned PLAY Medallion */
+.play-medallion {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: none;
+  background: radial-gradient(circle at 34% 28%, #fff0b3 0%, #f0c966 35%, #d6a236 78%, #8f6319 100%);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  box-shadow:
+    0 10px 18px rgba(45, 28, 12, 0.34),
+    inset 0 2px 4px rgba(255, 250, 224, 0.7),
+    inset 0 -3px 6px rgba(102, 66, 14, 0.35);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.1s ease;
+}
+
+.play-medallion span {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  opacity: 0.72;
+  margin-top: 2px;
+}
+
+.play-medallion:active {
+  transform: scale(0.93);
+}
+
+/* Loose Die-Cut Toy Medallions Resting on the Teal Paper Hills */
+.hill-toys {
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 24px;
+  padding-bottom: 18px;
+}
+
+.toy-medallion {
+  width: 106px;
+  height: 106px;
+  border-radius: 50%;
+  border: none;
+  background: var(--cream-light);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  box-shadow: var(--shadow-soft), inset 0 2px 0 rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: transform 0.1s ease;
+}
+
+.toy-medallion:nth-child(1) {
+  transform: rotate(-5deg);
+}
+
+.toy-medallion:nth-child(2) {
+  transform: rotate(5deg);
+}
+
+.toy-medallion:active {
+  transform: scale(0.93);
+}
+
+.toy-medallion svg {
+  width: 52px;
+  height: 52px;
+  filter: drop-shadow(0 3px 4px rgba(45, 28, 12, 0.2));
+}
+
+/* Subtle Floating Craft Corner Pins (Both Home & In-Game) */
+.stage-top-tabs {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 30;
+  display: flex;
+  gap: 8px;
+}
+
+.mini-pin-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: var(--cream-light);
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: 900;
+  font-size: 15px;
+  box-shadow: var(--shadow-med), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.08s ease;
+}
+
+.mini-pin-btn.coral {
+  background: var(--coral);
+  color: var(--cream-light);
+}
+
+.mini-pin-btn:active {
+  transform: scale(0.9);
+}
+
+.version-mark {
+  position: absolute;
+  bottom: 20px;
+  left: 24px;
+  z-index: 25;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: rgba(248, 242, 228, 0.72);
+  pointer-events: none;
+}
+
+/* Translucent Intermission / Result / Game Over Overlays */
+.paper-overlay-modal {
+  position: absolute;
+  inset: 16px;
+  z-index: 25;
+  background: rgba(242, 235, 217, 0.86);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.craft-card {
+  position: relative;
+  width: 82%;
+  background: var(--cream-light);
+  border-radius: 14px;
+  padding: 26px 20px 22px;
+  box-shadow: var(--shadow-soft), inset 0 2px 0 rgba(255, 255, 255, 0.75);
+  transform: rotate(-0.8deg);
+}
+
+.lives-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 14px 0 16px;
+}
+
+.paper-heart {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 900;
+  background: var(--coral);
+  color: var(--cream-light);
+  box-shadow: 0 4px 8px rgba(45, 28, 12, 0.24);
+}
+
+.paper-heart.lost {
+  background: var(--cream-dark);
+  color: rgba(58, 42, 29, 0.22);
+  box-shadow: none;
+}
+
+.rubber-stamp {
+  display: inline-block;
+  padding: 6px 18px;
+  border: 3.5px solid var(--teal);
+  color: var(--teal);
+  border-radius: 8px;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  transform: rotate(-6deg);
+}
+
+.rubber-stamp.lose {
+  border-color: var(--coral);
+  color: var(--coral);
+  transform: rotate(5deg);
+}
+
+.speedup-tag {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 4px 14px;
+  background: var(--mustard);
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 4px 8px rgba(45, 28, 12, 0.2);
+  transform: rotate(-2deg);
+}
+
+.paper-action-btn {
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 26px;
+  background: var(--coral);
+  color: var(--cream-light);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  box-shadow: var(--shadow-med);
+  cursor: pointer;
+}
+
+.paper-action-btn.secondary {
+  background: var(--cream-dark);
+  color: var(--ink);
+}
+
+.paper-action-btn:active {
+  transform: scale(0.96);
+}

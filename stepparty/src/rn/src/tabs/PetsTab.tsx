@@ -26,6 +26,7 @@ import {
   getEffectivePetHeart,
   usePetCareVersion,
 } from '../services/petCareStore';
+import { useEffectiveSquad } from '../services/profileStore';
 import { COLORS, fmtNum, getUiTheme, RARITY_THEME, styles } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
 import { PetParkPane } from './PetParkPane';
@@ -105,7 +106,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar, isActive 
     }
   };
 
-  const squad = state.profile.equippedPetIds ?? (state.profile.avatarType === 'preset' ? [state.profile.avatarId] : []);
+  const { squad } = useEffectiveSquad(state);
   const slotOf = (id: string): number | undefined => {
     const idx = squad.indexOf(id);
     return idx >= 0 ? idx + 1 : undefined;

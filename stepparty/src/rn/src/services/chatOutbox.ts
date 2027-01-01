@@ -5,22 +5,27 @@ import type { PawPartyState, PostcardData } from '../types';
 import { ChatService } from './chatService';
 import { ConnectivityService, probeReachability } from './connectivityService';
 import { PostcardService } from './postcardService';
+import { normalizeRoomId } from '../utils/domain';
 
 export interface PendingChatMessage {
   localId: string;
   roomId: string;
   text: string;
   attachedPostcardId: string | null;
+  /** Lightweight metadata snapshot (without raw photoBase64) so cold-start flush never loses attachments. */
+  attachedCardSnapshot?: PostcardData | null;
   mentionedUserIds: string[];
   createdAtMs: number;
   status: 'pending' | 'sending';
 }
 
-const MAX_PENDING_PER_ROOM = 25;
-
-function normalizeRoomId(raw: string): string {
-  return raw.trim().toUpperCase().replace(/[/\\]/g, '').slice(0, 32);
+function stripHeavyPhoto(card: PostcardData | null | undefined): PostcardData | null {
+  if (!card || !card.id) return null;
+  // Keep localPhotoPath / souvenirImageUrl so KV stays tiny while preserving full attachment metadata
+  return { ...card, photoBase64: null };
 }
+
+const MAX_PENDING_PER_ROOM = 25;
 
 function kvKey(roomId: string): string {
   return `chat_outbox:${normalizeRoomId(roomId)}`;
@@ -31,7 +36,7 @@ const outboxByRoom = new Map<string, PendingChatMessage[]>();
 const hydrationPromises = new Map<string, Promise<PendingChatMessage[]>>();
 const flushingRooms = new Map<string, number>();
 const FLUSH_LOCK_STALE_MS = 45_000;
-const missingCardRetriedIds = new Set<string>();
+const missingCardRetryState = new Map<string, { attempts: number; lastTryMs: number }>();
 const listeners = new Set<() => void>();
 
 function notifyListeners() {
@@ -78,6 +83,10 @@ function hydrateRoom(roomId: string): Promise<PendingChatMessage[]> {
               text: typeof m.text === 'string' ? m.text : '',
               attachedPostcardId:
                 typeof m.attachedPostcardId === 'string' ? m.attachedPostcardId : null,
+              attachedCardSnapshot:
+                m.attachedCardSnapshot && typeof m.attachedCardSnapshot.id === 'string'
+                  ? stripHeavyPhoto(m.attachedCardSnapshot as PostcardData)
+                  : null,
               mentionedUserIds: Array.isArray(m.mentionedUserIds)
                 ? m.mentionedUserIds.filter((u: any) => typeof u === 'string')
                 : [],
@@ -138,6 +147,7 @@ export const ChatOutbox = {
     roomId: string;
     text: string;
     attachedPostcardId: string | null;
+    attachedCard?: PostcardData | null;
     mentionedUserIds: string[];
   }): Promise<PendingChatMessage | null> {
     const cleanRoom = normalizeRoomId(params.roomId || '');
@@ -151,6 +161,7 @@ export const ChatOutbox = {
       roomId: cleanRoom,
       text: trimmed,
       attachedPostcardId: params.attachedPostcardId,
+      attachedCardSnapshot: stripHeavyPhoto(params.attachedCard),
       mentionedUserIds: Array.from(new Set(params.mentionedUserIds.filter(Boolean))),
       createdAtMs: nowMs,
       status: 'pending',
@@ -191,7 +202,6 @@ export const ChatOutbox = {
   async flush(
     stateOrGetter: PawPartyState | (() => PawPartyState | null),
     onSentCount?: (count: number) => void,
-    options?: { ignoreIsOfflineFlag?: boolean },
   ): Promise<number> {
     const readState = () => (typeof stateOrGetter === 'function' ? stateOrGetter() : stateOrGetter);
     const initialState = readState();
@@ -199,7 +209,7 @@ export const ChatOutbox = {
     if (
       !initialState ||
       !cleanRoom ||
-      (!options?.ignoreIsOfflineFlag && ConnectivityService.isOffline(initialState)) ||
+      ConnectivityService.isOffline(initialState) ||
       !initialState.profile.userId
     ) {
       return 0;
@@ -216,19 +226,12 @@ export const ChatOutbox = {
       const initial = await hydrateRoom(cleanRoom);
       if (initial.length === 0) return 0;
 
-      // If caller asked to ignore stale isOffline flag (e.g. periodic retry or manual Retry tap),
-      // confirm real network reachability first so we fail fast if still offline.
-      if (options?.ignoreIsOfflineFlag) {
-        const online = await probeReachability(2000);
-        if (!online) return 0;
-      }
-
       // Process FIFO one-by-one, re-reading live state before each item
       while (true) {
         const curState = readState();
         if (
           !curState ||
-          (!options?.ignoreIsOfflineFlag && ConnectivityService.isOffline(curState)) ||
+          ConnectivityService.isOffline(curState) ||
           !curState.profile.userId ||
           normalizeRoomId(curState.profile.roomId || '') !== cleanRoom
         ) {
@@ -241,37 +244,45 @@ export const ChatOutbox = {
 
         const cardAlreadyConsumed =
           !!nextItem.attachedPostcardId && consumedCardIdsThisFlush.has(nextItem.attachedPostcardId);
-        const attachedCard: PostcardData | null =
+        const liveCard: PostcardData | null =
           nextItem.attachedPostcardId && !cardAlreadyConsumed
             ? curState.receivedPostcards.find(p => p.id === nextItem.attachedPostcardId) ??
               curState.sentPostcards.find(p => p.id === nextItem.attachedPostcardId) ??
               null
             : null;
+        const attachedCard: PostcardData | null =
+          liveCard ?? (nextItem.attachedPostcardId && !cardAlreadyConsumed ? nextItem.attachedCardSnapshot ?? null : null);
 
-        // If this queued message has a postcard attachment whose metadata isn't loaded into state yet:
-        // - If already consumed during this flush, or still missing after one `loadPostcards()` retry,
-        //   drop the stale attachment (sending text-only if text exists, or removing stale card-only item)
-        //   so a deleted/mailed physical card never deadlocks the FIFO outbox.
-        let effectiveAttachedId = nextItem.attachedPostcardId;
-        if (nextItem.attachedPostcardId && !attachedCard) {
-          if (!cardAlreadyConsumed && !missingCardRetriedIds.has(nextItem.localId)) {
-            missingCardRetriedIds.add(nextItem.localId);
-            PawPartyBridge.loadPostcards();
+        // Never silently strip an attached postcard just because `loadPostcards()` hasn't emitted yet!
+        // Wait up to 3 `loadPostcards()` retries (spaced >= 2s apart) for JS hydration; if still absent
+        // in JS state, keep `effectiveAttachedId` so `ChatService.postBulletin` delegates to native
+        // `PawPartyBridge.postBulletin` which reads directly from native localPostcards storage.
+        let effectiveAttachedId = cardAlreadyConsumed ? null : nextItem.attachedPostcardId;
+        if (effectiveAttachedId && !attachedCard) {
+          const retry = missingCardRetryState.get(nextItem.localId) ?? { attempts: 0, lastTryMs: 0 };
+          const nowMs = Date.now();
+          if (retry.attempts < 3) {
+            if (nowMs - retry.lastTryMs >= 2000) {
+              missingCardRetryState.set(nextItem.localId, {
+                attempts: retry.attempts + 1,
+                lastTryMs: nowMs,
+              });
+              PawPartyBridge.loadPostcards();
+            }
             break;
           }
-          missingCardRetriedIds.delete(nextItem.localId);
-          if (!nextItem.text.trim()) {
-            const pruned = (outboxByRoom.get(cleanRoom) ?? []).filter(
-              m => m.localId !== nextItem.localId,
-            );
-            outboxByRoom.set(cleanRoom, pruned);
-            notifyListeners();
-            await persistRoom(cleanRoom, pruned);
-            continue;
-          }
-          effectiveAttachedId = null;
         } else {
-          missingCardRetriedIds.delete(nextItem.localId);
+          missingCardRetryState.delete(nextItem.localId);
+        }
+
+        if (!nextItem.text.trim() && !effectiveAttachedId) {
+          const pruned = (outboxByRoom.get(cleanRoom) ?? []).filter(
+            m => m.localId !== nextItem.localId,
+          );
+          outboxByRoom.set(cleanRoom, pruned);
+          notifyListeners();
+          await persistRoom(cleanRoom, pruned);
+          continue;
         }
 
         // Mark as 'sending'
@@ -283,25 +294,46 @@ export const ChatOutbox = {
         );
         notifyListeners();
 
-        const effectiveState = options?.ignoreIsOfflineFlag
-          ? { ...curState, isOffline: false }
-          : curState;
-
         try {
           const ok = await ChatService.postBulletin(
-            effectiveState,
+            curState,
             nextItem.text,
             attachedCard,
             nextItem.mentionedUserIds,
             effectiveAttachedId,
           );
           if (!ok) {
+            // If online and the attached postcard is absent from live state (e.g. manually deleted on disk),
+            // do NOT deadlock the FIFO outbox forever: prune card-only items or strip the deleted attachment.
+            if (effectiveAttachedId && !liveCard && (await probeReachability(2000))) {
+              missingCardRetryState.delete(nextItem.localId);
+              if (!nextItem.text.trim()) {
+                const pruned = (outboxByRoom.get(cleanRoom) ?? []).filter(
+                  m => m.localId !== nextItem.localId,
+                );
+                outboxByRoom.set(cleanRoom, pruned);
+                notifyListeners();
+                await persistRoom(cleanRoom, pruned);
+                continue;
+              }
+              const stripped = (outboxByRoom.get(cleanRoom) ?? []).map(m =>
+                m.localId === nextItem.localId
+                  ? { ...m, attachedPostcardId: null, attachedCardSnapshot: null, status: 'pending' as const }
+                  : m,
+              );
+              outboxByRoom.set(cleanRoom, stripped);
+              notifyListeners();
+              await persistRoom(cleanRoom, stripped);
+              continue;
+            }
             throw new Error('Send returned false');
           }
+          missingCardRetryState.delete(nextItem.localId);
           // Physical postcard model: consume posted card from inventory once delivered to chat
-          if (attachedCard) {
-            consumedCardIdsThisFlush.add(attachedCard.id);
-            PostcardService.consumeOwnedPostcard(effectiveState, attachedCard, {
+          if (attachedCard || effectiveAttachedId) {
+            const consumedId = attachedCard?.id ?? effectiveAttachedId!;
+            consumedCardIdsThisFlush.add(consumedId);
+            PostcardService.consumeOwnedPostcard(curState, attachedCard ?? consumedId, {
               silent: true,
             }).catch(() => {});
           }
@@ -320,21 +352,14 @@ export const ChatOutbox = {
           notifyListeners();
           await persistRoom(cleanRoom, reverted);
 
-          // If the device actually has internet but Firestore's gRPC channel is stuck in UNAVAILABLE
-          // after an offline->online transition, bounce disableNetwork -> enableNetwork once and retry.
-          if (!bouncedFirestoreThisFlush && PlatformBridge.hasRpc()) {
+          // Probe reachability: if offline, `probeReachability` marks ConnectivityService offline
+          // across all tabs; if online, delegate a single Firestore gRPC bounce to ConnectivityService.
+          if (!bouncedFirestoreThisFlush) {
             const stillOnline = await probeReachability(2000);
-            if (stillOnline) {
+            if (stillOnline && PlatformBridge.hasRpc()) {
               bouncedFirestoreThisFlush = true;
-              try {
-                await PlatformBridge.auth.getIdToken(true);
-                await PlatformBridge.call('fs.disableNetwork');
-                await new Promise(r => setTimeout(r, 150));
-                await PlatformBridge.call('fs.enableNetwork');
-                continue;
-              } catch {
-                // fall through and break
-              }
+              await ConnectivityService.bounceFirestoreNetwork();
+              continue;
             }
           }
           break;

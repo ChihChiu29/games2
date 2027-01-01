@@ -109,7 +109,6 @@ export function useChannels(state: PawPartyState | null) {
     () => ({
       roomCurrent: state?.roomCurrent ?? null,
       bulletinPosts: state?.bulletinPosts ?? [],
-      unreadChatCount: state?.unreadChatCount ?? 0,
       kickVotesByTarget: state?.kickVotesByTarget ?? {},
       kickedFromRoomId: state?.kickedFromRoomId ?? null,
       incomingSocialEvents: state?.incomingSocialEvents ?? [],
@@ -119,7 +118,6 @@ export function useChannels(state: PawPartyState | null) {
     [
       state?.roomCurrent,
       state?.bulletinPosts,
-      state?.unreadChatCount,
       state?.kickVotesByTarget,
       state?.kickedFromRoomId,
       state?.incomingSocialEvents,

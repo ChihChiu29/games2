@@ -2,13 +2,10 @@ import { useEffect, useState } from 'react';
 import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { PawPartyState, PostcardData } from '../types';
+import { normalizeRoomId } from '../utils/domain';
 import { ConnectivityService, probeReachability } from './connectivityService';
 
 const TRANSIT_TTL_MS = 14 * 86_400_000;
-
-function normalizeRoomId(raw: string): string {
-  return raw.trim().toUpperCase().replace(/[/\\]/g, '').slice(0, 32);
-}
 
 /**
  * Reads a local app-private file (`localPhotoPath`) into raw base64 (without `data:...;base64,` prefix)
@@ -43,9 +40,13 @@ export interface SendPhysicalPostcardResult {
   error?: 'offline' | 'no_bridge' | 'no_media' | 'failed';
 }
 
-// Short-lived suppression window so native `deletePostcard()`'s "Postcard deleted." infoMessage
-// doesn't overwrite our "✉️ Postcard mailed!" toast or pop up after posting a postcard to chat.
-let suppressDeleteToastUntilMs = 0;
+// Exact event counter (replaces magic 3s wall-clock timer) so native `deletePostcard()`'s
+// "Postcard deleted." infoMessage doesn't overwrite our "✉️ Postcard mailed!" toast or
+// pop up after posting a postcard to chat.
+let pendingSilentDeletes = 0;
+// Local postcard IDs consumed on cold start before native `receivedPostcards` finished loading:
+// flushed deterministically once `reconcileWithState(next)` observes the ID in `next.receivedPostcards`.
+const pendingDeferredLocalDeletes = new Map<string, { silent: boolean }>();
 
 // 0ms optimistic overlay for postcard delete/mail & showoff pin toggles (echo-convergent + 8s safety TTL)
 const OVERLAY_TTL_MS = 8000;
@@ -175,8 +176,32 @@ export const PostcardService = {
     scheduleOverlayExpiry();
   },
 
-  isSuppressingDeleteToast(): boolean {
-    return Date.now() < suppressDeleteToastUntilMs;
+  /** Consumes one pending silent-delete token when native emits its delete infoMessage. */
+  consumeSilentDeleteToast(): boolean {
+    if (pendingSilentDeletes <= 0) return false;
+    pendingSilentDeletes -= 1;
+    return true;
+  },
+
+  /**
+   * Flushes any deferred local postcard deletes once native `loadPostcards()` populates
+   * `next.receivedPostcards` (prevents silent no-op + leaked `pendingSilentDeletes` on cold start).
+   */
+  reconcileWithState(next: PawPartyState): void {
+    if (pendingDeferredLocalDeletes.size === 0 || next.receivedPostcards.length === 0) return;
+    const loadedIds = new Set(next.receivedPostcards.map(p => p.id));
+    let deletedAny = false;
+    pendingDeferredLocalDeletes.forEach((meta, id) => {
+      if (loadedIds.has(id)) {
+        pendingDeferredLocalDeletes.delete(id);
+        if (meta.silent) pendingSilentDeletes += 1;
+        PawPartyBridge.deletePostcard(id);
+        deletedAny = true;
+      }
+    });
+    if (deletedAny) {
+      PawPartyBridge.loadPostcards();
+    }
   },
 
   /**
@@ -208,8 +233,17 @@ export const PostcardService = {
       PawPartyBridge.loadPostcards();
       return true;
     }
+    const loadedInNative = state.receivedPostcards.some(p => p.id === id);
+    if (!loadedInNative) {
+      // Cold-start guard: native `deletePostcard(id)` no-ops if `receivedPostcards` hasn't loaded yet.
+      // Hide immediately and defer the native delete until `reconcileWithState` sees `id`.
+      PostcardService.hidePostcardOptimistic(id);
+      pendingDeferredLocalDeletes.set(id, { silent: Boolean(options?.silent) });
+      PawPartyBridge.loadPostcards();
+      return true;
+    }
     if (options?.silent) {
-      suppressDeleteToastUntilMs = Date.now() + 3000;
+      pendingSilentDeletes += 1;
     }
     PawPartyBridge.deletePostcard(id);
     PawPartyBridge.loadPostcards();

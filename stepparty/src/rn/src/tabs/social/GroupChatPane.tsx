@@ -1,9 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AppState,
   FlatList,
   InteractionManager,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -34,6 +32,7 @@ import { recordInteractions, sortByInteractionFreq, useInteractionFreq } from '.
 import { OptimisticSync, useOptimisticOverlay, usePostReactionOverrides } from '../../services/optimisticSync';
 import { COLORS, formatRelativeTime, getUiTheme, REACTION_EMOJIS, styles } from '../../theme';
 import type { BulletinPost, GachaSkin, PawPartyState, PostcardData } from '../../types';
+import { useAppActive } from '../../utils/appLifecycle';
 
 interface GroupChatPaneProps {
   state: PawPartyState;
@@ -690,12 +689,6 @@ export function GroupChatPane({
   }, [isActive]);
 
   useEffect(() => {
-    if (isActive && (state.unreadChatCount ?? 0) > 0) {
-      PawPartyBridge.markChatRead();
-    }
-  }, [isActive, state.unreadChatCount, chatMessages.length]);
-
-  useEffect(() => {
     if (chatMessages.length === 0) return;
     const isNewMessage = prevMsgCountRef.current > 0 && chatMessages.length > prevMsgCountRef.current;
     prevMsgCountRef.current = chatMessages.length;
@@ -794,6 +787,7 @@ export function GroupChatPane({
     const effectiveMentionIds = [...activeMentionIds];
     const text = chatDraft.trim();
     const cardId = attachedPostcardId;
+    const cardSnap = attachedCard;
     if (!text && !cardId) return;
 
     const roomId = state.profile.roomId || '';
@@ -820,6 +814,7 @@ export function GroupChatPane({
       roomId,
       text,
       attachedPostcardId: cardId,
+      attachedCard: cardSnap,
       mentionedUserIds: effectiveMentionIds,
     })
       .then(queued => {
@@ -883,16 +878,7 @@ export function GroupChatPane({
   const myUserId = state.profile.userId;
   const myRoomId = state.profile.roomId || '';
   const chatSeenVer = useChatSeenVersion(myRoomId);
-  const [appActive, setAppActive] = useState(
-    Platform.OS === 'web' || AppState.currentState === 'active',
-  );
-  useEffect(() => {
-    if (Platform.OS === 'web') return;
-    const sub = AppState.addEventListener('change', next => {
-      setAppActive(next === 'active');
-    });
-    return () => sub.remove();
-  }, []);
+  const appActive = useAppActive();
   const effectiveActive = isActive && appActive;
 
   // Per-card 2s visibility dwell tracking (works for both scroll-in AND live incoming replies on already-visible cards)
@@ -1092,6 +1078,7 @@ export function GroupChatPane({
           const pmCard = pm.attachedPostcardId
             ? combinedPostcards.find(x => x.card.id === pm.attachedPostcardId)?.card ??
               state.receivedPostcards.find(p => p.id === pm.attachedPostcardId) ??
+              pm.attachedCardSnapshot ??
               null
             : null;
           return (

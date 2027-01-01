@@ -1,12 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
-  AppState,
   Easing,
   type GestureResponderEvent,
   type LayoutChangeEvent,
   PanResponder,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -20,6 +18,7 @@ import { getEffectivePetHeart, usePetCareVersion } from '../services/petCareStor
 import { PlatformBridge } from '../platformBridge';
 import { COLORS, getUiTheme } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
+import { useAppActive } from '../utils/appLifecycle';
 
 export interface ParkPetItem {
   key: string;
@@ -709,9 +708,7 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare, isActive =
   const [treat, setTreat] = useState<TreatSpot | null>(null);
   const [selectedPetKey, setSelectedPetKey] = useState<string | null>(null);
   const petCareVer = usePetCareVersion();
-  const [isAppActive, setIsAppActive] = useState(
-    Platform.OS === 'web' || AppState.currentState === 'active',
-  );
+  const isAppActive = useAppActive();
   const effectiveActive = isAppActive && isActive;
   const treatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const treatIdRef = useRef(1);
@@ -772,14 +769,6 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare, isActive =
     }, 450);
     return () => clearInterval(interval);
   }, [effectiveActive]);
-
-  useEffect(() => {
-    if (Platform.OS === 'web') return;
-    const sub = AppState.addEventListener('change', next => {
-      setIsAppActive(next === 'active');
-    });
-    return () => sub.remove();
-  }, []);
 
   useEffect(() => {
     return () => {

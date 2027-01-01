@@ -15,6 +15,7 @@ import {
   pokePetUnified,
   usePetCareVersion,
 } from '../services/petCareStore';
+import { ProfileStore, useEffectiveSquad } from '../services/profileStore';
 import { COLORS, RARITY_THEME, styles } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
 import { computeEffectivePetBoostPercent, formatSignedPct, MAX_HEARTS } from '../utils/petBoost';
@@ -49,9 +50,9 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
   const hearts = ph.hearts;
   const inBanner = ph.inCurrentBanner;
   const baseBoost = ph.boostPercent;
-  const squad = state.profile.equippedPetIds ?? (state.profile.avatarType === 'preset' ? [state.profile.avatarId] : []);
+  const { squad, leadAvatarId } = useEffectiveSquad(state);
   const inSquad = squad.includes(pet.id);
-  const isLead = state.profile.avatarType === 'preset' && state.profile.avatarId === pet.id;
+  const isLead = leadAvatarId === pet.id;
   const effectiveBoost = isLead && baseBoost > 0 ? Math.round(baseBoost * 1.5) : baseBoost;
   const squadFull = squad.length >= 3;
   const displayName = petDisplayName(lang, pet);
@@ -152,11 +153,11 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
                 ((!inSquad && squadFull) || (inSquad && squad.length <= 1)) && styles.disabledBtn,
               ]}
               onPress={() => {
-                PawPartyBridge.toggleWalkSquadPet(pet.id);
+                const { nextSquad, joined } = ProfileStore.toggleWalkSquadPet(state, pet.id);
                 notify.toast(
-                  inSquad
-                    ? t3(lang, `Removed from Walk Squad`, `已移出散步小隊`, `산책 팀에서 제외했어요`)
-                    : t3(lang, `🐾 Joined Walk Squad (${squad.length + 1}/3)!`, `🐾 已加入散步小隊 (${squad.length + 1}/3)！`, `🐾 산책 팀에 합류 (${squad.length + 1}/3)!`),
+                  joined
+                    ? t3(lang, `🐾 Joined Walk Squad (${nextSquad.length}/3)!`, `🐾 已加入散步小隊 (${nextSquad.length}/3)！`, `🐾 산책 팀에 합류 (${nextSquad.length}/3)!`)
+                    : t3(lang, `Removed from Walk Squad`, `已移出散步小隊`, `산책 팀에서 제외했어요`),
                 );
               }}
             >
@@ -173,8 +174,7 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
               disabled={isLead}
               style={[styles.primaryBtn, { flex: 1 }, isLead && styles.disabledBtn]}
               onPress={() => {
-                PawPartyBridge.equipAvatar({
-                  avatarType: 'preset',
+                ProfileStore.setLeadPet(state, {
                   avatarId: pet.id,
                   avatarFrame1Url: pet.frame1Url,
                   avatarFrame2Url: pet.frame2Url,

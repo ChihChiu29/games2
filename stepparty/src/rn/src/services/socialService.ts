@@ -2,22 +2,13 @@ import { useEffect, useState } from 'react';
 import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { PawPartyState } from '../types';
+import { normalizeRoomId, todayTwDate } from '../utils/domain';
 import { ConnectivityService } from './connectivityService';
 
 const TRANSIT_TTL_MS = 14 * 86_400_000;
 const KICK_COOLDOWN_MS = 7 * 86_400_000;
 const KICK_VOTE_THRESHOLD = 3;
 const CHEER_HEART_BONUS = 0.1;
-
-function normalizeRoomId(raw: string): string {
-  return raw.trim().toUpperCase().replace(/[/\\]/g, '').slice(0, 32);
-}
-
-/** Returns today's date in Asia/Taipei (UTC+8) as YYYY-MM-DD. */
-function todayTwDate(): string {
-  const twMs = Date.now() + 8 * 3600_000;
-  return new Date(twMs).toISOString().slice(0, 10);
-}
 
 function cheerKvPrefix(day = todayTwDate()): string {
   return `cheered:${day}:`;

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { AppState, Platform } from 'react-native';
 import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { PawPartyState } from '../types';
+import { isAppActive, subscribeAppActive } from '../utils/appLifecycle';
 
 const POLL_INTERVAL_MS = 5_000;
 const PROBE_TIMEOUT_MS = 2_000;
@@ -11,7 +11,7 @@ const FOREGROUND_RESUME_DELAY_MS = 300;
 export interface ConnectivityCallbacks {
   getState: () => PawPartyState | null;
   hasPendingWork: () => boolean;
-  flushAllOutboxes: (opts: { forceOnline: boolean }) => Promise<{ chatSent: number }>;
+  flushAllOutboxes: () => Promise<{ chatSent: number }>;
   onChatSent?: (count: number) => void;
 }
 
@@ -36,11 +36,11 @@ function notifyListeners() {
 
 function computeEffectiveOffline(state?: PawPartyState | null): boolean {
   const nat = state ? Boolean(state.isOffline) : nativeIsOffline;
-  // If a recent JS probe confirmed we are offline, reflect it immediately across all tabs
+  // Explicit JS probe results take precedence so all tabs and outboxes agree immediately
+  // (no `ignoreIsOfflineFlag` bypass needed when JS proves reachability before native sync finishes).
   if (jsProbeOnline === false) return true;
-  // If native still reports offline, treat as offline until recovery clears it
-  if (nat) return true;
-  return false;
+  if (jsProbeOnline === true) return false;
+  return nat;
 }
 
 /**
@@ -155,13 +155,30 @@ export const ConnectivityService = {
   },
 
   /**
+   * Single owner of Firestore gRPC channel recovery (`getIdToken(true)` + `disableNetwork` -> `enableNetwork`).
+   * Used by `recoverOnline` and `ChatOutbox` when a write hits a stuck gRPC stream.
+   */
+  async bounceFirestoreNetwork(): Promise<void> {
+    if (!PlatformBridge.hasRpc()) return;
+    try {
+      await PlatformBridge.auth.getIdToken(true);
+      await PlatformBridge.call('fs.disableNetwork');
+      await new Promise(r => setTimeout(r, 150));
+      await PlatformBridge.call('fs.enableNetwork');
+    } catch {
+      // Non-fatal
+    }
+  },
+
+  /**
    * Called from App.tsx whenever a native `PawPartyState` snapshot arrives.
-   * Detects native `offline -> online` transitions so Social/Postcards/Outboxes
-   * recover immediately in lockstep with Party tab.
+   * Detects native `offline -> online` and `online -> offline` transitions so
+   * Social/Postcards/Outboxes stay in strict lockstep with Party tab.
    */
   syncNativeState(next: PawPartyState, onNativeReconnected?: () => void): void {
     const nextOffline = Boolean(next.isOffline);
     const transitionedOnline = lastNativeOffline && !nextOffline;
+    const transitionedOffline = !lastNativeOffline && nextOffline;
     lastNativeOffline = nextOffline;
 
     let changed = false;
@@ -169,8 +186,12 @@ export const ConnectivityService = {
       nativeIsOffline = nextOffline;
       changed = true;
     }
-    // Only clear a prior jsProbeOnline=false when native genuinely transitioned offline -> online
-    // (never on unrelated local snapshots like step increments or pet pokes while still offline).
+    // Native transitioned online -> offline: clear any stale jsProbeOnline=true so offline is respected
+    if (transitionedOffline && jsProbeOnline === true) {
+      jsProbeOnline = null;
+      changed = true;
+    }
+    // Native genuinely transitioned offline -> online: clear any prior jsProbeOnline=false
     if (transitionedOnline && jsProbeOnline === false) {
       jsProbeOnline = true;
       changed = true;
@@ -223,15 +244,8 @@ export const ConnectivityService = {
       if (!afterProbe || !afterProbe.initialized || !afterProbe.profile.setupComplete) return false;
 
       const shouldBounce = Boolean(options?.bounceFirestore || afterProbe.isOffline);
-      if (shouldBounce && PlatformBridge.hasRpc()) {
-        try {
-          await PlatformBridge.auth.getIdToken(true);
-          await PlatformBridge.call('fs.disableNetwork');
-          await new Promise(r => setTimeout(r, 150));
-          await PlatformBridge.call('fs.enableNetwork');
-        } catch {
-          // Non-fatal: continue with sync & outbox flush
-        }
+      if (shouldBounce) {
+        await ConnectivityService.bounceFirestoreNetwork();
       }
 
       // Sync ALL tabs in lockstep: Party steps, Postcards, Gacha, and all JS outboxes
@@ -241,7 +255,7 @@ export const ConnectivityService = {
       PawPartyBridge.loadPostcards();
       PawPartyBridge.loadGachaData();
 
-      const { chatSent } = await callbacks.flushAllOutboxes({ forceOnline: true });
+      const { chatSent } = await callbacks.flushAllOutboxes();
       if (chatSent > 0) {
         callbacks.onChatSent?.(chatSent);
       }
@@ -267,7 +281,7 @@ export const ConnectivityService = {
 
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    let isForeground = Platform.OS === 'web' || AppState.currentState === 'active';
+    let isForeground = isAppActive();
 
     const clearTimer = () => {
       if (timer) {
@@ -304,8 +318,8 @@ export const ConnectivityService = {
     // Start polling every 5 seconds while offline / pending work exists
     scheduleNext(POLL_INTERVAL_MS);
 
-    const sub = AppState?.addEventListener?.('change', next => {
-      isForeground = next === 'active';
+    const unsubApp = subscribeAppActive(active => {
+      isForeground = active;
       if (isForeground) {
         // Immediate cheap probe on reopen/resume (300ms) instead of waiting 5s
         scheduleNext(FOREGROUND_RESUME_DELAY_MS);
@@ -317,7 +331,7 @@ export const ConnectivityService = {
     return () => {
       cancelled = true;
       clearTimer();
-      sub?.remove?.();
+      unsubApp();
     };
   },
 };

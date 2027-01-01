@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AppState, Linking, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Linking, ScrollView, Share, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PetSprite } from '../components/PetSprite';
 import { ProgressBar, SectionHeader, SurfaceCard } from '../components/ui';
 import { useDialog } from '../dialogs/DialogHost';
@@ -12,6 +12,7 @@ import { t3 } from '../i18n';
 import { PawPartyBridge, type FallbackApkRelease } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { PlatformBridge } from '../platformBridge';
+import { onAppResume } from '../utils/appLifecycle';
 import {
   applyUiTheme,
   COLORS,
@@ -94,12 +95,12 @@ export function SettingsTab({
         .catch(() => {});
     }
     refreshPermStatus();
-    const sub = AppState?.addEventListener?.('change', next => {
-      if (next === 'active') refreshPermStatus();
+    const unsubResume = onAppResume(() => {
+      refreshPermStatus();
     });
     return () => {
       active = false;
-      sub?.remove?.();
+      unsubResume();
     };
   }, [workSupported]);
 

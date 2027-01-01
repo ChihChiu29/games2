@@ -7,7 +7,13 @@ import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { PlatformBridge } from '../platformBridge';
 import { ConnectivityService } from '../services/connectivityService';
-import { getEffectiveFoodCount, getEffectivePetHeart, usePetCareVersion } from '../services/petCareStore';
+import {
+  getEffectiveFoodCount,
+  getEffectivePetHeart,
+  giftSnackUnified,
+  usePetCareVersion,
+} from '../services/petCareStore';
+import { ProfileStore, useEffectiveSquad } from '../services/profileStore';
 import { COLORS, fmtNum, rankBadgeBg, RARITY_THEME, styles } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
 import { computeEffectivePetBoostPercent, formatSignedPct } from '../utils/petBoost';
@@ -62,8 +68,33 @@ export function GiftSnackDialog({
                 );
                 return;
               }
-              PawPartyBridge.giftSnack(foodId, f.userId, f.displayName);
+              const snackLabel = food ? `${food.emoji} ${foodDisplayName(lang, food)}` : '🎁';
               onClose();
+              giftSnackUnified(state, foodId, f.userId, f.displayName)
+                .then(ok => {
+                  if (ok) {
+                    notify.toast(
+                      t3(
+                        lang,
+                        `🎁 Gifted ${snackLabel} to ${f.displayName}!`,
+                        `🎁 已送出 ${snackLabel} 給 ${f.displayName}！`,
+                        `🎁 ${f.displayName}님께 ${snackLabel} 선물을 보냈어요!`,
+                      ),
+                      'success',
+                    );
+                  } else {
+                    notify.toast(
+                      t3(lang, '⚠️ Failed to gift snack', '⚠️ 贈送點心失敗，請稍後再試', '⚠️ 간식 선물에 실패했어요'),
+                      'error',
+                    );
+                  }
+                })
+                .catch(() => {
+                  notify.toast(
+                    t3(lang, '⚠️ Failed to gift snack', '⚠️ 贈送點心失敗，請稍後再試', '⚠️ 간식 선물에 실패했어요'),
+                    'error',
+                  );
+                });
             }}
           >
             <Text style={styles.primaryBtnText}>🎁 {f.displayName}</Text>
@@ -116,11 +147,9 @@ export function GachaResultDialog({
     };
   }, [revealScale, revealOpacity, sk.rarity]);
 
-  const squad =
-    state.profile.equippedPetIds ??
-    (state.profile.avatarType === 'preset' ? [state.profile.avatarId] : []);
+  const { squad, leadAvatarId } = useEffectiveSquad(state);
   const inSquad = squad.includes(sk.id);
-  const isLead = state.profile.avatarType === 'preset' && state.profile.avatarId === sk.id;
+  const isLead = leadAvatarId === sk.id;
   const inGlobalBanner = state.gachaSeason.skins.some(s => s.id === sk.id);
   usePetCareVersion();
   const petHearts = getEffectivePetHeart(state, sk.id, { isStarter: false, rarity: sk.rarity }).hearts;
@@ -147,13 +176,13 @@ export function GachaResultDialog({
             <TouchableOpacity
               style={styles.primaryBtn}
               onPress={() => {
-                PawPartyBridge.toggleWalkSquadPet(sk.id);
+                const { nextSquad } = ProfileStore.toggleWalkSquadPet(state, sk.id);
                 notify.toast(
                   t3(
                     lang,
-                    `🐾 ${skName} joined Walk Squad (${squad.length + 1}/3)!`,
-                    `🐾 ${skName} 已加入散步小隊 (${squad.length + 1}/3)！`,
-                    `🐾 ${skName} 산책 팀 합류 (${squad.length + 1}/3)!`,
+                    `🐾 ${skName} joined Walk Squad (${nextSquad.length}/3)!`,
+                    `🐾 ${skName} 已加入散步小隊 (${nextSquad.length}/3)！`,
+                    `🐾 ${skName} 산책 팀 합류 (${nextSquad.length}/3)!`,
                   ),
                 );
                 onClose();
@@ -168,8 +197,7 @@ export function GachaResultDialog({
             <TouchableOpacity
               style={!inSquad && squad.length < 3 ? styles.outlineBtn : styles.primaryBtn}
               onPress={() => {
-                PawPartyBridge.equipAvatar({
-                  avatarType: 'preset',
+                ProfileStore.setLeadPet(state, {
                   avatarId: sk.id,
                   avatarFrame1Url: sk.frame1Url,
                   avatarFrame2Url: sk.frame2Url,

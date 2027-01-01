@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
 import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { GachaSkin, PawPartyState } from '../types';
+import { onAppBackground } from '../utils/appLifecycle';
+import { normalizeRoomId, todayTwDate } from '../utils/domain';
 import { computeEffectivePetBoostPercent, MAX_HEARTS } from '../utils/petBoost';
 
 const KV_KEY = 'pet_care_overlay_v1';
+const TRANSIT_TTL_MS = 14 * 86_400_000;
 const POKE_GAIN = 0.02;
 const POKE_DAILY_CAP = 0.25;
 const STABLE_HEARTS = 3.0;
@@ -201,14 +203,8 @@ function notifyAll() {
   });
 }
 
-/** Taiwan date string YYYY-MM-DD (UTC+8), matching native TwTimeUtils.todayTw(). */
-export function todayTwString(nowMs: number = Date.now()): string {
-  const tw = new Date(nowMs + 8 * 3600 * 1000);
-  const y = tw.getUTCFullYear();
-  const m = String(tw.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(tw.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
+/** Re-exported from shared `utils/domain.ts`. */
+export const todayTwString = todayTwDate;
 
 function persistNow() {
   if (!PlatformBridge.isAvailable()) return;
@@ -251,11 +247,9 @@ function persistSoon() {
 
 // Flush debounced KV overlay & trigger a single coalesced Firestore write if the app
 // backgrounds or goes inactive so no rapid-tap hearts are ever lost on swipe-close.
-AppState?.addEventListener?.('change', nextState => {
-  if (nextState !== 'active') {
-    flushPersistNow();
-    flushDirtyPetHearts().catch(() => {});
-  }
+onAppBackground(() => {
+  flushPersistNow();
+  flushDirtyPetHearts().catch(() => {});
 });
 
 async function ensureHydrated(): Promise<void> {
@@ -569,4 +563,128 @@ export function feedPetUnified(
   }
 
   return { nextHearts };
+}
+
+/**
+ * 0ms optimistic snack gift to a friend in the same room via `PlatformBridge.fs` + `PlatformBridge.push`
+ * (replaces native `PawPartyBridge.giftSnack` on v4.31+ APKs so gifting never triggers `markNativeGachaMutation`
+ * or stalls Gacha draws). Deducts snack count immediately and rolls back cleanly if transit write fails.
+ */
+export async function giftSnackUnified(
+  state: PawPartyState,
+  foodId: string,
+  toUserId: string,
+  toDisplayName: string,
+): Promise<boolean> {
+  const roomId = normalizeRoomId(state.profile.roomId || '');
+  const selfUid = (state.profile.userId || '').trim();
+  if (!roomId || !selfUid || !toUserId || toUserId === selfUid || !foodId) return false;
+
+  if (!PlatformBridge.isAvailable()) {
+    PawPartyBridge.giftSnack(foodId, toUserId, toDisplayName);
+    return true;
+  }
+
+  const owned = getEffectiveFoodCount(state, foodId);
+  if (owned <= 0) return false;
+
+  const prevFood = overlay.foods[foodId];
+  const nativeCount = state.gachaState.foodInventory[foodId] ?? 0;
+  const baseNativeCount =
+    prevFood && nativeCount > prevFood.baseNativeCount - prevFood.consumed
+      ? prevFood.baseNativeCount
+      : nativeCount;
+  const nextConsumed =
+    prevFood && nativeCount > prevFood.baseNativeCount - prevFood.consumed
+      ? prevFood.consumed + 1
+      : 1;
+  const prevUnsynced = Math.max(0, Math.floor(prevFood?.unsyncedDelta ?? 0));
+
+  lastKnownUid = selfUid;
+  // 0ms optimistic UI deduction (`consumed` only); do NOT increment `unsyncedDelta` until
+  // `setDoc` succeeds so a concurrent `flushDirtyPetHearts()` can never decrement Firestore
+  // before the gift socialEvent is committed.
+  overlay = {
+    ...overlay,
+    foods: {
+      ...overlay.foods,
+      [foodId]: {
+        consumed: nextConsumed,
+        baseNativeCount,
+        updatedAtMs: Date.now(),
+        unsyncedDelta: prevUnsynced,
+      },
+    },
+  };
+  notifyAll();
+
+  const nowMs = Date.now();
+  const fromName = (state.profile.displayName || 'Friend').trim().slice(0, 32) || 'Friend';
+  const evId = `snack_${nowMs}_${Math.floor(1000 + Math.random() * 9000)}`;
+
+  try {
+    await PlatformBridge.fs.setDoc(`rooms/${roomId}/socialEvents/${evId}`, {
+      id: evId,
+      type: 'snack',
+      fromUserId: selfUid,
+      fromDisplayName: fromName,
+      toUserId,
+      foodId,
+      createdAtMs: nowMs,
+      expireAt: PlatformBridge.fs.timestampMs(nowMs + TRANSIT_TTL_MS),
+    });
+  } catch {
+    // Roll back only the optimistic `consumed` count if transit write failed
+    const cur = overlay.foods[foodId];
+    if (cur) {
+      const rolledConsumed = Math.max(0, cur.consumed - 1);
+      const curUnsynced = Math.max(0, cur.unsyncedDelta ?? 0);
+      const nextFoods = { ...overlay.foods };
+      if (rolledConsumed <= 0 && curUnsynced <= 0) {
+        delete nextFoods[foodId];
+      } else {
+        nextFoods[foodId] = { ...cur, consumed: rolledConsumed };
+      }
+      overlay = { ...overlay, foods: nextFoods };
+      notifyAll();
+      persistSoon();
+    }
+    return false;
+  }
+
+  // Gift event committed -> mark 1 unsynced snack deduction and flush via the single coalesced writer
+  const curAfter = overlay.foods[foodId];
+  overlay = {
+    ...overlay,
+    foods: {
+      ...overlay.foods,
+      [foodId]: curAfter
+        ? {
+            ...curAfter,
+            updatedAtMs: Date.now(),
+            unsyncedDelta: Math.max(0, Math.floor(curAfter.unsyncedDelta ?? 0)) + 1,
+          }
+        : {
+            consumed: 1,
+            baseNativeCount: state.gachaState.foodInventory[foodId] ?? 1,
+            updatedAtMs: Date.now(),
+            unsyncedDelta: 1,
+          },
+    },
+  };
+  persistSoon();
+  scheduleCoalescedSync();
+
+  PlatformBridge.push
+    .send({
+      roomId,
+      targets: [{ uid: toUserId, eventId: evId }],
+      type: 'snack',
+      fromName,
+      preview: '',
+      openTarget: 'social',
+    })
+    .catch(() => {});
+
+  return true;
 }

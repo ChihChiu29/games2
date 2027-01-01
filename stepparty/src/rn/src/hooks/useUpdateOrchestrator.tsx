@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Linking, Platform, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Text, View } from 'react-native';
 import { AppDialog } from '../components/AppDialog';
 import { ConfirmDialog } from '../dialogs/ConfirmDialog';
 import { useDialog } from '../dialogs/DialogHost';
@@ -12,6 +12,7 @@ import {
 import { useNotify } from '../notifications/NotificationCenter';
 import { ConnectivityService } from '../services/connectivityService';
 import type { OtaCheckResult, PawPartyState } from '../types';
+import { isAppActive, onAppResume } from '../utils/appLifecycle';
 
 export interface UpdatesChannelSlice {
   nativeVersionName: string;
@@ -59,11 +60,10 @@ export function useUpdateOrchestrator(state: PawPartyState | null, updates: Upda
     if (!state?.initialized || Platform.OS === 'web') return;
     let cancelled = false;
     let lastCheckMs = 0;
-    let prevAppState = AppState.currentState || 'active';
 
     const checkAndAutoApplyOta = async () => {
       if (cancelled || autoUpdatingRef.current) return;
-      if (AppState.currentState !== 'active') return;
+      if (!isAppActive()) return;
       const cur = latestStateRef.current;
       if (!cur || !cur.initialized || ConnectivityService.isOffline(cur)) return;
 
@@ -72,16 +72,17 @@ export function useUpdateOrchestrator(state: PawPartyState | null, updates: Upda
         cur.activeJsVersion,
         cur.nativeVersionCode,
       ).catch(() => null);
-      if (cancelled || !res?.updated || !res.version) return;
+      if (cancelled || !res?.updated || !res.version || res.version === cur.activeJsVersion) return;
 
       setOtaBanner(res);
       if (attemptedAutoVersionsRef.current.has(res.version)) return;
-      if (AppState.currentState !== 'active') return;
+      if (!isAppActive()) return;
 
       attemptedAutoVersionsRef.current.add(res.version);
       autoUpdatingRef.current = true;
       setApplyingOta(true);
 
+      const shownAtMs = Date.now();
       const curLang = latestStateRef.current?.language ?? cur.language;
       const targetVer = res.version;
       dialogRef.current.openDialog({
@@ -124,6 +125,11 @@ export function useUpdateOrchestrator(state: PawPartyState | null, updates: Upda
       try {
         const applied = await PawPartyBridge.checkOtaUpdate();
         if (applied?.updated) {
+          // Ensure user briefly sees the "New Update vX.XX Detected" message (~1.2s min) before reload
+          const remainingMs = 1200 - (Date.now() - shownAtMs);
+          if (remainingMs > 0) {
+            await new Promise(r => setTimeout(r, remainingMs));
+          }
           PawPartyBridge.reloadApp();
           return;
         }
@@ -149,16 +155,14 @@ export function useUpdateOrchestrator(state: PawPartyState | null, updates: Upda
 
     checkAndAutoApplyOta().catch(() => {});
 
-    const appStateSub = AppState?.addEventListener?.('change', nextState => {
-      const wasBackground = prevAppState === 'background';
-      prevAppState = nextState;
-      if (wasBackground && nextState === 'active' && Date.now() - lastCheckMs >= 60_000) {
+    const unsubResume = onAppResume(() => {
+      if (Date.now() - lastCheckMs >= 60_000) {
         checkAndAutoApplyOta().catch(() => {});
       }
     });
     return () => {
       cancelled = true;
-      appStateSub?.remove?.();
+      unsubResume();
     };
   }, [state?.initialized]);
 

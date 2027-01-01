@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  AppState,
   Image,
   Platform,
   SafeAreaView,
@@ -70,6 +69,7 @@ import { flushDirtyPetHearts, hasDirtyPetCare, usePetCareVersion } from './servi
 import { PostcardService } from './services/postcardService';
 import { mergeStructuralState } from './state/mergeState';
 import { useChannels } from './state/useChannels';
+import { isAppActive, onAppResume } from './utils/appLifecycle';
 import { HistoryTab } from './tabs/HistoryTab';
 import { PartyTab } from './tabs/PartyTab';
 import { PetsTab } from './tabs/PetsTab';
@@ -215,12 +215,14 @@ function PawPartyShell({
     PawPartyBridge.getState().then(initial => {
       if (initial) {
         OptimisticSync.reconcileWithState(initial);
+        PostcardService.reconcileWithState(initial);
         ConnectivityService.syncNativeState(initial);
         setState(prev => mergeStructuralState(prev, initial));
       }
     });
     return PawPartyBridge.subscribeState(next => {
       OptimisticSync.reconcileWithState(next);
+      PostcardService.reconcileWithState(next);
       latestStateRef.current = next;
       setState(prev => mergeStructuralState(prev, next));
       ConnectivityService.syncNativeState(next, () => {
@@ -263,16 +265,15 @@ function PawPartyShell({
   useEffect(() => {
     if (!local.initialized || !local.profile?.setupComplete) return;
     let cancelled = false;
-    let prevAppState = AppState.currentState || 'active';
 
     const checkAndPromptPermissions = async () => {
-      if (Platform.OS !== 'web' && AppState.currentState !== 'active') return;
+      if (!isAppActive()) return;
       const cur = latestStateRef.current;
       if (cancelled || !cur || !cur.initialized || !cur.profile.setupComplete) return;
       if (dialogRef.current.hasDialog(PERMISSION_SETUP_DIALOG_ID)) return;
       const result = await fetchPermissionChecklist(cur).catch(() => null);
       if (cancelled || !result || result.allChecked) return;
-      if (Platform.OS !== 'web' && AppState.currentState !== 'active') return;
+      if (!isAppActive()) return;
       if (dialogRef.current.hasDialog(PERMISSION_SETUP_DIALOG_ID)) return;
       dialogRef.current.openDialog({
         id: PERMISSION_SETUP_DIALOG_ID,
@@ -290,18 +291,14 @@ function PawPartyShell({
       checkAndPromptPermissions().catch(() => {});
     }, 600);
 
-    const sub = AppState?.addEventListener?.('change', next => {
-      const wasBackground = prevAppState === 'background';
-      prevAppState = next;
-      if (wasBackground && next === 'active') {
-        checkAndPromptPermissions().catch(() => {});
-      }
+    const unsubResume = onAppResume(() => {
+      checkAndPromptPermissions().catch(() => {});
     });
 
     return () => {
       cancelled = true;
       clearTimeout(bootTimer);
-      sub?.remove?.();
+      unsubResume();
     };
   }, [local.initialized, local.profile?.setupComplete]);
 
@@ -339,16 +336,12 @@ function PawPartyShell({
         hasDirtyPetCare()
       );
     },
-    flushAllOutboxes: async ({ forceOnline }) => {
+    flushAllOutboxes: async () => {
       const cur = latestStateRef.current;
       if (!cur || !cur.initialized || !cur.profile.setupComplete) return { chatSent: 0 };
       const [chatSent] = await Promise.all([
-        ChatOutbox.flush(() => latestStateRef.current, undefined, {
-          ignoreIsOfflineFlag: forceOnline,
-        }).catch(() => 0),
-        OptimisticSync.flush(() => latestStateRef.current, {
-          ignoreIsOfflineFlag: forceOnline,
-        }).catch(() => 0),
+        ChatOutbox.flush(() => latestStateRef.current).catch(() => 0),
+        OptimisticSync.flush(() => latestStateRef.current).catch(() => 0),
         cur.profile.userId ? flushDirtyPetHearts(cur.profile.userId).catch(() => false) : Promise.resolve(false),
       ]);
       return { chatSent };
@@ -401,7 +394,7 @@ function PawPartyShell({
   useEffect(() => {
     if (local.initialized && local.profile?.setupComplete && !isOffline) {
       connectivityCallbacksRef.current
-        .flushAllOutboxes({ forceOnline: false })
+        .flushAllOutboxes()
         .then(({ chatSent }) => {
           if (chatSent > 0) connectivityCallbacksRef.current.onChatSent?.(chatSent);
         })
@@ -416,7 +409,7 @@ function PawPartyShell({
   ]);
 
   // OTA-driven fixed 150,000-step Weekly Room Co-op Goal claimer (zero APK update needed).
-  // Waits until `!isSyncing` + 1.5s settle so native `loadGachaData()` finishes before OTA writes.
+  // Fires directly once `!isSyncing && spentStepsVal !== undefined` (no magic 1500ms delay).
   const coopWeekStart = state?.roomCurrent?.weekStart || '';
   const coopTotalRaw = state?.roomCurrent?.coopTotalRawSteps ?? 0;
   const coopClaimedNative = !!state?.roomCurrent?.coopClaimedThisWeek;
@@ -432,6 +425,7 @@ function PawPartyShell({
       !cur.profile.setupComplete ||
       ConnectivityService.isOffline(cur) ||
       isSyncingNow ||
+      spentStepsVal === undefined ||
       foodCatalogLen === 0 ||
       !coopWeekStart ||
       coopClaimedNative ||
@@ -440,31 +434,25 @@ function PawPartyShell({
       return;
     }
     let cancelled = false;
-    const timer = setTimeout(() => {
-      if (cancelled) return;
-      const latest = latestStateRef.current;
-      if (!latest || ConnectivityService.isOffline(latest) || latest.isSyncing) return;
-      CoopGoalService.checkAndClaimIfReached(latest)
-        .then(awarded => {
-          if (cancelled || !awarded || awarded.length === 0) return;
-          const l = latestStateRef.current?.language ?? latest.language;
-          const snackText = awarded.map(s => `${s.emoji} ${foodDisplayName(l, s)}`).join(' & ');
-          notify.toast(
-            t3(
-              l,
-              `🏔️ Room Goal Reached! +1 Pull & ${snackText}!`,
-              `🏔️ 房間目標達成！獲得 +1 抽獎券與 ${snackText}！`,
-              `🏔️ 방 목표 달성! 뽑기 +1 & ${snackText} 획득!`,
-            ),
-            'success',
-            4000,
-          );
-        })
-        .catch(() => {});
-    }, 1500);
+    CoopGoalService.checkAndClaimIfReached(cur)
+      .then(awarded => {
+        if (cancelled || !awarded || awarded.length === 0) return;
+        const l = latestStateRef.current?.language ?? cur.language;
+        const snackText = awarded.map(s => `${s.emoji} ${foodDisplayName(l, s)}`).join(' & ');
+        notify.toast(
+          t3(
+            l,
+            `🏔️ Room Goal Reached! +1 Pull & ${snackText}!`,
+            `🏔️ 房間目標達成！獲得 +1 抽獎券與 ${snackText}！`,
+            `🏔️ 방 목표 달성! 뽑기 +1 & ${snackText} 획득!`,
+          ),
+          'success',
+          4000,
+        );
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
-      clearTimeout(timer);
     };
   }, [
     local.initialized,
@@ -497,8 +485,8 @@ function PawPartyShell({
   useEffect(() => {
     if (state?.infoMessage) {
       const suppressDelete =
-        PostcardService.isSuppressingDeleteToast() &&
-        /deleted|刪除|삭제/i.test(state.infoMessage);
+        /deleted|刪除|삭제/i.test(state.infoMessage) &&
+        PostcardService.consumeSilentDeleteToast();
       if (!suppressDelete) {
         notify.toast(`✅ ${state.infoMessage}`, 'success', 2600);
       }
@@ -672,10 +660,10 @@ function PawPartyShell({
 
   const unreadChatMessages = useMemo(() => {
     if (!activeRoomId || !isRoomSeenInitialized(activeRoomId)) {
-      return room.unreadChatCount;
+      return 0;
     }
     return getTotalUnreadChatCount(activeRoomId, room.bulletinPosts, myUserIdForSeen);
-  }, [activeRoomId, room.bulletinPosts, room.unreadChatCount, myUserIdForSeen, chatSeenVer]);
+  }, [activeRoomId, room.bulletinPosts, myUserIdForSeen, chatSeenVer]);
 
   if (!state || !local.initialized) {
     return (

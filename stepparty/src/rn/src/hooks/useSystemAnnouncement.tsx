@@ -1,10 +1,11 @@
 import React, { useEffect, useRef } from 'react';
-import { AppState, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { AppDialog } from '../components/AppDialog';
 import { useDialog } from '../dialogs/DialogHost';
 import { PlatformBridge } from '../platformBridge';
 import { COLORS } from '../theme';
 import type { PawPartyState } from '../types';
+import { onAppResume } from '../utils/appLifecycle';
 
 export interface SystemAnnouncementDoc {
   id?: string;
@@ -160,15 +161,13 @@ export function useSystemAnnouncement(
 
     checkAnnouncement(true);
 
-    const sub = AppState.addEventListener('change', nextState => {
-      if (nextState === 'active') {
-        checkAnnouncement(false);
-      }
+    const unsubResume = onAppResume(() => {
+      checkAnnouncement(false);
     });
 
     return () => {
       cancelled = true;
-      sub.remove();
+      unsubResume();
     };
   }, [isReady, dialog]);
 }

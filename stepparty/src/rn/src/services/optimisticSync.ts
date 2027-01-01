@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { PlatformBridge } from '../platformBridge';
 import type { BulletinPost, PawPartyState } from '../types';
 import { ChatService } from './chatService';
-import { ConnectivityService, probeReachability } from './connectivityService';
+import { ConnectivityService } from './connectivityService';
 import { SocialService, useOtaCheeredIds } from './socialService';
+import { normalizeRoomId, todayTwDate } from '../utils/domain';
 
 export type OptimisticAction =
   | {
@@ -133,17 +134,7 @@ function addSettledHold(
   }, holdMs + 30);
 }
 
-function normalizeRoomId(raw: string): string {
-  return (raw || '').trim().toUpperCase().replace(/[/\\]/g, '').slice(0, 32);
-}
-
-function todayTwKey(): string {
-  const tw = new Date(Date.now() + 8 * 3600_000);
-  const y = tw.getUTCFullYear();
-  const m = String(tw.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(tw.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
+const todayTwKey = todayTwDate;
 
 function notifyListeners() {
   listeners.forEach(fn => fn());
@@ -692,7 +683,6 @@ export const OptimisticSync = {
    */
   async flush(
     stateOrGetter: PawPartyState | (() => PawPartyState | null),
-    options?: { ignoreIsOfflineFlag?: boolean },
   ): Promise<number> {
     const readState = () => (typeof stateOrGetter === 'function' ? stateOrGetter() : stateOrGetter);
     const initial = readState();
@@ -701,7 +691,7 @@ export const OptimisticSync = {
       !initial ||
       !cleanRoom ||
       !initial.profile.userId ||
-      (!options?.ignoreIsOfflineFlag && ConnectivityService.isOffline(initial))
+      ConnectivityService.isOffline(initial)
     ) {
       return 0;
     }
@@ -715,16 +705,11 @@ export const OptimisticSync = {
       const hydrated = await hydrateRoom(cleanRoom);
       if (hydrated.length === 0) return 0;
 
-      if (options?.ignoreIsOfflineFlag) {
-        const online = await probeReachability(2000);
-        if (!online) return 0;
-      }
-
       while (true) {
         const curState = readState();
         if (
           !curState ||
-          (!options?.ignoreIsOfflineFlag && ConnectivityService.isOffline(curState)) ||
+          ConnectivityService.isOffline(curState) ||
           !curState.profile.userId ||
           normalizeRoomId(curState.profile.roomId || '') !== cleanRoom
         ) {
@@ -733,9 +718,6 @@ export const OptimisticSync = {
         const queue = actionsByRoom.get(cleanRoom) ?? [];
         if (queue.length === 0) break;
         const action = queue[0];
-        const effectiveState = options?.ignoreIsOfflineFlag
-          ? { ...curState, isOffline: false }
-          : curState;
         inFlightActionIdByRoom.set(cleanRoom, action.id);
 
         let baselineReplyMatches: number | undefined;
@@ -766,7 +748,7 @@ export const OptimisticSync = {
                 ? settledReacted
                 : snapshotReacted;
             if (knownReacted === null || knownReacted !== action.desired) {
-              await ChatService.toggleReaction(effectiveState, action.postId, action.emoji);
+              await ChatService.toggleReaction(curState, action.postId, action.emoji);
               appliedReactions.set(rxKey, action.desired);
             }
           } else if (action.kind === 'reply') {
@@ -802,9 +784,9 @@ export const OptimisticSync = {
               mentionedUserIds: action.postMentionedUserIds,
               createdAtMs: 0,
             };
-            await ChatService.addReply(effectiveState, syntheticPost, action.text);
+            await ChatService.addReply(curState, syntheticPost, action.text);
           } else if (action.kind === 'delete_reply') {
-            await ChatService.deleteReply(effectiveState, action.postId, action.commentId);
+            await ChatService.deleteReply(curState, action.postId, action.commentId);
           } else if (action.kind === 'delete_post') {
             const livePost = curState.bulletinPosts.find(p => p.id === action.postId);
             const syntheticPost: BulletinPost = livePost ?? {
@@ -824,12 +806,12 @@ export const OptimisticSync = {
               mentionedUserIds: [],
               createdAtMs: 0,
             };
-            await ChatService.deletePost(effectiveState, syntheticPost);
+            await ChatService.deletePost(curState, syntheticPost);
           } else if (action.kind === 'cheer') {
             // Only deliver cheers queued for today's TW date; discard stale prior-day cheers
             if (action.dayKey === todayTwKey()) {
               await SocialService.cheerFriend(
-                effectiveState,
+                curState,
                 action.targetUserId,
                 action.targetDisplayName,
               );

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
 import { PawPartyBridge, waitForNativeGachaSettle } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { GachaSeason, GachaSkin, PawPartyState } from '../types';
+import { onAppResume } from '../utils/appLifecycle';
 import { ConnectivityService, useIsOffline } from './connectivityService';
 
 type GachaRollData = NonNullable<PawPartyState['lastGachaRoll']>;
@@ -200,15 +200,13 @@ export function useBannerOverride(state: PawPartyState | null): OverrideGachaSea
         .catch(() => {});
     };
     load();
-    const sub = AppState?.addEventListener?.('change', next => {
-      if (next === 'active') {
-        cachedAtMs = 0; // force fresh check on resume
-        load();
-      }
+    const unsubResume = onAppResume(() => {
+      cachedAtMs = 0; // force fresh check on resume
+      load();
     });
     return () => {
       active = false;
-      sub?.remove?.();
+      unsubResume();
     };
   }, [uid, displayName, roomId, isOffline, globalSeasonId]);
 

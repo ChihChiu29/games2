@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, type AppStateStatus, Easing, Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { isAppActive, subscribeAppActive as subscribeGlobalAppActive } from '../utils/appLifecycle';
 import { HAS_NATIVE_SPRITE, NativeSvg, PawSpriteNative } from './ui/NativeVisuals';
 
 interface PetSpriteProps {
@@ -82,21 +83,25 @@ const MIN_TICK_GAP_MS = 300;
 let sharedFrame: 1 | 2 = 1;
 let sharedTimer: ReturnType<typeof setInterval> | null = null;
 let lastTickMs = 0;
-let appStateSub: { remove: () => void } | null = null;
+let unsubLifecycle: (() => void) | null = null;
 const frameListeners = new Set<(f: 1 | 2) => void>();
-const appActiveListeners = new Set<(active: boolean) => void>();
-let isAppCurrentlyActive = Platform.OS === 'web' || AppState.currentState === 'active';
 
-function ensureAppStateSub() {
-  if (!appStateSub && Platform.OS !== 'web') {
-    appStateSub = AppState.addEventListener('change', handleAppStateChange);
+function ensureLifecycleSub() {
+  if (!unsubLifecycle) {
+    unsubLifecycle = subscribeGlobalAppActive(active => {
+      if (active) {
+        startSharedClock();
+      } else {
+        stopSharedClock();
+      }
+    });
   }
 }
 
-function maybeReleaseAppStateSub() {
-  if (frameListeners.size === 0 && appActiveListeners.size === 0) {
-    appStateSub?.remove();
-    appStateSub = null;
+function maybeReleaseLifecycleSub() {
+  if (frameListeners.size === 0 && unsubLifecycle) {
+    unsubLifecycle();
+    unsubLifecycle = null;
   }
 }
 
@@ -119,22 +124,11 @@ function stopSharedClock() {
   }
 }
 
-function handleAppStateChange(nextState: AppStateStatus) {
-  const active = nextState === 'active';
-  isAppCurrentlyActive = active;
-  if (active) {
-    startSharedClock();
-  } else {
-    stopSharedClock();
-  }
-  appActiveListeners.forEach(fn => fn(active));
-}
-
 function subscribeSharedFrame(listener: (f: 1 | 2) => void): () => void {
   frameListeners.add(listener);
   listener(sharedFrame);
-  ensureAppStateSub();
-  if (isAppCurrentlyActive) {
+  ensureLifecycleSub();
+  if (isAppActive()) {
     startSharedClock();
   }
   return () => {
@@ -142,18 +136,13 @@ function subscribeSharedFrame(listener: (f: 1 | 2) => void): () => void {
     if (frameListeners.size === 0) {
       stopSharedClock();
     }
-    maybeReleaseAppStateSub();
+    maybeReleaseLifecycleSub();
   };
 }
 
 function subscribeAppActive(listener: (active: boolean) => void): () => void {
-  appActiveListeners.add(listener);
-  listener(isAppCurrentlyActive);
-  ensureAppStateSub();
-  return () => {
-    appActiveListeners.delete(listener);
-    maybeReleaseAppStateSub();
-  };
+  listener(isAppActive());
+  return subscribeGlobalAppActive(listener);
 }
 
 const FlowColorAura: React.FC<{ rarity: 'rare' | 'epic' | 'legend'; size: number; animate: boolean }> = React.memo(
@@ -161,7 +150,7 @@ const FlowColorAura: React.FC<{ rarity: 'rare' | 'epic' | 'legend'; size: number
     const cfg = FLOW_AURA[rarity];
     const glowSize = Math.round(size * 1.18);
     const spin = useRef(new Animated.Value(0)).current;
-    const [appActive, setAppActive] = useState(isAppCurrentlyActive);
+    const [appActive, setAppActive] = useState(() => isAppActive());
 
     useEffect(() => {
       if (!animate) return;

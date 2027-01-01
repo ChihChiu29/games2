@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AppState, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { AppDialog } from '../components/AppDialog';
 import { t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import { COLORS, styles } from '../theme';
+import { onAppResume } from '../utils/appLifecycle';
 import type { PawPartyState } from '../types';
 
 export const PERMISSION_SETUP_DIALOG_ID = 'permission_setup';
@@ -199,14 +200,12 @@ export function PermissionSetupDialog({
     if (!initialChecklist) {
       refresh().catch(() => {});
     }
-    const sub = AppState?.addEventListener?.('change', next => {
-      if (next === 'active') {
-        refresh().catch(() => {});
-        PawPartyBridge.syncSteps();
-      }
+    const unsubResume = onAppResume(() => {
+      refresh().catch(() => {});
+      PawPartyBridge.syncSteps();
     });
     return () => {
-      sub?.remove?.();
+      unsubResume();
     };
   }, [initialChecklist, refresh]);
 

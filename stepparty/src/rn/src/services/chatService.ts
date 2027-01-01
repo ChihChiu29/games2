@@ -1,6 +1,7 @@
 import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { BulletinComment, BulletinPost, PawPartyState, PostcardData } from '../types';
+import { normalizeRoomId } from '../utils/domain';
 import { ConnectivityService, probeReachability } from './connectivityService';
 import { readLocalFileAsBase64 } from './postcardService';
 
@@ -13,10 +14,6 @@ const PLAYER_TTL_MS = 180 * 86_400_000;
 
 /** Re-exported from unified `ConnectivityService` for backwards compatibility. */
 export const isNetworkReachable = probeReachability;
-
-function normalizeRoomId(raw: string): string {
-  return raw.trim().toUpperCase().replace(/[/\\]/g, '').slice(0, 32);
-}
 
 // Per-post promise queue so rapid taps on reactions/replies execute sequentially in order
 const postQueues = new Map<string, Promise<unknown>>();

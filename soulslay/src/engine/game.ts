@@ -646,12 +646,12 @@ function openTreasureNode(
   }
   state.rngState = rng.getState();
   const cardChoiceCount = getCardRewardChoiceCount(state, registry);
-  // One-time Treasure Chests grant permanent +5 Max HP and a generous scaling Soul hoard alongside their Relic + Card!
-  state.bonusMaxHp = (state.bonusMaxHp ?? 0) + 5;
-  state.maxHp += 5;
-  state.hp = Math.min(state.maxHp, state.hp + 5);
+  // One-time Treasure Chests grant permanent +10 Max HP and a generous 5x-level Soul hoard alongside their Relic + Card!
+  state.bonusMaxHp = (state.bonusMaxHp ?? 0) + 10;
+  state.maxHp += 10;
+  state.hp = Math.min(state.maxHp, state.hp + 10);
   const chestLevelCost = getAttributeLevelUpCost(state.level, 'vitality', state.attributes.vitality);
-  const chestSouls = Math.max(250, Math.round((chestLevelCost * 3) / 10) * 10);
+  const chestSouls = Math.max(350, Math.round((chestLevelCost * 5) / 10) * 10);
   state.reward = {
     sourceNodeId: node.id,
     soulsGained: chestSouls,
@@ -666,7 +666,7 @@ function openTreasureNode(
   state.souls += chestSouls;
   state.stats.soulsEarned += chestSouls;
   if (!state.toast) {
-    state.toast = `Treasure Vault opened! (+5 Max HP & +${chestSouls} Souls)`;
+    state.toast = `Treasure Vault opened! (+10 Max HP & +${chestSouls} Souls)`;
   }
   state.screen = 'reward';
   return state;
@@ -1378,21 +1378,34 @@ export function finishReward(prevState: GameState): GameState {
   return state;
 }
 
-function getShopItemBasePrice(item: ShopItem, registry: ContentRegistry): number | null {
+export function getShopRegionPriceMultiplier(areaIndex: number): number {
+  const clamped = Math.max(0, Math.min(5, areaIndex));
+  return 1 + clamped * 0.35;
+}
+
+function getShopItemBasePrice(
+  item: ShopItem,
+  registry: ContentRegistry,
+  areaIndex = 0,
+): number | null {
+  const mult = getShopRegionPriceMultiplier(areaIndex);
   if (item.kind === 'card') {
     const c = registry.cards[item.defId];
     if (!c) return null;
-    return c.rarity === 'rare' ? 140 : c.rarity === 'uncommon' ? 95 : 65;
+    const base = c.rarity === 'rare' ? 140 : c.rarity === 'uncommon' ? 95 : 65;
+    return Math.round((base * mult) / 5) * 5;
   }
   const r = registry.relics[item.defId];
   if (!r) return null;
-  return r.rarity === 'rare' ? 210 : 145;
+  const base = r.rarity === 'rare' ? 210 : 145;
+  return Math.round((base * mult) / 5) * 5;
 }
 
 function syncShopDiscounts(shop: ShopState, state: GameState, registry: ContentRegistry): void {
+  const areaIndex = state.map.nodes[shop.nodeId]?.areaIndex ?? 0;
   for (const item of shop.items) {
     if (item.sold) continue;
-    const basePrice = getShopItemBasePrice(item, registry);
+    const basePrice = getShopItemBasePrice(item, registry, areaIndex);
     if (basePrice !== null) {
       item.price = applyShopDiscount(basePrice, state, registry);
     }
@@ -1413,6 +1426,8 @@ function openShop(state: GameState, nodeId: string, registry: ContentRegistry): 
     state.screen = 'shop';
     return state;
   }
+  const areaIndex = state.map.nodes[nodeId]?.areaIndex ?? 0;
+  const regionMult = getShopRegionPriceMultiplier(areaIndex);
   const rng = new SeededRng(state.rngState ^ 0x7777);
   const buyableCards = Object.values(registry.cards).filter((c) =>
     isCardInClassPool(state.classId, c),
@@ -1430,8 +1445,18 @@ function openShop(state: GameState, nodeId: string, registry: ContentRegistry): 
   const colorlessCards = buyableCards.filter((c) => c.archetype === 'colorless');
 
   const items: ShopItem[] = [];
+  // Regions III-VI merchants curate higher-tier Uncommon/Rare class cards
+  let pickedClassCards: typeof classCards;
+  if (areaIndex >= 2) {
+    const highTierClass = classCards.filter((c) => c.rarity === 'rare' || c.rarity === 'uncommon');
+    const firstTwo = rng.shuffle(highTierClass).slice(0, 2);
+    const remainingClass = classCards.filter((c) => !firstTwo.some((x) => x.id === c.id));
+    pickedClassCards = [...firstTwo, ...rng.shuffle(remainingClass).slice(0, 3 - firstTwo.length)];
+  } else {
+    pickedClassCards = rng.shuffle(classCards).slice(0, 3);
+  }
   const pickedCards = [
-    ...rng.shuffle(classCards).slice(0, 3),
+    ...pickedClassCards,
     ...rng.shuffle(colorlessCards).slice(0, 1),
   ];
   while (pickedCards.length < 4 && buyableCards.length > pickedCards.length) {
@@ -1439,13 +1464,25 @@ function openShop(state: GameState, nodeId: string, registry: ContentRegistry): 
     if (!pickedCards.some((c) => c.id === fallback.id)) pickedCards.push(fallback);
   }
   for (const c of pickedCards) {
-    const basePrice = c.rarity === 'rare' ? 140 : c.rarity === 'uncommon' ? 95 : 65;
+    const rawBase = c.rarity === 'rare' ? 140 : c.rarity === 'uncommon' ? 95 : 65;
+    const basePrice = Math.round((rawBase * regionMult) / 5) * 5;
     const price = applyShopDiscount(basePrice, state, registry);
     items.push({ id: `shop_c_${c.id}`, kind: 'card', defId: c.id, price, sold: false });
   }
-  const pickedRelics = rng.shuffle(buyableRelics).slice(0, 2);
+  // Regions IV-VI merchants carry 3 Relics (with at least 1 guaranteed Rare Relic)
+  const relicCount = areaIndex >= 3 ? 3 : 2;
+  let pickedRelics: typeof buyableRelics;
+  if (areaIndex >= 3) {
+    const rareRelics = buyableRelics.filter((r) => r.rarity === 'rare');
+    const guaranteedRare = rareRelics.length > 0 ? [rng.pick(rareRelics)] : [];
+    const restPool = buyableRelics.filter((r) => !guaranteedRare.some((x) => x.id === r.id));
+    pickedRelics = [...guaranteedRare, ...rng.shuffle(restPool).slice(0, relicCount - guaranteedRare.length)];
+  } else {
+    pickedRelics = rng.shuffle(buyableRelics).slice(0, relicCount);
+  }
   for (const r of pickedRelics) {
-    const basePrice = r.rarity === 'rare' ? 210 : 145;
+    const rawBase = r.rarity === 'rare' ? 210 : 145;
+    const basePrice = Math.round((rawBase * regionMult) / 5) * 5;
     const price = applyShopDiscount(basePrice, state, registry);
     items.push({ id: `shop_r_${r.id}`, kind: 'relic', defId: r.id, price, sold: false });
   }
@@ -1608,11 +1645,11 @@ export function chooseEventOption(
         const name = registry.cards[chosen.defId]?.name ?? chosen.defId;
         state.event.outcomeText = `A pale flame tempered your ${name} (+${chosen.upgrades})!`;
       } else {
-        state.bonusMaxHp = (state.bonusMaxHp ?? 0) + 6;
-        state.maxHp += 6;
-        state.hp = Math.min(state.maxHp, state.hp + 6);
-        details.hpDelta = 6;
-        state.event.outcomeText = 'Your deck is already forged; the pale flame permanently grants +6 Max HP instead!';
+        state.bonusMaxHp = (state.bonusMaxHp ?? 0) + 12;
+        state.maxHp += 12;
+        state.hp = Math.min(state.maxHp, state.hp + 12);
+        details.hpDelta = 12;
+        state.event.outcomeText = 'Your deck is already forged; the pale flame permanently grants +12 Max HP instead!';
       }
       break;
     }

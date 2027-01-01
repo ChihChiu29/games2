@@ -38,6 +38,18 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.75 (Progression Audit Round 2: Monotonic Boss/Minion Soul Scaling, Buffed Vaults & Region-Scaled Shops)
+- **Monotonic Level-Scaled Combat Soul Payouts (`combat.ts`, `progression_overhaul.test.ts`):**
+  - Added `getCombatSoulScale` so every combat encounter scales cleanly with the player's current +1 level Soul requirement and stays strictly ordered in every region: **Minion (`0.45×–0.85×`) < Dense Elite (`1.80×–3.05×`) < Soul-Bounty Elite (`2.5×–5.0×`) < Optional Boss (`3.5×–6.5×`) < Gatekeeper Boss (`4.5×–9.0×`) < Final Boss (`12.0×`)**.
+  - Eliminated the late-game Boss Soul collapse where Regions III–VI Bosses previously paid `0.35×–0.6×` of a single level (5×–12× less than a nearby respawnable Bounty Elite).
+- **Treasure Vaults, Event Fallbacks & Relic Dismantle (`game.ts`, `relics.ts`):**
+  - Buffed one-time **Treasure Vaults** from `+5 Max HP` + `3×` Souls → **`+10 permanent Max HP`** + **`5×` current level-up Souls** (min `350`) so one-time vaults outshine repeatable Elites.
+  - Buffed `upgrade_random_card` fully-forged fallback from `+6` → **`+12 permanent Max HP`** (matching `heal_full` shrine events).
+  - Buffed **Relic Dismantle** (`getRelicDismantleSouls`) from `0.65×` → **`1.0×` current level-up Souls per copy** (min `65`).
+- **Region-Scaled Merchant Economy & Late-Game Stock (`game.ts`):**
+  - Scaled Merchant base prices gently by region (`1.0×` Region I → `2.75×` Region VI via `getShopRegionPriceMultiplier`) so late-game shops remain meaningful alongside scaled Soul income.
+  - Upgraded late-region Merchant inventory: Regions III–VI curate at least 2 Uncommon/Rare class cards, and Regions IV–VI stock **3 Relics** (up from 2) with at least **1 guaranteed Rare Relic**.
+
 ### Content v4.2.74 (Progression Overhaul: Generous Heal/Soul Rewards & Respawnable Soul-Bounty Elites)
 - **Bonfire-Aware Healing, Max-HP & Soul Relic Overhaul (`relics.ts`, `data/relics.ts`, `combat.ts`, `game.ts`):**
   - Replaced trivial flat-HP healing relics with immediate combat power + percentage-scaled sustain: **Ember Heart** (`+6 Block` start + `15% Max HP` min 12–48 heal), **Charred Heart** (`+2 Strength` start + `30% Max HP` min 24–78 heal), **Blood Vial** (`10–40` HP + `10–40` Block at combat start, always grants Block at full HP), **Traveler's Ration** (`35% Max HP` min 25–85 heal + `+12 Block` next combat when ≤50% HP), **Innkeeper's Chit** (`+4–15` permanent Max HP + `25% Max HP` heal on Merchant purchases), **Undying Plume** (`floor(deck/5)×3–14` Block at start + HP heal at end), **Pantograph** (triggers on **both Bosses & Elites**: `+35–125` HP, `+18 Block`, `+2 Strength`), and **Raven-Beak Urn** (`5–22` HP + Block per Power played).

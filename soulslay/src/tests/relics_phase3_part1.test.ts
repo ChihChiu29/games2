@@ -142,7 +142,7 @@ describe('Ceramic Fish Relic (`ceramic_fish`)', () => {
     const chestMaxHpBefore = chestRun.maxHp;
     const treasureNode = findNodeByType(chestRun, 'treasure');
     chestRun = interactWithNodeAction(chestRun, treasureNode.id, reg);
-    expect(chestRun.maxHp).toBe(chestMaxHpBefore + 2 + 5); // +2 Porcelain Carp from Cursed Key curse + 5 Treasure Chest Max HP
+    expect(chestRun.maxHp).toBe(chestMaxHpBefore + 2 + 10); // +2 Porcelain Carp from Cursed Key curse + 10 Treasure Chest Max HP
 
     let evRun = createNewRun('ironclad', 5022, reg, 0, 'dev');
     evRun.relics = [{ defId: 'ceramic_fish', copies: 1, equipped: true }];

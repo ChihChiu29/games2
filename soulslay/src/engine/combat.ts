@@ -2613,6 +2613,36 @@ function applyDamageToPlayer(
   return dmg;
 }
 
+const OPTIONAL_BOSS_SOUL_SCALES = [3.5, 4.0, 4.5, 5.0, 6.0, 6.5] as const;
+const GATE_BOSS_SOUL_SCALES = [4.5, 5.0, 6.0, 7.0, 8.0, 9.0] as const;
+
+/**
+ * Computes the level-scaled Soul payout multiplier (in multiples of current +1 level cost)
+ * for any combat node so rewards stay monotonically ordered in every region:
+ * Minion < Dense Elite < Soul-Bounty Elite < Optional Boss < Gatekeeper Boss < Final Boss.
+ */
+export function getCombatSoulScale(
+  nodeId: string,
+  areaIndex: number,
+  isBoss: boolean,
+  isElite: boolean,
+  nodeSoulBountyScale?: number,
+): number {
+  const clamped = Math.max(0, Math.min(5, areaIndex));
+  if (isBoss) {
+    if (nodeId === 'gl_corrupt_heart') return 12.0;
+    if (GATE_BOSS_UNLOCK_LABELS[nodeId]) return GATE_BOSS_SOUL_SCALES[clamped];
+    return OPTIONAL_BOSS_SOUL_SCALES[clamped];
+  }
+  if (nodeSoulBountyScale && nodeSoulBountyScale > 0) {
+    return nodeSoulBountyScale;
+  }
+  if (isElite) {
+    return Number((1.8 + clamped * 0.25).toFixed(2));
+  }
+  return Number((0.45 + clamped * 0.08).toFixed(2));
+}
+
 function checkCombatEnd(
   state: GameState,
   combat: CombatState,
@@ -2669,13 +2699,21 @@ function checkCombatEnd(
 
     const node = state.map.nodes[combat.nodeId];
     const alreadyCleared = Boolean(node?.cleared);
+    const areaIndex = Math.max(0, Math.min(5, node?.areaIndex ?? 0));
     const ngMult = 1 + state.ngPlus * 0.4;
     const luckMult = computeSoulsMultiplier(state.attributes);
     const rawEnemySouls = combat.enemies.reduce((acc, e) => acc + e.soulsReward, 0);
-    const baseSouls =
-      node?.soulBountyScale && node.soulBountyScale > 0
-        ? Math.max(rawEnemySouls, computeLevelScaledSouls(state, node.soulBountyScale, rawEnemySouls))
-        : rawEnemySouls;
+    const soulScale = getCombatSoulScale(
+      combat.nodeId,
+      areaIndex,
+      combat.isBoss,
+      combat.isElite,
+      node?.soulBountyScale,
+    );
+    const baseSouls = Math.max(
+      rawEnemySouls,
+      computeLevelScaledSouls(state, soulScale, rawEnemySouls),
+    );
     const soulsGained = Math.round(baseSouls * ngMult * luckMult);
     state.souls += soulsGained;
     state.stats.soulsEarned += soulsGained;

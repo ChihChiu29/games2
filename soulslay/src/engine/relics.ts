@@ -838,7 +838,7 @@ export function getRelicDismantleSouls(
   state: Pick<GameState, 'level' | 'attributes'>,
   copies: number,
 ): number {
-  const perCopy = state.level <= 1 ? 45 : computeLevelScaledSouls(state, 0.65, 45);
+  const perCopy = state.level <= 1 ? 65 : computeLevelScaledSouls(state, 1.0, 65);
   return perCopy * Math.max(1, copies);
 }
 

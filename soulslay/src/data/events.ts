@@ -8,7 +8,7 @@ export const EVENTS: Record<string, EventDef> = {
     glyph: '🕯',
     options: [
       { id: 'blood_for_souls', label: 'Offer Blood (-20% HP)', description: 'Lose 20% HP, gain 10× current level-up Souls.', effectKind: 'gain_souls_lose_hp', value: 650 },
-      { id: 'temper_blade', label: 'Temper a Card', description: 'Upgrade a random card in your deck for free.', effectKind: 'upgrade_random_card' },
+      { id: 'temper_blade', label: 'Temper a Card', description: 'Choose a card in your deck to Upgrade for free.', effectKind: 'upgrade_random_card' },
       { id: 'pray_focus', label: 'Meditate on Insight', description: 'Permanently gain +1 Insight.', effectKind: 'gain_attribute_point', attribute: 'insight' },
     ],
   },
@@ -30,7 +30,7 @@ export const EVENTS: Record<string, EventDef> = {
     glyph: '🐋',
     options: [
       { id: 'neow_vit', label: 'Embrace Vitality', description: 'Permanently gain +1 Vitality (+Max HP).', effectKind: 'gain_attribute_point', attribute: 'vitality' },
-      { id: 'neow_upg', label: 'Sharpen Memory', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
+      { id: 'neow_upg', label: 'Sharpen Memory', description: 'Choose a card in your deck to Upgrade.', effectKind: 'upgrade_random_card' },
       { id: 'neow_souls', label: 'Claim Drowned Souls', description: 'Lose 20% HP, gain 10× current level-up Souls.', effectKind: 'gain_souls_lose_hp', value: 650 },
     ],
   },
@@ -40,7 +40,7 @@ export const EVENTS: Record<string, EventDef> = {
     description: 'Three carved faces shift along a damp corridor, offering to reshape your deck or body.',
     glyph: '🗿',
     options: [
-      { id: 'grow', label: 'Grow (Upgrade)', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
+      { id: 'grow', label: 'Grow (Upgrade)', description: 'Choose a card in your deck to Upgrade.', effectKind: 'upgrade_random_card' },
       { id: 'fortify', label: 'Harden (+1 Endurance)', description: 'Permanently gain +1 Endurance.', effectKind: 'gain_attribute_point', attribute: 'endurance' },
       { id: 'leave', label: 'Pass Silently', description: 'Leave the faces behind.', effectKind: 'leave' },
     ],
@@ -62,7 +62,7 @@ export const EVENTS: Record<string, EventDef> = {
     description: 'A blinding shaft of warm ember light pierces the vault ceiling, beckoning you inside.',
     glyph: '☀',
     options: [
-      { id: 'enter_light', label: 'Step Into the Light', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
+      { id: 'enter_light', label: 'Step Into the Light', description: 'Choose a card in your deck to Upgrade.', effectKind: 'upgrade_random_card' },
       { id: 'bask_heal', label: 'Bask in Warmth', description: 'Restore your HP to full and gain +12 Max HP.', effectKind: 'heal_full' },
       { id: 'leave', label: 'Shield Your Eyes', description: 'Move on without entering.', effectKind: 'leave' },
     ],
@@ -130,7 +130,7 @@ export const EVENTS: Record<string, EventDef> = {
     options: [
       { id: 'study_focus', label: 'Meditate on Focus', description: 'Permanently gain +1 Focus.', effectKind: 'gain_attribute_point', attribute: 'focus' },
       { id: 'sleep', label: 'Rest Among the Stacks', description: 'Restore your HP to full and gain +12 Max HP.', effectKind: 'heal_full' },
-      { id: 'upgrade', label: 'Annotate a Technique', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
+      { id: 'upgrade', label: 'Annotate a Technique', description: 'Choose a card in your deck to Upgrade.', effectKind: 'upgrade_random_card' },
     ],
   },
   vampires_coven: {
@@ -150,7 +150,7 @@ export const EVENTS: Record<string, EventDef> = {
     description: 'Your thoughts echo across the sanctum walls, crystallizing into vivid power.',
     glyph: '🌸',
     options: [
-      { id: 'i_am_awake', label: 'Awaken the Past', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
+      { id: 'i_am_awake', label: 'Awaken the Past', description: 'Choose a card in your deck to Upgrade.', effectKind: 'upgrade_random_card' },
       { id: 'i_am_rich', label: 'Claim the Hoard (-20% HP)', description: 'Lose 20% HP, gain 10× current level-up Souls.', effectKind: 'gain_souls_lose_hp', value: 650 },
       { id: 'i_am_healthy', label: 'Mend the Flesh', description: 'Restore your HP to full and gain +12 Max HP.', effectKind: 'heal_full' },
     ],
@@ -172,7 +172,7 @@ export const EVENTS: Record<string, EventDef> = {
     description: 'The corridors twist impossibly inward. Faint whispers urge you to press onward.',
     glyph: '🌀',
     options: [
-      { id: 'embrace_madness', label: 'Embrace the Echo', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
+      { id: 'embrace_madness', label: 'Embrace the Echo', description: 'Choose a card in your deck to Upgrade.', effectKind: 'upgrade_random_card' },
       { id: 'retrace', label: 'Catch Your Breath', description: 'Restore your HP to full and gain +12 Max HP.', effectKind: 'heal_full' },
       { id: 'leave', label: 'Press Through', description: 'Continue down the hall.', effectKind: 'leave' },
     ],
@@ -194,7 +194,7 @@ export const EVENTS: Record<string, EventDef> = {
     description: 'A translucent knight kneels beside cold ashes, silently sharpening a notched blade.',
     glyph: '👻',
     options: [
-      { id: 'spar', label: 'Spar With the Phantom', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
+      { id: 'spar', label: 'Spar With the Phantom', description: 'Choose a card in your deck to Upgrade.', effectKind: 'upgrade_random_card' },
       { id: 'share_ember', label: 'Share an Ember', description: 'Permanently gain +1 Vitality.', effectKind: 'gain_attribute_point', attribute: 'vitality' },
       { id: 'leave', label: 'Bow and Depart', description: 'Leave the phantom in peace.', effectKind: 'leave' },
     ],
@@ -218,7 +218,7 @@ export const EVENTS: Record<string, EventDef> = {
     options: [
       { id: 'align_stars', label: 'Align the Spheres', description: 'Permanently gain +1 Endurance.', effectKind: 'gain_attribute_point', attribute: 'endurance' },
       { id: 'harvest_stardust', label: 'Harvest Stardust (-20% HP)', description: 'Lose 20% HP, gain 10× current level-up Souls.', effectKind: 'gain_souls_lose_hp', value: 650 },
-      { id: 'upgrade_card', label: 'Infuse a Card', description: 'Upgrade a random card in your deck.', effectKind: 'upgrade_random_card' },
+      { id: 'upgrade_card', label: 'Infuse a Card', description: 'Choose a card in your deck to Upgrade.', effectKind: 'upgrade_random_card' },
     ],
   },
 };

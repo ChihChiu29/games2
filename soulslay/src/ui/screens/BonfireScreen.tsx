@@ -12,6 +12,7 @@ import { canUpgradeCard } from '../../engine/cards';
 import { getCardUpgradeCost, getPurifyCost } from '../../engine/game';
 import {
   formatRelicDescription,
+  getBottledCardDisplayName,
   getCopiesForNextLevel,
   getEquippedRelics,
   getRelicDismantleSouls,
@@ -442,7 +443,9 @@ export function BonfireScreen({
                   const nextCopies = getCopiesForNextLevel(inst.copies);
                   const curVal = getRelicValue(def, inst.copies);
                   const nextVal = lvl < 5 ? def.valuesByLevel[lvl] : null;
-                  const desc = formatRelicDescription(def, inst.copies, state);
+                  const bottledName = getBottledCardDisplayName(inst, state, registry);
+                  const baseDesc = formatRelicDescription(def, inst.copies, state);
+                  const desc = bottledName ? `${baseDesc} (Sealed: ${bottledName})` : baseDesc;
                   const relicKeywords = getRelicKeywords(def, desc);
                   const hoverId = `bonfire-relic-${inst.defId}`;
                   return (

@@ -477,7 +477,7 @@ export const RELICS: Record<string, RelicDef> = {
     icon: '🔭',
     consumableOnPickup: true,
     descriptionTemplate:
-      'Upon pickup, Transform and Upgrade {val} random non-Curse cards in your deck.',
+      'Upon pickup, choose {val} non-Curse cards in your deck to Transform and Upgrade.',
     valuesByLevel: ASTROLABE_VALUES_BY_LEVEL,
     hook: 'onPickup',
     effectKind: 'pickup_transform_upgrade',
@@ -502,7 +502,7 @@ export const RELICS: Record<string, RelicDef> = {
     pool: 'boss',
     icon: '🕊️',
     consumableOnPickup: true,
-    descriptionTemplate: 'Upon pickup, remove up to {val} lowest-rarity cards from your deck.',
+    descriptionTemplate: 'Upon pickup, choose up to {val} cards to remove from your deck.',
     valuesByLevel: EMPTY_CAGE_VALUES_BY_LEVEL,
     hook: 'onPickup',
     effectKind: 'pickup_remove_cards',
@@ -541,7 +541,7 @@ export const RELICS: Record<string, RelicDef> = {
     icon: '🦷',
     consumableOnPickup: true,
     descriptionTemplate:
-      'Upon pickup, permanently empower 1 Starter card in your deck (+{val} Upgrades / Ancient boost).',
+      'Upon pickup, choose 1 Starter card in your deck to permanently empower (+{val} Upgrades / Ancient boost).',
     valuesByLevel: ARCHAIC_TOOTH_VALUES_BY_LEVEL,
     hook: 'onPickup',
     effectKind: 'pickup_empower_starter',

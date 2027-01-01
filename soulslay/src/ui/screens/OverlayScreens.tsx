@@ -3,7 +3,7 @@ import { ATTRIBUTE_META } from '../../engine/attributes';
 import { computeEventSoulReward } from '../../engine/game';
 import { formatRelicDescription, getRelicLevel } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
-import type { CardInstance, EventOptionDef, GameState } from '../../engine/types';
+import type { CardInstance, EventOptionDef, GameState, PendingDeckChoice } from '../../engine/types';
 import { BONFIRE_BG, getBiomeBg } from '../artMap';
 import { CardView } from '../components/CardView';
 import {
@@ -542,7 +542,7 @@ function buildEventOptionPreviewItems(
       kind: 'glossary',
       entry: {
         title: 'Temper a Card',
-        body: 'Permanently reinforces 1 random upgradable card in your deck for free.',
+        body: 'Choose a card in your deck to permanently Upgrade for free.',
         sigilKey: 'forge',
         accent: '#f2c14e',
       },
@@ -949,6 +949,134 @@ export function VictoryScreen({
         </div>
       }
     />
+  );
+}
+
+export function DeckChoiceModal({
+  state,
+  choice,
+  registry,
+  onConfirm,
+}: {
+  state: GameState;
+  choice: PendingDeckChoice;
+  registry: ContentRegistry;
+  onConfirm: (selectedUids: string[]) => void;
+}) {
+  const [selected, setSelected] = useState<string[]>([]);
+
+  useEffect(() => {
+    setSelected([]);
+  }, [choice.kind, choice.relicDefId, choice.title, choice.candidateUids.join(',')]);
+
+  const candidateSet = new Set(choice.candidateUids);
+  const candidates = state.deck.filter((c) => candidateSet.has(c.uid));
+
+  const toggleCard = (uid: string) => {
+    setSelected((prev) => {
+      if (prev.includes(uid)) {
+        return prev.filter((id) => id !== uid);
+      }
+      if (choice.maxSelect === 1) {
+        return [uid];
+      }
+      if (prev.length >= choice.maxSelect) {
+        return [...prev.slice(1), uid];
+      }
+      return [...prev, uid];
+    });
+  };
+
+  const canConfirm =
+    selected.length >= choice.minSelect && selected.length <= choice.maxSelect;
+  const isDestructive = choice.kind === 'remove_cards';
+
+  const confirmText = (() => {
+    const n = selected.length;
+    if (choice.allowZero && n === 0) return 'Skip';
+    if (n < choice.minSelect) {
+      const rem = choice.minSelect - n;
+      return `Pick ${rem} more`;
+    }
+    if (choice.maxSelect > 1) {
+      return `${choice.confirmLabel} (${n}/${choice.maxSelect})`;
+    }
+    return choice.confirmLabel;
+  })();
+
+  return (
+    <OverlayStage
+      onClose={() => {
+        if (choice.allowZero) onConfirm([]);
+      }}
+      maxWidth={980}
+      stageClassName="grimoire-spread-stage deck-choice-stage"
+      testId="deck-choice-modal"
+    >
+      <div className="deck-choice-header">
+        {choice.relicDefId && (
+          <RelicArtIcon
+            defId={choice.relicDefId}
+            size={54}
+            className="deck-choice-relic-icon"
+          />
+        )}
+        <div className="forge-ritual-heading deck-choice-title">
+          {choice.title}
+        </div>
+        <div className="hearth-whisper deck-choice-subtitle">
+          {choice.subtitle}
+        </div>
+      </div>
+
+      <div className="grimoire-spread-cards deck-choice-cards">
+        {candidates.length === 0 ? (
+          <div className="grimoire-empty-whisper">No eligible cards in your deck.</div>
+        ) : (
+          <div className="cards-grid deck-choice-grid">
+            {candidates.map((card) => {
+              const def = registry.cards[card.defId];
+              if (!def) return null;
+              const isPicked = selected.includes(card.uid);
+              return (
+                <div
+                  key={card.uid}
+                  className={`deck-choice-card-slot ${isPicked ? 'picked' : ''} ${
+                    isDestructive ? 'kind-exhaust' : ''
+                  }`}
+                  data-testid={`deck-choice-card-${card.uid}`}
+                  onDoubleClick={() => {
+                    if (choice.maxSelect === 1 && choice.minSelect <= 1) {
+                      onConfirm([card.uid]);
+                    }
+                  }}
+                >
+                  <CardView
+                    card={card}
+                    def={def}
+                    playable={true}
+                    selected={isPicked}
+                    onClick={() => toggleCard(card.uid)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="forge-ritual-actions deck-choice-actions">
+        <RitualButton
+          variant={isDestructive && selected.length > 0 ? 'crimson' : 'gold'}
+          flanked={true}
+          disabled={!canConfirm}
+          onClick={() => onConfirm(selected)}
+          testId="btn-deck-choice-confirm"
+        >
+          {confirmText}
+        </RitualButton>
+      </div>
+    </OverlayStage>
   );
 }
 

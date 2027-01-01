@@ -38,6 +38,16 @@ cd soulslay
 
 ## Changelog
 
+### Content v4.2.76 (Interactive Deck-Choice UI for All Relics & Events)
+- **Single-Owner Pending Deck Choice System (`types.ts`, `relics.ts`, `game.ts`):**
+  - Added `PendingDeckChoice` / `pendingDeckChoiceQueue` and `resolveDeckChoiceAction` so every relic or event that asks the player to choose cards from their deck opens an interactive picker instead of silently auto-picking.
+  - Audited and wired **6 relics**: **Sealed Ember** (`bottled_flame`), **Sealed Spark** (`bottled_lightning`), **Sealed Gale** (`bottled_tornado`), **Broken Birdcage** (`empty_cage`, choose 0–2 cards to remove), **Astrolabe** (`astrolabe`, choose 3 non-Curse cards to Transform & Upgrade), and **Fossil Fang** (`archaic_tooth`, choose 1 Starter card to empower), across all acquisition paths (Reward, Shop, Event, Roadside Prop).
+  - Audited and wired **9 `upgrade_random_card` events** (`ashen_shrine`, `neows_whisper`, `living_wall`, `shining_light`, `the_library`, `mind_bloom`, `winding_halls`, `bonfire_phantom`, `astral_orrery`) so players choose which card to upgrade (retaining the `+12 Max HP` fallback when no upgradeable cards exist).
+- **Root `DeckChoiceModal` & Tooltip Polish (`OverlayScreens.tsx`, `App.tsx`, `TopHud.tsx`, `BonfireScreen.tsx`, `styles.css`):**
+  - Added root `DeckChoiceModal` with single-select, multi-select (`1/2`, `2/2`, `3/3`), optional `Skip`, double-click confirm, and compact mobile-landscape (`844×390`) layout.
+  - Appended `(Sealed: <CardName>)` to bottled relic tooltips in the Top HUD and Bonfire Reliquary.
+  - Added `src/tests/deck_choice.test.ts` (5 unit tests covering all 6 relics, event upgrade, combat opening hand, and save/load round-trip).
+
 ### Content v4.2.75 (Progression Audit Round 2: Monotonic Boss/Minion Soul Scaling, Buffed Vaults & Region-Scaled Shops)
 - **Monotonic Level-Scaled Combat Soul Payouts (`combat.ts`, `progression_overhaul.test.ts`):**
   - Added `getCombatSoulScale` so every combat encounter scales cleanly with the player's current +1 level Soul requirement and stays strictly ordered in every region: **Minion (`0.45×–0.85×`) < Dense Elite (`1.80×–3.05×`) < Soul-Bounty Elite (`2.5×–5.0×`) < Optional Boss (`3.5×–6.5×`) < Gatekeeper Boss (`4.5×–9.0×`) < Final Boss (`12.0×`)**.

@@ -1,4 +1,4 @@
-import { formatRelicDescription, getCopiesForNextLevel, getEquippedRelics, getRelicLevel } from '../../engine/relics';
+import { formatRelicDescription, getBottledCardDisplayName, getCopiesForNextLevel, getEquippedRelics, getRelicLevel } from '../../engine/relics';
 import type { ContentRegistry } from '../../engine/registry';
 import type { GameState } from '../../engine/types';
 import { getHeroArt, getHeroPortraitFocus } from '../artMap';
@@ -179,7 +179,9 @@ export function TopHud({
               ? `Level ${lvl} (${nextCopies - r.copies} more to next level)`
               : `Level ${lvl} (Max)`;
           const isProc = procRelicId === r.defId;
-          const desc = formatRelicDescription(def, r.copies, state);
+          const bottledName = getBottledCardDisplayName(r, state, registry);
+          const baseDesc = formatRelicDescription(def, r.copies, state);
+          const desc = bottledName ? `${baseDesc} (Sealed: ${bottledName})` : baseDesc;
           const relicKeywords = getRelicKeywords(def, desc);
           const relicEntry: GlossaryEntry = {
             title: `${def.name} — ${levelNote}`,

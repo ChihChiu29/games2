@@ -878,6 +878,29 @@ export interface FogCircle {
   r: number;
 }
 
+export type PendingDeckChoiceKind =
+  | 'bottle_card'
+  | 'remove_cards'
+  | 'transform_upgrade_cards'
+  | 'empower_starter_card'
+  | 'event_upgrade_card';
+
+export interface PendingDeckChoice {
+  kind: PendingDeckChoiceKind;
+  title: string;
+  subtitle: string;
+  confirmLabel: string;
+  /** Optional relic ID for art badge and bottling target. */
+  relicDefId?: string;
+  /** Eligible card UIDs in `state.deck`. */
+  candidateUids: string[];
+  minSelect: number;
+  maxSelect: number;
+  allowZero?: boolean;
+  /** Optional event context when triggered from an Event option. */
+  eventContext?: { nodeId: string; eventId: string; optionId: string };
+}
+
 export interface GameState {
   saveVersion: number;
   gameMode: GameMode;
@@ -917,5 +940,7 @@ export interface GameState {
   shop: ShopState | null;
   shopsByNodeId?: Record<string, ShopState>;
   event: EventState | null;
+  pendingDeckChoice?: PendingDeckChoice | null;
+  pendingDeckChoiceQueue?: PendingDeckChoice[];
   toast: string | null;
 }

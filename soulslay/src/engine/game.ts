@@ -17,6 +17,8 @@ import {
   applyShopDiscount,
   bottleRelicCard,
   dismantleRelic,
+  empowerStarterCardByUid,
+  enqueuePendingDeckChoice,
   getCardRewardChoiceCount,
   getCeramicFishSouls,
   getEquippedRelics,
@@ -24,7 +26,9 @@ import {
   getRegalPillowBlock,
   getRelicValue,
   getSmilingMaskPurifyCost,
+  removeDeckCardUids,
   toggleEquipRelic,
+  transformDeckCardUids,
 } from './relics';
 import type { ContentRegistry } from './registry';
 import { SeededRng } from './rng';
@@ -337,7 +341,9 @@ export function interactWithRoadsidePropAction(
     if (pool.length > 0) {
       const rel = rng.pick(pool);
       state.rngState = rng.getState();
-      const res = addRelicToState(state, rel.id, rel, resolvedRegistry);
+      const res = addRelicToState(state, rel.id, rel, resolvedRegistry, {
+        interactiveChoice: true,
+      });
       rng = new SeededRng(state.rngState);
       rewardLabel = res.merged
         ? `Merged ${rel.name} (Lv.${res.oldLevel}→${res.newLevel})`
@@ -1179,6 +1185,106 @@ export function bottleRelicCardAction(
   return state;
 }
 
+export function resolveDeckChoiceAction(
+  prevState: GameState,
+  selectedUids: string[],
+  registry: ContentRegistry,
+): GameState {
+  const state = cloneState(prevState);
+  const choice = state.pendingDeckChoice;
+  if (!choice) return state;
+
+  const allowed = new Set(choice.candidateUids);
+  const picked = Array.from(new Set(selectedUids)).filter((uid) => allowed.has(uid));
+
+  if (picked.length < choice.minSelect || picked.length > choice.maxSelect) {
+    return prevState;
+  }
+
+  switch (choice.kind) {
+    case 'bottle_card': {
+      const targetUid = picked[0];
+      if (choice.relicDefId && targetUid) {
+        const res = bottleRelicCard(state, choice.relicDefId, targetUid, registry);
+        if (!res.ok) {
+          state.toast = res.reason ?? 'Could not seal that card.';
+          return state;
+        }
+        const card = state.deck.find((c) => c.uid === targetUid);
+        const cardName = card ? (registry.cards[card.defId]?.name ?? card.defId) : 'Card';
+        const suffix = card && card.upgrades > 0 ? `+${card.upgrades > 1 ? card.upgrades : ''}` : '';
+        state.toast = `${choice.title}: Sealed ${cardName}${suffix} — starts every combat in your hand!`;
+      }
+      break;
+    }
+    case 'remove_cards': {
+      const removed = removeDeckCardUids(state, picked);
+      if (removed.length > 0) {
+        const names = removed
+          .map((c) => registry.cards[c.defId]?.name ?? c.defId)
+          .join(', ');
+        state.toast = `${choice.title}: Removed ${names} from your deck.`;
+      } else {
+        state.toast = `${choice.title}: Kept all cards.`;
+      }
+      break;
+    }
+    case 'transform_upgrade_cards': {
+      const created = transformDeckCardUids(state, picked, registry, true);
+      if (created.length > 0) {
+        const names = created
+          .map((c) => {
+            const base = registry.cards[c.defId]?.name ?? c.defId;
+            return c.upgrades > 0 ? `${base}+` : base;
+          })
+          .join(', ');
+        state.toast = `${choice.title}: Transformed into ${names}!`;
+      }
+      break;
+    }
+    case 'empower_starter_card': {
+      const targetUid = picked[0];
+      const empowered = targetUid ? empowerStarterCardByUid(state, targetUid, registry) : null;
+      if (empowered) {
+        const name = registry.cards[empowered.defId]?.name ?? empowered.defId;
+        state.toast = `${choice.title}: Permanently empowered ${name} (+${empowered.upgrades})!`;
+      }
+      break;
+    }
+    case 'event_upgrade_card': {
+      const targetUid = picked[0];
+      const card = targetUid ? state.deck.find((c) => c.uid === targetUid) : undefined;
+      if (card) {
+        const cardDef = registry.cards[card.defId];
+        if (cardDef && canUpgradeCard(card, cardDef)) {
+          card.upgrades += 1;
+        }
+        const name = cardDef?.name ?? card.defId;
+        if (state.event && (!choice.eventContext || state.event.nodeId === choice.eventContext.nodeId)) {
+          state.event.outcomeDetails = {
+            ...(state.event.outcomeDetails ?? {}),
+            upgradedCardUid: card.uid,
+          };
+          state.event.outcomeText = `A pale flame tempered your ${name} (+${card.upgrades})!`;
+          state.event.resolved = true;
+          const node = state.map.nodes[state.event.nodeId];
+          if (node) {
+            node.cleared = true;
+            node.active = false;
+          }
+        }
+        state.toast = `Tempered ${name} (+${card.upgrades})!`;
+      }
+      break;
+    }
+  }
+
+  const queue = Array.isArray(state.pendingDeckChoiceQueue) ? [...state.pendingDeckChoiceQueue] : [];
+  state.pendingDeckChoice = queue.length > 0 ? queue.shift()! : null;
+  state.pendingDeckChoiceQueue = queue;
+  return state;
+}
+
 export function playCardAction(
   prevState: GameState,
   cardUid: string,
@@ -1332,7 +1438,9 @@ export function claimRelicReward(
     if (state.reward.relicClaimed || !state.reward.relicDropId) return state;
     const def = registry.relics[state.reward.relicDropId];
     if (!def) return state;
-    const res = addRelicToState(state, state.reward.relicDropId, def, registry);
+    const res = addRelicToState(state, state.reward.relicDropId, def, registry, {
+      interactiveChoice: true,
+    });
     state.reward.relicClaimed = true;
     state.reward.relicMergeInfo = {
       merged: res.merged,
@@ -1348,7 +1456,9 @@ export function claimRelicReward(
     if (!extraEntry || extraEntry.relicClaimed || !extraEntry.relicDropId) return state;
     const def = registry.relics[extraEntry.relicDropId];
     if (!def) return state;
-    const res = addRelicToState(state, extraEntry.relicDropId, def, registry);
+    const res = addRelicToState(state, extraEntry.relicDropId, def, registry, {
+      interactiveChoice: true,
+    });
     extraEntry.relicClaimed = true;
     extraEntry.relicMergeInfo = {
       merged: res.merged,
@@ -1529,7 +1639,9 @@ export function buyShopItem(prevState: GameState, itemId: string, registry: Cont
         ? `Card added to your deck! (${notes.join(' · ')})`
         : 'Card added to your deck!';
   } else if (relicDef) {
-    const res = addRelicToState(state, item.defId, relicDef, registry);
+    const res = addRelicToState(state, item.defId, relicDef, registry, {
+      interactiveChoice: true,
+    });
     syncShopDiscounts(state.shop, state, registry);
     state.shopsByNodeId[state.shop.nodeId] = state.shop;
     state.toast = res.dismantledForSouls
@@ -1639,11 +1751,22 @@ export function chooseEventOption(
         return d && canUpgradeCard(c, d);
       });
       if (upgradable.length > 0) {
-        const chosen = rng.pick(upgradable);
-        chosen.upgrades += 1;
-        details.upgradedCardUid = chosen.uid;
-        const name = registry.cards[chosen.defId]?.name ?? chosen.defId;
-        state.event.outcomeText = `A pale flame tempered your ${name} (+${chosen.upgrades})!`;
+        enqueuePendingDeckChoice(state, {
+          kind: 'event_upgrade_card',
+          title: opt.label,
+          subtitle: 'Choose a card in your deck to Upgrade for free.',
+          confirmLabel: 'Upgrade',
+          candidateUids: upgradable.map((c) => c.uid),
+          minSelect: 1,
+          maxSelect: 1,
+          eventContext: {
+            nodeId: state.event.nodeId,
+            eventId: state.event.eventId,
+            optionId: opt.id,
+          },
+        });
+        state.rngState = rng.getState();
+        return state;
       } else {
         state.bonusMaxHp = (state.bonusMaxHp ?? 0) + 12;
         state.maxHp += 12;
@@ -1674,7 +1797,9 @@ export function chooseEventOption(
       if (pool.length > 0) {
         const rel = rng.pick(pool);
         state.rngState = rng.getState();
-        const res = addRelicToState(state, rel.id, rel, registry);
+        const res = addRelicToState(state, rel.id, rel, registry, {
+          interactiveChoice: true,
+        });
         rng = new SeededRng(state.rngState);
         const { card: curseCard, soulsGained: fishSouls } = addCardToDeck(
           state,
@@ -1736,6 +1861,8 @@ export function respawnAtBonfire(prevState: GameState): GameState {
   state.hp = state.maxHp;
   state.combat = null;
   state.reward = null;
+  state.pendingDeckChoice = null;
+  state.pendingDeckChoiceQueue = [];
   state.currentNodeId = state.lastBonfireNodeId;
   const bf = state.map.nodes[state.lastBonfireNodeId];
   if (bf) {
@@ -1757,9 +1884,13 @@ export function startNextNgPlus(prevState: GameState, registry: ContentRegistry)
   state.hp = state.maxHp;
   state.combat = null;
   state.reward = null;
+  state.pendingDeckChoice = null;
+  state.pendingDeckChoiceQueue = [];
   state.shop = null;
   state.shopsByNodeId = {};
   state.event = null;
+  state.pendingDeckChoice = null;
+  state.pendingDeckChoiceQueue = [];
   state.bloodstain = null;
   state.nextCombatBonusBlock = 0;
   state.restedBonfireIds = [];

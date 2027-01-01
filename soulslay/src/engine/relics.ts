@@ -2,7 +2,15 @@ import { computeLevelScaledSouls } from './attributes';
 import { canUpgradeCard, getClassArchetype, isCardInClassPool, resolveCard } from './cards';
 import type { ContentRegistry } from './registry';
 import { SeededRng } from './rng';
-import type { CardDef, CardInstance, CardType, GameState, RelicDef, RelicInstance } from './types';
+import type {
+  CardDef,
+  CardInstance,
+  CardType,
+  GameState,
+  PendingDeckChoice,
+  RelicDef,
+  RelicInstance,
+} from './types';
 
 /** Cumulative copies needed to reach Lv.1 .. Lv.5 */
 export const RELIC_LEVEL_THRESHOLDS = [1, 2, 4, 7, 11] as const;
@@ -658,14 +666,195 @@ export function bottleRelicCard(
   return { ok: true };
 }
 
+export function enqueuePendingDeckChoice(state: GameState, choice: PendingDeckChoice): void {
+  if (!state.pendingDeckChoice) {
+    state.pendingDeckChoice = choice;
+    return;
+  }
+  if (!Array.isArray(state.pendingDeckChoiceQueue)) {
+    state.pendingDeckChoiceQueue = [];
+  }
+  state.pendingDeckChoiceQueue.push(choice);
+}
+
+export function transformDeckCardUids(
+  state: GameState,
+  cardUids: string[],
+  registry: ContentRegistry,
+  upgradeTransformed: boolean,
+): CardInstance[] {
+  const uniqueUids = Array.from(new Set(cardUids));
+  const indices: number[] = [];
+  for (const uid of uniqueUids) {
+    const idx = state.deck.findIndex((c) => c.uid === uid);
+    if (idx !== -1) {
+      const def = registry.cards[state.deck[idx].defId];
+      if (def?.type !== 'curse') {
+        indices.push(idx);
+      }
+    }
+  }
+  if (indices.length === 0) return [];
+  const rng = new SeededRng(state.rngState ?? state.seed ?? 1);
+  transformDeckIndices(state, indices, registry, upgradeTransformed, rng);
+  state.rngState = rng.getState();
+  return indices.map((idx) => state.deck[idx]).filter(Boolean);
+}
+
+export function removeDeckCardUids(state: GameState, cardUids: string[]): CardInstance[] {
+  const uniqueUids = Array.from(new Set(cardUids));
+  const maxRemovable = Math.max(0, state.deck.length - 1);
+  if (maxRemovable === 0 || uniqueUids.length === 0) return [];
+  const removable = uniqueUids
+    .filter((uid) => {
+      const card = state.deck.find((c) => c.uid === uid);
+      return Boolean(card && card.defId !== 'necronomicurse');
+    })
+    .slice(0, maxRemovable);
+  if (removable.length === 0) return [];
+  const removeSet = new Set(removable);
+  const removed = state.deck.filter((c) => removeSet.has(c.uid));
+  state.deck = state.deck.filter((c) => !removeSet.has(c.uid));
+  for (const relic of state.relics) {
+    if (relic.bottledCardUid && removeSet.has(relic.bottledCardUid)) {
+      relic.bottledCardUid = undefined;
+    }
+  }
+  return removed;
+}
+
+export function empowerStarterCardByUid(
+  state: GameState,
+  cardUid: string,
+  registry: ContentRegistry,
+): CardInstance | null {
+  const card = state.deck.find((c) => c.uid === cardUid);
+  if (!card) return null;
+  const cardDef = registry.cards[card.defId];
+  if (!cardDef || cardDef.rarity !== 'starter' || card.ancientEmpowered) return null;
+  if (canUpgradeCard(card, cardDef)) {
+    card.upgrades += 1;
+  }
+  card.ancientEmpowered = true;
+  return card;
+}
+
+export function getBottledCardDisplayName(
+  inst: RelicInstance,
+  state: Pick<GameState, 'deck'>,
+  registry: ContentRegistry,
+): string | null {
+  if (!inst.bottledCardUid) return null;
+  const card = state.deck.find((c) => c.uid === inst.bottledCardUid);
+  if (!card) return null;
+  const def = registry.cards[card.defId];
+  if (!def) return null;
+  return resolveCard(card, def).name;
+}
+
+export function buildPendingDeckChoiceForRelic(
+  state: GameState,
+  defId: string,
+  relicDef: RelicDef | undefined,
+  registry?: ContentRegistry,
+): PendingDeckChoice | null {
+  const resolvedRegistry = registry ?? ((state as any).registry as ContentRegistry | undefined);
+  if (!resolvedRegistry || !relicDef) return null;
+
+  const bottleType = getBottledCardRequiredType(defId, relicDef);
+  if (bottleType) {
+    const candidateUids = state.deck
+      .filter((card) => {
+        const cardDef = resolvedRegistry.cards[card.defId];
+        return Boolean(cardDef && cardDef.type === bottleType && !resolveCard(card, cardDef).innate);
+      })
+      .map((card) => card.uid);
+    if (candidateUids.length === 0) return null;
+    const typeLabel =
+      bottleType === 'attack' ? 'Attack' : bottleType === 'skill' ? 'Skill' : 'Power';
+    return {
+      kind: 'bottle_card',
+      title: relicDef.name,
+      subtitle: `Choose a ${typeLabel} card to start every combat in your opening hand.`,
+      confirmLabel: 'Seal Card',
+      relicDefId: defId,
+      candidateUids,
+      minSelect: 1,
+      maxSelect: 1,
+    };
+  }
+
+  if (relicDef.effectKind === 'pickup_remove_cards') {
+    const maxRemovable = Math.min(getRelicValue(relicDef, 1), Math.max(0, state.deck.length - 1));
+    const candidateUids = state.deck
+      .filter((card) => card.defId !== 'necronomicurse')
+      .map((card) => card.uid);
+    if (maxRemovable <= 0 || candidateUids.length === 0) return null;
+    const cap = Math.min(maxRemovable, candidateUids.length);
+    return {
+      kind: 'remove_cards',
+      title: relicDef.name,
+      subtitle: `Choose up to ${cap} card${cap === 1 ? '' : 's'} to permanently remove from your deck.`,
+      confirmLabel: 'Remove',
+      relicDefId: defId,
+      candidateUids,
+      minSelect: 0,
+      maxSelect: cap,
+      allowZero: true,
+    };
+  }
+
+  if (relicDef.effectKind === 'pickup_transform_upgrade') {
+    const candidateUids = state.deck
+      .filter((card) => resolvedRegistry.cards[card.defId]?.type !== 'curse')
+      .map((card) => card.uid);
+    const count = Math.min(getRelicValue(relicDef, 1), candidateUids.length);
+    if (count <= 0) return null;
+    return {
+      kind: 'transform_upgrade_cards',
+      title: relicDef.name,
+      subtitle: `Choose ${count} non-Curse card${count === 1 ? '' : 's'} to Transform and Upgrade.`,
+      confirmLabel: 'Transform & Upgrade',
+      relicDefId: defId,
+      candidateUids,
+      minSelect: count,
+      maxSelect: count,
+    };
+  }
+
+  if (relicDef.effectKind === 'pickup_empower_starter') {
+    const candidateUids = state.deck
+      .filter((card) => {
+        const cardDef = resolvedRegistry.cards[card.defId];
+        return Boolean(cardDef && cardDef.rarity === 'starter' && !card.ancientEmpowered);
+      })
+      .map((card) => card.uid);
+    if (candidateUids.length === 0) return null;
+    return {
+      kind: 'empower_starter_card',
+      title: relicDef.name,
+      subtitle: 'Choose 1 Starter card to permanently empower with an Ancient boost.',
+      confirmLabel: 'Empower',
+      relicDefId: defId,
+      candidateUids,
+      minSelect: 1,
+      maxSelect: 1,
+    };
+  }
+
+  return null;
+}
+
 export function addRelicToState(
   state: GameState,
   defId: string,
   def: RelicDef,
   registry?: ContentRegistry,
+  opts?: { interactiveChoice?: boolean },
 ): AddRelicResult {
   const resolvedRegistry = registry ?? ((state as any).registry as ContentRegistry | undefined);
   const relicDef = def ?? resolvedRegistry?.relics?.[defId];
+  const interactive = Boolean(opts?.interactiveChoice);
   if (relicDef?.consumableOnPickup) {
     if (relicDef.effectKind === 'pickup_gain_max_hp') {
       const gain = getRelicValue(relicDef, 1);
@@ -684,13 +873,28 @@ export function addRelicToState(
       const targetType = relicDef.effectKind === 'pickup_upgrade_skills' ? 'skill' : 'attack';
       upgradeRandomDeckCardsByType(state, targetType, getRelicValue(relicDef, 1), resolvedRegistry);
     } else if (relicDef.effectKind === 'pickup_transform_upgrade') {
-      transformAndUpgradeRandomDeckCards(state, getRelicValue(relicDef, 1), resolvedRegistry);
+      if (interactive) {
+        const choice = buildPendingDeckChoiceForRelic(state, defId, relicDef, resolvedRegistry);
+        if (choice) enqueuePendingDeckChoice(state, choice);
+      } else {
+        transformAndUpgradeRandomDeckCards(state, getRelicValue(relicDef, 1), resolvedRegistry);
+      }
     } else if (relicDef.effectKind === 'pickup_transform_starters') {
       transformStarterStrikesAndDefends(state, resolvedRegistry);
     } else if (relicDef.effectKind === 'pickup_remove_cards') {
-      removeLowestRarityDeckCards(state, getRelicValue(relicDef, 1), resolvedRegistry);
+      if (interactive) {
+        const choice = buildPendingDeckChoiceForRelic(state, defId, relicDef, resolvedRegistry);
+        if (choice) enqueuePendingDeckChoice(state, choice);
+      } else {
+        removeLowestRarityDeckCards(state, getRelicValue(relicDef, 1), resolvedRegistry);
+      }
     } else if (relicDef.effectKind === 'pickup_empower_starter') {
-      empowerStarterCardInDeck(state, resolvedRegistry);
+      if (interactive) {
+        const choice = buildPendingDeckChoiceForRelic(state, defId, relicDef, resolvedRegistry);
+        if (choice) enqueuePendingDeckChoice(state, choice);
+      } else {
+        empowerStarterCardInDeck(state, resolvedRegistry);
+      }
     }
     return {
       merged: false,
@@ -775,6 +979,11 @@ export function addRelicToState(
     ...(defId === 'lizard_tail' ? { used: false } : {}),
     ...(bottledCardUid ? { bottledCardUid } : {}),
   });
+
+  if (interactive && bottleType) {
+    const choice = buildPendingDeckChoiceForRelic(state, defId, relicDef, resolvedRegistry);
+    if (choice) enqueuePendingDeckChoice(state, choice);
+  }
 
   if (defId === 'necronomicon' || relicDef?.effectKind === 'first_expensive_attack_double_play') {
     state.uidCounter = (state.uidCounter ?? 100) + 1;

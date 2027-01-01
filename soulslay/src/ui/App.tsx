@@ -21,6 +21,7 @@ import {
   purifyCardAtBonfire,
   purifyCardAtShop,
   resolveCombatChoiceAction,
+  resolveDeckChoiceAction,
   resolveEnemyStepAction,
   respawnAtBonfire,
   restAtBonfire,
@@ -45,6 +46,7 @@ import { ClassSelectScreen } from './screens/ClassSelectScreen';
 import { CombatScreen } from './screens/CombatScreen';
 import {
   DeathScreen,
+  DeckChoiceModal,
   DeckModal,
   EventScreen,
   InspectPopover,
@@ -476,7 +478,7 @@ export function App() {
         ? 'crypt'
         : 'ember';
 
-  const hoverResetKey = `${screenMode}:${gameState?.screen ?? 'none'}:${gameState?.event?.eventId ?? ''}:${gameState?.event?.resolved ? '1' : '0'}:${showDeck ? '1' : '0'}:${pileView?.title ?? ''}:${inspectEntry?.title ?? ''}`;
+  const hoverResetKey = `${screenMode}:${gameState?.screen ?? 'none'}:${gameState?.event?.eventId ?? ''}:${gameState?.event?.resolved ? '1' : '0'}:${gameState?.pendingDeckChoice?.kind ?? ''}:${showDeck ? '1' : '0'}:${pileView?.title ?? ''}:${inspectEntry?.title ?? ''}`;
 
   return (
     <HoverPreviewProvider resetKey={hoverResetKey}>
@@ -552,7 +554,12 @@ export function App() {
               <WorldMapScreen
                 state={gameState}
                 registry={CONTENT_REGISTRY}
-                modalOpen={showDeck || Boolean(pileView) || Boolean(inspectEntry)}
+                modalOpen={
+                  showDeck ||
+                  Boolean(pileView) ||
+                  Boolean(inspectEntry) ||
+                  Boolean(gameState.pendingDeckChoice)
+                }
                 onMovePosition={handleMovePosition}
                 onInteractNode={handleInteractNode}
                 onInteractProp={handleInteractProp}
@@ -565,7 +572,12 @@ export function App() {
                 registry={CONTENT_REGISTRY}
                 enemyTurnBusy={enemyTurnBusy}
                 fastMode={fastMode}
-                modalOpen={showDeck || Boolean(pileView) || Boolean(inspectEntry)}
+                modalOpen={
+                  showDeck ||
+                  Boolean(pileView) ||
+                  Boolean(inspectEntry) ||
+                  Boolean(gameState.pendingDeckChoice)
+                }
                 actingEnemyUid={actingEnemyUid}
                 telegraphEnemyUid={telegraphEnemyUid}
                 onRelicProc={handleRelicProc}
@@ -672,7 +684,7 @@ export function App() {
               <BonfireScreen
                 state={gameState}
                 registry={CONTENT_REGISTRY}
-                modalOpen={Boolean(showDeck || pileView || inspectEntry)}
+                modalOpen={Boolean(showDeck || pileView || inspectEntry || gameState.pendingDeckChoice)}
                 onRest={() => {
                   playSfx('bonfire');
                   setGameState((prev) => (prev ? restAtBonfire(prev, CONTENT_REGISTRY) : prev));
@@ -741,7 +753,7 @@ export function App() {
               <ShopScreen
                 state={gameState}
                 registry={CONTENT_REGISTRY}
-                modalOpen={Boolean(showDeck || pileView || inspectEntry)}
+                modalOpen={Boolean(showDeck || pileView || inspectEntry || gameState.pendingDeckChoice)}
                 onBuy={(itemId) => {
                   playSfx('levelup');
                   setGameState((prev) => (prev ? buyShopItem(prev, itemId, CONTENT_REGISTRY) : prev));
@@ -802,6 +814,19 @@ export function App() {
         )}
       </main>
 
+      {screenMode === 'playing' && gameState?.pendingDeckChoice && (
+        <DeckChoiceModal
+          state={gameState}
+          choice={gameState.pendingDeckChoice}
+          registry={CONTENT_REGISTRY}
+          onConfirm={(selectedUids) => {
+            playSfx('levelup');
+            setGameState((prev) =>
+              prev ? resolveDeckChoiceAction(prev, selectedUids, CONTENT_REGISTRY) : prev,
+            );
+          }}
+        />
+      )}
       {showDeck && gameState && (
         <DeckModal state={gameState} registry={CONTENT_REGISTRY} onClose={() => setShowDeck(false)} />
       )}

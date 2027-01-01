@@ -23,6 +23,7 @@ import {
   purifyCardAtBonfire,
   purifyCardAtShop,
   resolveCombatChoiceAction,
+  resolveDeckChoiceAction,
   respawnAtBonfire,
   restAtBonfire,
   serializeSave,
@@ -6176,10 +6177,10 @@ describe('Astrolabe Relic (`astrolabe`)', () => {
     expect(def.effectKind).toBe('pickup_transform_upgrade');
     expect(def.valuesByLevel).toEqual([3, 3, 3, 3, 3]);
     expect(formatRelicDescription(def, 1)).toBe(
-      'Upon pickup, Transform and Upgrade 3 random non-Curse cards in your deck.',
+      'Upon pickup, choose 3 non-Curse cards in your deck to Transform and Upgrade.',
     );
     expect(formatRelicDescription(def, 11)).toBe(
-      'Upon pickup, Transform and Upgrade 3 random non-Curse cards in your deck.',
+      'Upon pickup, choose 3 non-Curse cards in your deck to Transform and Upgrade.',
     );
   });
 
@@ -6261,6 +6262,9 @@ describe('Astrolabe Relic (`astrolabe`)', () => {
     expect(run.reward!.relicMergeInfo?.dismantledForSouls).toBeUndefined();
     expect(run.relics).toHaveLength(run.maxRelicStockpile);
     expect(run.relics.some((r) => r.defId === 'astrolabe')).toBe(false);
+    expect(run.pendingDeckChoice?.kind).toBe('transform_upgrade_cards');
+    run = resolveDeckChoiceAction(run, run.pendingDeckChoice!.candidateUids.slice(0, 3), reg);
+    expect(run.pendingDeckChoice).toBeNull();
 
     const transformed = run.deck.filter((c, i) => c.uid !== beforeUids[i]);
     expect(transformed).toHaveLength(3);
@@ -6666,10 +6670,10 @@ describe('Empty Cage Relic (`empty_cage`)', () => {
     expect(def.effectKind).toBe('pickup_remove_cards');
     expect(def.valuesByLevel).toEqual([2, 2, 2, 2, 2]);
     expect(formatRelicDescription(def, 1)).toBe(
-      'Upon pickup, remove up to 2 lowest-rarity cards from your deck.',
+      'Upon pickup, choose up to 2 cards to remove from your deck.',
     );
     expect(formatRelicDescription(def, 11)).toBe(
-      'Upon pickup, remove up to 2 lowest-rarity cards from your deck.',
+      'Upon pickup, choose up to 2 cards to remove from your deck.',
     );
   });
 
@@ -6726,6 +6730,13 @@ describe('Empty Cage Relic (`empty_cage`)', () => {
     expect(fullSatchelRun.reward!.relicMergeInfo?.dismantledForSouls).toBeUndefined();
     expect(fullSatchelRun.relics).toHaveLength(fullSatchelRun.maxRelicStockpile);
     expect(fullSatchelRun.relics.some((r) => r.defId === 'empty_cage')).toBe(false);
+    expect(fullSatchelRun.pendingDeckChoice?.kind).toBe('remove_cards');
+    fullSatchelRun = resolveDeckChoiceAction(
+      fullSatchelRun,
+      fullSatchelRun.pendingDeckChoice!.candidateUids.slice(0, 2),
+      CONTENT_REGISTRY,
+    );
+    expect(fullSatchelRun.pendingDeckChoice).toBeNull();
     expect(fullSatchelRun.deck).toHaveLength(startLen - 2);
 
     const reloaded = deserializeSave(serializeSave(fullSatchelRun))!;
@@ -7502,10 +7513,10 @@ describe('Archaic Tooth Relic (`archaic_tooth`)', () => {
     expect(getRelicValue(def, 1)).toBe(3);
     expect(getRelicValue(def, 11)).toBe(3);
     expect(formatRelicDescription(def, 1)).toBe(
-      'Upon pickup, permanently empower 1 Starter card in your deck (+3 Upgrades / Ancient boost).',
+      'Upon pickup, choose 1 Starter card in your deck to permanently empower (+3 Upgrades / Ancient boost).',
     );
     expect(formatRelicDescription(def, 11)).toBe(
-      'Upon pickup, permanently empower 1 Starter card in your deck (+3 Upgrades / Ancient boost).',
+      'Upon pickup, choose 1 Starter card in your deck to permanently empower (+3 Upgrades / Ancient boost).',
     );
   });
 
@@ -7659,6 +7670,13 @@ describe('Archaic Tooth Relic (`archaic_tooth`)', () => {
       expect(run.reward!.relicClaimed).toBe(true);
       expect(run.reward!.relicMergeInfo?.dismantledForSouls).toBeUndefined();
       expect(run.relics.some((r) => r.defId === 'archaic_tooth')).toBe(false);
+      expect(run.pendingDeckChoice?.kind).toBe('empower_starter_card');
+      run = resolveDeckChoiceAction(
+        run,
+        [run.pendingDeckChoice!.candidateUids[0]],
+        CONTENT_REGISTRY,
+      );
+      expect(run.pendingDeckChoice).toBeNull();
       const empowered = run.deck.filter((c) => c.ancientEmpowered);
       expect(empowered).toHaveLength(1);
       expect(empowered[0].upgrades).toBe(1);

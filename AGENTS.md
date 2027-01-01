@@ -32,11 +32,20 @@ Verify the actual generated artifact before reporting done:
 - Source binaries/JARs/APKs are hosted locally at `http://192.168.1.245:3000/`—download into the project directory.
 - **Never commit** `.jar`, `.apk`, `.APK`, `.AppImage`, `.idsig`, `.exe`, `.EXE`, `.nds`, `.xci`, `.nsp`, `.nca`, or `eboot*.bin`. Clean temporary test files/logs before committing.
 
-## 6. Architecture & Anti-Band-Aid Rules
+## 6. Architecture, UI & Anti-Band-Aid Principles
 - **Fix ownership, never patch symptoms:** Before fixing any bug touching state, sync, networking, or UI lag, grep ALL readers/writers/timers for that concern across the entire codebase first. If a fix requires a magic delay (`setTimeout(1200)`, `settledHold`), a bypass flag (`ignoreIsOfflineFlag`), or a second timer/cache, **STOP** — that is proof the design is split-brain; consolidate into one owner instead.
-- **One Source of Truth, One Writer:** Every cross-cutting concern (connectivity/offline, pet hearts, cheers, outbox, etc.) must have **one** owning module and **one** hook/API. When unifying a concern, **delete** every old flag, duplicate cache, and competing timer/loop in the same change — never leave legacy paths beside the new one.
+- **One Source of Truth, One Writer:** Every cross-cutting concern (connectivity/offline, app lifecycle/`AppState`, outbox, domain state, shared UI chrome/primitives) must have **one** owning module and **one** hook/API. When unifying a concern, **delete** every old flag, duplicate cache, and competing timer/loop in the same change — never leave legacy paths beside the new one.
+- **Strict Data Channel Isolation:** Assign every piece of state to exactly one channel:
+  - *Local-Only:* never sent to server; works 100% offline.
+  - *Client → Server Push:* update local state/UI first (0ms), push async best-effort; network failure never blocks or reverts local UI.
+  - *Server → Client Pull:* read-only on client; retain last-known-good on disconnect and never overwrite fresher local data with stale cache snapshots.
+  - *Bidirectional:* gate writes on server load and use field-level atomic/monotonic merges (never blind-overwrite whole documents).
 - **Strict Separation — Data vs. Sync vs. Animation/UI:**
   - **Data:** Updates synchronously (0ms) on user action.
   - **Sync:** Coalesces to 1 latest write in the background (never replay N calls; never block UI/close unless a server-computed result is strictly required).
   - **Animation:** Purely visual, bounded, immediately cancellable on idle/close/unmount; never owns or gates data or navigation.
 - **State the Ownership Before Editing:** For any non-trivial fix, state in 3 bullets *before* editing code: (a) the single owner, (b) every call site being migrated, and (c) what legacy code/timers are being deleted.
+- **Unified Dialog Stack & Notification Bus:** Render all dialogs through one root `DialogHost` stack and one unified dialog template (context-free across tabs; no stacked OS `<Modal>`s or raw `Alert.alert` for app workflows). Route all alerts through one notification bus with explicit tiers: **Toast** (ephemeral 2–3s) → **Global Top Banner** (persistent/actionable across all tabs) → **Interrupting Dialog** (critical/high-joy moments).
+- **Thin Native Shell & Delivery Order (Mobile/Hybrid Apps):** Deliver changes in strict preference order: **1) Server-driven config/assets → 2) OTA JS/content patch → 3) Native APK/binary rebuild last resort**. Keep native shells generic and feature-agnostic; for Android launchers, use `android:launchMode="singleTask"`, restart with `ACTION_MAIN` + `CATEGORY_LAUNCHER`, and guard `!isTaskRoot` in `onCreate()` (short-circuiting `onDestroy()`).
+- **Artistic UI Themes ("Signature-Shape First"):** For stylized/artistic themes, never ship plain rectangles with corner stickers—adapt card silhouettes, progress meters, and inner chrome to the theme's signature motif while preserving high-contrast readable interiors.
+- **Generated Sprite / Image Quality Gate:** Before shipping generated sprites or game art, audit alpha solidity (no eaten light interiors/edges), inspect on a contrasting colored background (never white-only), and verify anatomy, limb counts, orientation, and frame-to-frame consistency.

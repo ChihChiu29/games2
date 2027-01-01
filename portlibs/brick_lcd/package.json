@@ -1,0 +1,10 @@
+{
+  "name": "brick-lcd",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Reusable zero-dependency Retro Brick-Game LCD display, responsive handheld shell, and 1-bit WebAudio SFX library",
+  "main": "index.js",
+  "scripts": {
+    "test": "node tests/brick_lcd_tests.mjs"
+  }
+}

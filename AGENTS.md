@@ -31,6 +31,7 @@ Verify the actual generated artifact before reporting done:
 
 ## 5. Source Files & Git Hygiene
 - Source binaries/JARs/APKs are hosted locally at `http://192.168.1.245:3000/`—download into the project directory.
+- **Local Static Preview Server (`games2` root):** A static HTTP server runs on port `3000` serving the entire `games2/` repository root. To show images, mockups, or static previews to the user, determine the machine's current LAN IP (e.g., `hostname -I` / `ip route`, currently `192.168.1.116`) and send clickable `http://<LAN_IP>:3000/<relative-path-from-games2>` links.
 - **Never commit** `.jar`, `.apk`, `.APK`, `.AppImage`, `.idsig`, `.exe`, `.EXE`, `.nds`, `.xci`, `.nsp`, `.nca`, or `eboot*.bin`. Clean temporary test files/logs before committing.
 
 ## 6. Architecture, UI & Anti-Band-Aid Principles

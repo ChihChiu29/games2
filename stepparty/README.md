@@ -27,6 +27,10 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **APK v4.45 (QA Hardening for Minimize→Reopen Duplicate Activity Fix):**
+  - Short-circuited `MainActivity.onDestroy()` when `finishedAsDuplicate` is set so an early-return duplicate launcher Activity never lazily instantiates `StepPartyViewModel`.
+- **APK v4.44 (Fix Minimize→Reopen Duplicate Activity Reload):**
+  - Set `android:launchMode="singleTask"` on `.MainActivity` (`AndroidManifest.xml`), restarted OTA reloads via `ACTION_MAIN` + `CATEGORY_LAUNCHER` (`getLaunchIntentForPackage`), and added an `!isTaskRoot` launcher duplicate guard in `MainActivity.onCreate()` so minimizing and reopening from the home screen never spawns a second `MainActivity` or reloads Tab 0 after an OTA update. Includes Content `v1.139` built-in.
 - **Content v1.139 (QA Hardening + OTA Update Notice Minimum Display Time):**
   - **Outbox orphan protection & deferred cold-start postcard delete (`chatOutbox.ts`, `postcardService.ts`, `App.tsx`):** Prevented FIFO outbox deadlock if a queued card was manually deleted on disk while offline; deferred native `deletePostcard` until `PostcardService.reconcileWithState` sees the card in `receivedPostcards` so cold-start sends consume the card cleanly and never leak `pendingSilentDeletes`.
   - **Snack gift race & lead-pet promotion (`petCareStore.ts`, `profileStore.ts`):** Kept `unsyncedDelta` unchanged during in-flight `giftSnackUnified` `setDoc` (preventing concurrent flush from decrementing Firestore on gift failure); updated `leadOverlay` immediately when removing the current Lead Pet from Walk Squad.

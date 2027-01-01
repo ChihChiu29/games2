@@ -50,6 +50,7 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
     private var reactRootView: ReactRootView? = null
     private var reactInstanceManager: ReactInstanceManager? = null
     private var activityPermRequested = false
+    private var finishedAsDuplicate = false
     private var myHealthConnectCallback: (() -> Unit)? = null
     private var myHealthBgCallback: (() -> Unit)? = null
     private var myRestartCallback: (() -> Unit)? = null
@@ -147,6 +148,15 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Guard against Android launcher launching a duplicate MainActivity over an existing task
+        if (!isTaskRoot &&
+            intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true &&
+            intent?.action == Intent.ACTION_MAIN
+        ) {
+            finishedAsDuplicate = true
+            finish()
+            return
+        }
         activityPermRequested = savedInstanceState?.getBoolean("activity_perm_requested", false) ?: false
         notifPermRequested = savedInstanceState?.getBoolean("notif_perm_requested", false) ?: false
         PawPartyNotificationHelper.ensureChannels(this)
@@ -184,7 +194,11 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
                     (application as? ReactApplication)?.reactNativeHost?.clear()
                 }
                 reactInstanceManager = null
-                val restart = Intent(this, MainActivity::class.java).apply {
+                val restart = (packageManager.getLaunchIntentForPackage(packageName)
+                    ?: Intent(this, MainActivity::class.java).apply {
+                        action = Intent.ACTION_MAIN
+                        addCategory(Intent.CATEGORY_LAUNCHER)
+                    }).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                 }
                 startActivity(restart)
@@ -337,6 +351,10 @@ class MainActivity : AppCompatActivity(), DefaultHardwareBackBtnHandler {
     }
 
     override fun onDestroy() {
+        if (finishedAsDuplicate) {
+            super.onDestroy()
+            return
+        }
         vm.stopSensor()
         if (PawPartyBridgeHolder.onRequestHealthConnect === myHealthConnectCallback) {
             PawPartyBridgeHolder.onRequestHealthConnect = null

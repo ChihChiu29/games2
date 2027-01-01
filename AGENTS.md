@@ -13,6 +13,7 @@ Universal rules for all projects and mods. Keep project-specific details (offset
 - **Portable `.zip` bundles:** When a runtime/emulator template exists (e.g., PC JRE, Switch Eden), `release/` must contain **`.zip` only**—no loose `.jar`, `.xci`/`.nsp`, `.ini`, or `exefs_patches/`/`atmosphere/` trees.
 - **Eden `.zip` bundles:** When packing a Switch Eden `.zip` file, **never set a game directory** (do not write or leave `Paths\gamedirs` / `Paths\recentFiles` game directory entries in `qt-config.ini`).
 - **Android `.apk` builds:** Always include custom launcher icons (`android:icon="@mipmap/ic_launcher"`, `android:roundIcon="@mipmap/ic_launcher_round"`, and compiled `res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher*.png`).
+- **Web/HTML5 dev servers:** Include `script/start_dev.sh` bound to `0.0.0.0` (LAN-accessible) on a non-standard random port (avoiding common defaults like `8080`/`3000`/`5173`) so projects can run side-by-side and be tested from mobile devices.
 
 ## 3. Versioning
 - Bump `VERSION` on every change, wire it into output filenames and in-app version strings, and add a `README.md` changelog entry.

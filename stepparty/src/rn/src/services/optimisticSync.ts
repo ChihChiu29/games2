@@ -4,6 +4,7 @@ import type { BulletinPost, PawPartyState } from '../types';
 import { ChatService } from './chatService';
 import { ConnectivityService } from './connectivityService';
 import { SocialService, useOtaCheeredIds } from './socialService';
+import { createKeyedFlusher, createKeyedHydrator } from '../utils/asyncQueue';
 import { normalizeRoomId, todayTwDate } from '../utils/domain';
 
 export type OptimisticAction =
@@ -75,8 +76,6 @@ const actionsByRoom = new Map<string, OptimisticAction[]>();
 // `reconcileWithState(next)` observes the server echo, with an 8s safety fallback TTL
 // so slow Firestore onSnapshot round-trips never cause a UI flicker/revert.
 const settledHoldByRoom = new Map<string, SettledHoldEntry[]>();
-const hydratedRooms = new Set<string>();
-const flushingRooms = new Set<string>();
 const inFlightActionIdByRoom = new Map<string, string>();
 const listeners = new Set<() => void>();
 const cheerOnlyListeners = new Set<() => void>();
@@ -154,13 +153,8 @@ async function persistRoom(cleanRoom: string) {
   }
 }
 
-async function hydrateRoom(cleanRoom: string): Promise<OptimisticAction[]> {
-  if (!cleanRoom) return EMPTY_ACTIONS;
-  if (hydratedRooms.has(cleanRoom)) return actionsByRoom.get(cleanRoom) ?? EMPTY_ACTIONS;
-  hydratedRooms.add(cleanRoom);
-  if (!PlatformBridge.isAvailable()) {
-    return actionsByRoom.get(cleanRoom) ?? EMPTY_ACTIONS;
-  }
+const roomHydrator = createKeyedHydrator(async cleanRoom => {
+  if (!PlatformBridge.isAvailable()) return;
   try {
     const raw = await PlatformBridge.kv.get(`${KV_PREFIX}${cleanRoom}`);
     if (raw) {
@@ -178,13 +172,15 @@ async function hydrateRoom(cleanRoom: string): Promise<OptimisticAction[]> {
         notifyListeners();
         notifyCheerOnlyListeners();
         notifyAllReactionPosts();
-        return merged;
       }
     }
   } catch {
     // ignore corrupt cache
   }
-  return actionsByRoom.get(cleanRoom) ?? EMPTY_ACTIONS;
+});
+
+function hydrateRoom(cleanRoom: string): Promise<void> {
+  return cleanRoom ? roomHydrator.ensure(cleanRoom) : Promise.resolve();
 }
 
 function makeId(prefix: string): string {
@@ -679,13 +675,12 @@ export const OptimisticSync = {
 
   /**
    * Drains queued optimistic actions in FIFO order against Firestore.
-   * Safe to call concurrently (guarded per room by `flushingRooms`).
+   * Safe to call concurrently (serialized per room via `optimisticFlusher` with automatic follow-up).
    */
-  async flush(
+  flush(
     stateOrGetter: PawPartyState | (() => PawPartyState | null),
   ): Promise<number> {
-    const readState = () => (typeof stateOrGetter === 'function' ? stateOrGetter() : stateOrGetter);
-    const initial = readState();
+    const initial = typeof stateOrGetter === 'function' ? stateOrGetter() : stateOrGetter;
     const cleanRoom = normalizeRoomId(initial?.profile.roomId || '');
     if (
       !initial ||
@@ -693,17 +688,24 @@ export const OptimisticSync = {
       !initial.profile.userId ||
       ConnectivityService.isOffline(initial)
     ) {
-      return 0;
+      return Promise.resolve(0);
     }
-    if (flushingRooms.has(cleanRoom)) return 0;
-    flushingRooms.add(cleanRoom);
+    return optimisticFlusher.run(cleanRoom, stateOrGetter);
+  },
+};
 
+const optimisticFlusher = createKeyedFlusher<
+  [PawPartyState | (() => PawPartyState | null)],
+  number
+>(
+  async (cleanRoom, stateOrGetter): Promise<number> => {
+    const readState = () => (typeof stateOrGetter === 'function' ? stateOrGetter() : stateOrGetter);
     let appliedCount = 0;
     // Track reactions we already mutated during this flush so rapid follow-up taps never read stale serverReacted
     const appliedReactions = new Map<string, boolean>();
     try {
-      const hydrated = await hydrateRoom(cleanRoom);
-      if (hydrated.length === 0) return 0;
+      await hydrateRoom(cleanRoom);
+      if ((actionsByRoom.get(cleanRoom) ?? []).length === 0) return 0;
 
       while (true) {
         const curState = readState();
@@ -840,7 +842,7 @@ export const OptimisticSync = {
       return appliedCount;
     } finally {
       inFlightActionIdByRoom.delete(cleanRoom);
-      flushingRooms.delete(cleanRoom);
     }
   },
-};
+  { fallbackResult: 0 },
+);

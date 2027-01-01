@@ -5,6 +5,7 @@ import type { PawPartyState, PostcardData } from '../types';
 import { ChatService } from './chatService';
 import { ConnectivityService, probeReachability } from './connectivityService';
 import { PostcardService } from './postcardService';
+import { createKeyedFlusher, createKeyedHydrator } from '../utils/asyncQueue';
 import { normalizeRoomId } from '../utils/domain';
 
 export interface PendingChatMessage {
@@ -33,10 +34,6 @@ function kvKey(roomId: string): string {
 
 // Reactive per-room in-memory cache backed by PlatformBridge.kv
 const outboxByRoom = new Map<string, PendingChatMessage[]>();
-const hydrationPromises = new Map<string, Promise<void>>();
-const flushingRooms = new Map<string, number>();
-const pendingFlushAfterLock = new Set<string>();
-const FLUSH_LOCK_STALE_MS = 45_000;
 const missingCardRetryState = new Map<string, { attempts: number; lastTryMs: number }>();
 const listeners = new Set<() => void>();
 
@@ -58,58 +55,53 @@ async function persistRoom(roomId: string, items: PendingChatMessage[]): Promise
   }
 }
 
+const roomHydrator = createKeyedHydrator(async cleanRoom => {
+  try {
+    const raw = await PlatformBridge.kv.get(kvKey(cleanRoom));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const clean: PendingChatMessage[] = parsed
+          .filter(
+            (m: any) =>
+              m &&
+              typeof m.localId === 'string' &&
+              (typeof m.text === 'string' || typeof m.attachedPostcardId === 'string'),
+          )
+          .slice(-MAX_PENDING_PER_ROOM)
+          .map((m: any) => ({
+            localId: m.localId,
+            roomId: cleanRoom,
+            text: typeof m.text === 'string' ? m.text : '',
+            attachedPostcardId:
+              typeof m.attachedPostcardId === 'string' ? m.attachedPostcardId : null,
+            attachedCardSnapshot:
+              m.attachedCardSnapshot && typeof m.attachedCardSnapshot.id === 'string'
+                ? stripHeavyPhoto(m.attachedCardSnapshot as PostcardData)
+                : null,
+            mentionedUserIds: Array.isArray(m.mentionedUserIds)
+              ? m.mentionedUserIds.filter((u: any) => typeof u === 'string')
+              : [],
+            createdAtMs: typeof m.createdAtMs === 'number' ? m.createdAtMs : Date.now(),
+            status: 'pending' as const,
+          }));
+        const inMem = outboxByRoom.get(cleanRoom) ?? [];
+        const existingIds = new Set(clean.map(c => c.localId));
+        const merged = [...clean, ...inMem.filter(m => !existingIds.has(m.localId))].slice(
+          -MAX_PENDING_PER_ROOM,
+        );
+        outboxByRoom.set(cleanRoom, merged);
+        notifyListeners();
+      }
+    }
+  } catch {
+    // ignore corrupted KV entry
+  }
+});
+
 function hydrateRoom(roomId: string): Promise<void> {
   const cleanRoom = normalizeRoomId(roomId);
-  if (!cleanRoom) return Promise.resolve();
-  const existingPromise = hydrationPromises.get(cleanRoom);
-  if (existingPromise) return existingPromise;
-
-  const p = (async (): Promise<void> => {
-    try {
-      const raw = await PlatformBridge.kv.get(kvKey(cleanRoom));
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          const clean: PendingChatMessage[] = parsed
-            .filter(
-              (m: any) =>
-                m &&
-                typeof m.localId === 'string' &&
-                (typeof m.text === 'string' || typeof m.attachedPostcardId === 'string'),
-            )
-            .slice(-MAX_PENDING_PER_ROOM)
-            .map((m: any) => ({
-              localId: m.localId,
-              roomId: cleanRoom,
-              text: typeof m.text === 'string' ? m.text : '',
-              attachedPostcardId:
-                typeof m.attachedPostcardId === 'string' ? m.attachedPostcardId : null,
-              attachedCardSnapshot:
-                m.attachedCardSnapshot && typeof m.attachedCardSnapshot.id === 'string'
-                  ? stripHeavyPhoto(m.attachedCardSnapshot as PostcardData)
-                  : null,
-              mentionedUserIds: Array.isArray(m.mentionedUserIds)
-                ? m.mentionedUserIds.filter((u: any) => typeof u === 'string')
-                : [],
-              createdAtMs: typeof m.createdAtMs === 'number' ? m.createdAtMs : Date.now(),
-              status: 'pending' as const,
-            }));
-          const inMem = outboxByRoom.get(cleanRoom) ?? [];
-          const existingIds = new Set(clean.map(c => c.localId));
-          const merged = [...clean, ...inMem.filter(m => !existingIds.has(m.localId))].slice(
-            -MAX_PENDING_PER_ROOM,
-          );
-          outboxByRoom.set(cleanRoom, merged);
-          notifyListeners();
-        }
-      }
-    } catch {
-      // ignore corrupted KV entry
-    }
-  })();
-
-  hydrationPromises.set(cleanRoom, p);
-  return p;
+  return cleanRoom ? roomHydrator.ensure(cleanRoom) : Promise.resolve();
 }
 
 /** Reactive hook returning pending offline chat messages for `roomId`. */
@@ -188,22 +180,14 @@ export const ChatOutbox = {
 
   isFlushing(roomId: string): boolean {
     const clean = normalizeRoomId(roomId);
-    if (!clean) return false;
-    const startedAt = flushingRooms.get(clean);
-    if (!startedAt) return false;
-    if (Date.now() - startedAt > FLUSH_LOCK_STALE_MS) {
-      flushingRooms.delete(clean);
-      return false;
-    }
-    return true;
+    return clean ? chatOutboxFlusher.isFlushing(clean) : false;
   },
 
-  async flush(
+  flush(
     stateOrGetter: PawPartyState | (() => PawPartyState | null),
     onSentCount?: (count: number) => void,
   ): Promise<number> {
-    const readState = () => (typeof stateOrGetter === 'function' ? stateOrGetter() : stateOrGetter);
-    const initialState = readState();
+    const initialState = typeof stateOrGetter === 'function' ? stateOrGetter() : stateOrGetter;
     const cleanRoom = normalizeRoomId(initialState?.profile.roomId || '');
     if (
       !initialState ||
@@ -211,36 +195,35 @@ export const ChatOutbox = {
       ConnectivityService.isOffline(initialState) ||
       !initialState.profile.userId
     ) {
-      return 0;
+      return Promise.resolve(0);
     }
-    const existingLock = flushingRooms.get(cleanRoom);
-    if (existingLock && Date.now() - existingLock <= FLUSH_LOCK_STALE_MS) {
-      // Never drop a flush triggered right after enqueue while an earlier flush is finishing
-      pendingFlushAfterLock.add(cleanRoom);
-      return 0;
-    }
-    pendingFlushAfterLock.delete(cleanRoom);
-    const lockToken = Date.now();
-    flushingRooms.set(cleanRoom, lockToken);
+    return chatOutboxFlusher.run(cleanRoom, stateOrGetter, onSentCount);
+  },
+};
 
+const chatOutboxFlusher = createKeyedFlusher<
+  [PawPartyState | (() => PawPartyState | null), ((count: number) => void) | undefined],
+  number
+>(
+  async (cleanRoom, stateOrGetter, onSentCount): Promise<number> => {
+    const readState = () => (typeof stateOrGetter === 'function' ? stateOrGetter() : stateOrGetter);
     let sentCount = 0;
     let bouncedFirestoreThisFlush = false;
     const consumedCardIdsThisFlush = new Set<string>();
-    try {
-      await hydrateRoom(cleanRoom);
-      if ((outboxByRoom.get(cleanRoom) ?? []).length === 0) return 0;
+    await hydrateRoom(cleanRoom);
+    if ((outboxByRoom.get(cleanRoom) ?? []).length === 0) return 0;
 
-      // Process FIFO one-by-one, re-reading live state before each item
-      while (true) {
-        const curState = readState();
-        if (
-          !curState ||
-          ConnectivityService.isOffline(curState) ||
-          !curState.profile.userId ||
-          normalizeRoomId(curState.profile.roomId || '') !== cleanRoom
-        ) {
-          break;
-        }
+    // Process FIFO one-by-one, re-reading live state before each item
+    while (true) {
+      const curState = readState();
+      if (
+        !curState ||
+        ConnectivityService.isOffline(curState) ||
+        !curState.profile.userId ||
+        normalizeRoomId(curState.profile.roomId || '') !== cleanRoom
+      ) {
+        break;
+      }
 
         const curList = outboxByRoom.get(cleanRoom) ?? [];
         const nextItem = curList.find(m => m.status === 'pending');
@@ -372,13 +355,6 @@ export const ChatOutbox = {
         onSentCount?.(sentCount);
       }
       return sentCount;
-    } finally {
-      if (flushingRooms.get(cleanRoom) === lockToken) {
-        flushingRooms.delete(cleanRoom);
-      }
-      if (pendingFlushAfterLock.delete(cleanRoom)) {
-        ChatOutbox.flush(stateOrGetter, onSentCount).catch(() => {});
-      }
-    }
   },
-};
+  { fallbackResult: 0, staleLockMs: 45_000 },
+);

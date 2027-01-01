@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Keyboard, Text, TouchableOpacity, View } from 'react-native';
 import { RELIEF_TRANSPARENT_BOX, ReliefBackdrop } from '../components/ui';
 import { t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
@@ -42,6 +42,7 @@ export function SocialTab({
 
   useEffect(() => {
     if (requestedSubTab === 0 || requestedSubTab === 1) {
+      Keyboard.dismiss();
       setSocialSub(requestedSubTab);
       onConsumedSubTab?.();
     }
@@ -52,7 +53,10 @@ export function SocialTab({
       <View style={styles.subTabRow}>
         <TouchableOpacity
           style={[styles.subTabBtn, socialSub === 0 && styles.subTabActive, isRelief && socialSub === 0 && RELIEF_TRANSPARENT_BOX]}
-          onPress={() => setSocialSub(0)}
+          onPress={() => {
+            Keyboard.dismiss();
+            setSocialSub(0);
+          }}
         >
           {socialSub === 0 && <ReliefBackdrop kind="pill" />}
           <Text style={[styles.subTabText, socialSub === 0 && styles.subTabTextActive]}>
@@ -63,6 +67,7 @@ export function SocialTab({
         <TouchableOpacity
           style={[styles.subTabBtn, socialSub === 1 && styles.subTabActive, isRelief && socialSub === 1 && RELIEF_TRANSPARENT_BOX]}
           onPress={() => {
+            Keyboard.dismiss();
             setSocialSub(1);
             PawPartyBridge.loadPostcards();
           }}
@@ -75,9 +80,22 @@ export function SocialTab({
         </TouchableOpacity>
       </View>
 
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, overflow: 'hidden' }}>
         {mountedSubs[0] && (
-          <View style={{ flex: 1, display: socialSub === 0 ? 'flex' : 'none' }}>
+          <View
+            pointerEvents={socialSub === 0 ? 'auto' : 'none'}
+            accessibilityElementsHidden={socialSub !== 0}
+            importantForAccessibility={socialSub === 0 ? 'auto' : 'no-hide-descendants'}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              opacity: socialSub === 0 ? 1 : 0,
+              zIndex: socialSub === 0 ? 1 : 0,
+            }}
+          >
             <GroupChatPane
               state={state}
               allUnlockedSkins={allUnlockedSkins}
@@ -87,7 +105,20 @@ export function SocialTab({
           </View>
         )}
         {mountedSubs[1] && (
-          <View style={{ flex: 1, display: socialSub === 1 ? 'flex' : 'none' }}>
+          <View
+            pointerEvents={socialSub === 1 ? 'auto' : 'none'}
+            accessibilityElementsHidden={socialSub !== 1}
+            importantForAccessibility={socialSub === 1 ? 'auto' : 'no-hide-descendants'}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              opacity: socialSub === 1 ? 1 : 0,
+              zIndex: socialSub === 1 ? 1 : 0,
+            }}
+          >
             <PostcardsPane
               state={state}
               allUnlockedSkins={allUnlockedSkins}

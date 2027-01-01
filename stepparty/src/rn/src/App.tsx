@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
   Platform,
   SafeAreaView,
   Text,
@@ -97,8 +98,11 @@ export default function App() {
 }
 
 /**
- * Freezes reconciliation of hidden keep-mounted tabs so native state updates
- * only re-render the single currently visible tab instead of all 5 mounted tabs.
+ * 1-frame GPU tab pane:
+ * - Keeps mounted tabs at full layout dimensions (`position: 'absolute'`) instead of `display: 'none'`
+ *   so Android Yoga layout, FlatList subviews, and NativeSvg raster bitmaps stay 100% warm across switches.
+ * - Toggles visibility with `opacity` + `zIndex` + `pointerEvents` + accessibility hiding for an instant GPU flip.
+ * - Freezes reconciliation of inactive tabs (`!prev.isActive && !next.isActive`).
  */
 const FrozenTabPane = React.memo(
   function FrozenTabPane({
@@ -109,7 +113,20 @@ const FrozenTabPane = React.memo(
     children: React.ReactNode;
   }) {
     return (
-      <View style={{ flex: 1, display: isActive ? 'flex' : 'none' }}>
+      <View
+        pointerEvents={isActive ? 'auto' : 'none'}
+        accessibilityElementsHidden={!isActive}
+        importantForAccessibility={isActive ? 'auto' : 'no-hide-descendants'}
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          opacity: isActive ? 1 : 0,
+          zIndex: isActive ? 1 : 0,
+        }}
+      >
         {children}
       </View>
     );
@@ -159,6 +176,7 @@ function PawPartyShell({
   const [tab, setTab] = useState<number>(0); // 0=Party, 1=Pets, 2=Chat, 3=History, 4=Settings
   const [mountedTabs, setMountedTabs] = useState<Record<number, boolean>>({ 0: true });
   const [requestedSocialSub, setRequestedSocialSub] = useState<number | null>(null);
+  const handleConsumedSocialSub = useCallback(() => setRequestedSocialSub(null), []);
   const [dailyRange, setDailyRange] = useState<number>(30);
   const [uiTheme, setUiTheme] = useState<UiTheme>(() => getUiTheme());
   const lastTabSyncRef = useRef<Record<number, number>>({});
@@ -905,7 +923,7 @@ function PawPartyShell({
       <GlobalHeader state={state} />
       <GlobalBannerSlot />
 
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, overflow: 'hidden' }}>
         {mountedTabs[0] && (
           <FrozenTabPane isActive={tab === 0}>
             <PartyTab
@@ -935,7 +953,7 @@ function PawPartyShell({
               unreadChatMessages={unreadChatMessages}
               unreadPostcards={postcards.unreadPostcards}
               requestedSubTab={requestedSocialSub}
-              onConsumedSubTab={() => setRequestedSocialSub(null)}
+              onConsumedSubTab={handleConsumedSocialSub}
               isActive={tab === 2}
             />
           </FrozenTabPane>
@@ -1021,14 +1039,21 @@ function PawPartyShell({
               ]}
               onPress={() => {
                 if (item.idx === tab) return;
+                Keyboard.dismiss();
                 setTab(item.idx);
                 const now = Date.now();
                 const last = lastTabSyncRef.current[item.idx] ?? 0;
                 if (now - last > 15_000) {
                   lastTabSyncRef.current[item.idx] = now;
-                  if (item.idx === 0) PawPartyBridge.syncSteps();
-                  if (item.idx === 1) PawPartyBridge.loadGachaData();
-                  if (item.idx === 2) PawPartyBridge.loadPostcards();
+                  // Defer background bridge refresh until after the 1-frame tab switch paints
+                  // (use rAF + setTimeout(0) instead of InteractionManager, which stalls on Animated.loop)
+                  requestAnimationFrame(() => {
+                    setTimeout(() => {
+                      if (item.idx === 0) PawPartyBridge.syncSteps();
+                      if (item.idx === 1) PawPartyBridge.loadGachaData();
+                      if (item.idx === 2) PawPartyBridge.loadPostcards();
+                    }, 0);
+                  });
                 }
               }}
             >

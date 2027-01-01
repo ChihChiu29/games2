@@ -3,6 +3,7 @@ import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { GachaSkin, PawPartyState } from '../types';
 import { onAppBackground } from '../utils/appLifecycle';
+import { createKeyedHydrator } from '../utils/asyncQueue';
 import { normalizeRoomId, todayTwDate } from '../utils/domain';
 import { computeEffectivePetBoostPercent, MAX_HEARTS } from '../utils/petBoost';
 
@@ -37,8 +38,6 @@ interface PersistedOverlay {
 }
 
 let overlay: PersistedOverlay = { pets: {}, foods: {} };
-let hydrated = false;
-let hydratePromise: Promise<void> | null = null;
 let version = 0;
 let lastKnownUid = '';
 const listeners = new Set<() => void>();
@@ -252,59 +251,52 @@ onAppBackground(() => {
   flushDirtyPetHearts().catch(() => {});
 });
 
-async function ensureHydrated(): Promise<void> {
-  if (hydrated) return;
-  if (hydratePromise) return hydratePromise;
-  if (!PlatformBridge.isAvailable()) {
-    hydrated = true;
-    return;
-  }
-  hydratePromise = (async () => {
-    try {
-      const raw = await PlatformBridge.kv.get(KV_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<PersistedOverlay>;
-        const now = Date.now();
-        const nextPets: Record<string, LocalPetHeartOverride> = { ...overlay.pets };
-        if (parsed.pets && typeof parsed.pets === 'object') {
-          for (const [id, ov] of Object.entries(parsed.pets)) {
-            if (ov && typeof ov.hearts === 'number' && now - (ov.updatedAtMs || 0) < OVERRIDE_TTL_MS) {
-              const cur = nextPets[id];
-              if (!cur || ov.hearts > cur.hearts) {
-                nextPets[id] = ov;
-              }
+const overlayHydrator = createKeyedHydrator(async () => {
+  if (!PlatformBridge.isAvailable()) return;
+  try {
+    const raw = await PlatformBridge.kv.get(KV_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<PersistedOverlay>;
+      const now = Date.now();
+      const nextPets: Record<string, LocalPetHeartOverride> = { ...overlay.pets };
+      if (parsed.pets && typeof parsed.pets === 'object') {
+        for (const [id, ov] of Object.entries(parsed.pets)) {
+          if (ov && typeof ov.hearts === 'number' && now - (ov.updatedAtMs || 0) < OVERRIDE_TTL_MS) {
+            const cur = nextPets[id];
+            if (!cur || ov.hearts > cur.hearts) {
+              nextPets[id] = ov;
             }
           }
         }
-        const nextFoods: Record<string, LocalFoodPending> = { ...overlay.foods };
-        if (parsed.foods && typeof parsed.foods === 'object') {
-          for (const [id, fp] of Object.entries(parsed.foods)) {
-            if (fp && typeof fp.consumed === 'number' && fp.consumed > 0 && now - (fp.updatedAtMs || 0) < OVERRIDE_TTL_MS) {
-              const cur = nextFoods[id];
-              if (!cur) {
-                nextFoods[id] = fp;
-              } else if ((fp.unsyncedDelta ?? 0) > 0) {
-                // Preserve any unsynced pre-hydration offline feeds
-                nextFoods[id] = {
-                  ...cur,
-                  consumed: cur.consumed + (fp.unsyncedDelta ?? 0),
-                  unsyncedDelta: (cur.unsyncedDelta ?? 0) + (fp.unsyncedDelta ?? 0),
-                };
-              }
-            }
-          }
-        }
-        overlay = { pets: nextPets, foods: nextFoods };
-        notifyAll();
       }
-    } catch {
-      // ignore corrupt kv
-    } finally {
-      hydrated = true;
-      hydratePromise = null;
+      const nextFoods: Record<string, LocalFoodPending> = { ...overlay.foods };
+      if (parsed.foods && typeof parsed.foods === 'object') {
+        for (const [id, fp] of Object.entries(parsed.foods)) {
+          if (fp && typeof fp.consumed === 'number' && fp.consumed > 0 && now - (fp.updatedAtMs || 0) < OVERRIDE_TTL_MS) {
+            const cur = nextFoods[id];
+            if (!cur) {
+              nextFoods[id] = fp;
+            } else if ((fp.unsyncedDelta ?? 0) > 0) {
+              // Preserve any unsynced pre-hydration offline feeds
+              nextFoods[id] = {
+                ...cur,
+                consumed: cur.consumed + (fp.unsyncedDelta ?? 0),
+                unsyncedDelta: (cur.unsyncedDelta ?? 0) + (fp.unsyncedDelta ?? 0),
+              };
+            }
+          }
+        }
+      }
+      overlay = { pets: nextPets, foods: nextFoods };
+      notifyAll();
     }
-  })();
-  return hydratePromise;
+  } catch {
+    // ignore corrupt kv
+  }
+});
+
+function ensureHydrated(): Promise<void> {
+  return overlayHydrator.ensure('pet_care');
 }
 
 /**

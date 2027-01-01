@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { PlatformBridge } from '../platformBridge';
+import { createKeyedHydrator } from '../utils/asyncQueue';
+import { normalizeRoomId } from '../utils/domain';
 
 export interface InteractionEntry {
   count: number;
@@ -9,61 +11,50 @@ export interface InteractionEntry {
 export type InteractionFreqMap = Record<string, InteractionEntry>;
 
 const cacheByRoom = new Map<string, InteractionFreqMap>();
-const hydrationByRoom = new Map<string, Promise<InteractionFreqMap>>();
 const listeners = new Set<() => void>();
 
-function normalizeRoom(raw: string): string {
-  return raw.trim().toUpperCase().replace(/[/\\]/g, '').slice(0, 32);
-}
-
 function kvKey(roomId: string): string {
-  return `interaction_freq:${normalizeRoom(roomId)}`;
+  return `interaction_freq:${normalizeRoomId(roomId)}`;
 }
 
 function notify() {
   listeners.forEach(fn => fn());
 }
 
-function hydrate(roomId: string): Promise<InteractionFreqMap> {
-  const clean = normalizeRoom(roomId);
-  if (!clean) return Promise.resolve({});
-  const existing = hydrationByRoom.get(clean);
-  if (existing) return existing.then(() => cacheByRoom.get(clean) ?? {});
-
-  const p = (async (): Promise<InteractionFreqMap> => {
-    try {
-      const raw = await PlatformBridge.kv.get(kvKey(clean));
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          const valid: InteractionFreqMap = {};
-          for (const [uid, val] of Object.entries(parsed)) {
-            if (
-              val &&
-              typeof val === 'object' &&
-              typeof (val as InteractionEntry).count === 'number' &&
-              typeof (val as InteractionEntry).lastAt === 'number'
-            ) {
-              valid[uid] = {
-                count: (val as InteractionEntry).count,
-                lastAt: (val as InteractionEntry).lastAt,
-              };
-            }
+const roomHydrator = createKeyedHydrator(async clean => {
+  try {
+    const raw = await PlatformBridge.kv.get(kvKey(clean));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const valid: InteractionFreqMap = {};
+        for (const [uid, val] of Object.entries(parsed)) {
+          if (
+            val &&
+            typeof val === 'object' &&
+            typeof (val as InteractionEntry).count === 'number' &&
+            typeof (val as InteractionEntry).lastAt === 'number'
+          ) {
+            valid[uid] = {
+              count: (val as InteractionEntry).count,
+              lastAt: (val as InteractionEntry).lastAt,
+            };
           }
-          cacheByRoom.set(clean, valid);
-          notify();
-          return valid;
         }
+        cacheByRoom.set(clean, valid);
+        notify();
+        return;
       }
-    } catch {
-      // ignore storage errors
     }
-    if (!cacheByRoom.has(clean)) cacheByRoom.set(clean, {});
-    return cacheByRoom.get(clean) ?? {};
-  })();
+  } catch {
+    // ignore storage errors
+  }
+  if (!cacheByRoom.has(clean)) cacheByRoom.set(clean, {});
+});
 
-  hydrationByRoom.set(clean, p);
-  return p;
+function hydrate(roomId: string): Promise<void> {
+  const clean = normalizeRoomId(roomId);
+  return clean ? roomHydrator.ensure(clean) : Promise.resolve();
 }
 
 export async function recordInteractions(
@@ -72,7 +63,7 @@ export async function recordInteractions(
   weight = 1,
   selfUserId?: string,
 ): Promise<void> {
-  const clean = normalizeRoom(roomId);
+  const clean = normalizeRoomId(roomId);
   if (!clean || targetUserIds.length === 0) return;
   const unique = Array.from(new Set(targetUserIds)).filter(uid => !!uid && uid !== selfUserId);
   if (unique.length === 0) return;
@@ -113,7 +104,7 @@ export function sortByInteractionFreq<T extends { userId: string }>(
 }
 
 export function useInteractionFreq(roomId: string): InteractionFreqMap {
-  const clean = normalizeRoom(roomId);
+  const clean = normalizeRoomId(roomId);
   const [freq, setFreq] = useState<InteractionFreqMap>(() => cacheByRoom.get(clean) ?? {});
 
   useEffect(() => {

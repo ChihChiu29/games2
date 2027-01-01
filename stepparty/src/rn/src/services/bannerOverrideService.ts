@@ -326,8 +326,8 @@ export async function drawFromBanner(
 
   drawInFlight = true;
   try {
-    // Wait only if a native gacha mutation (feed/gift/pin) fired in the last 1.2s;
-    // pet pokes now coalesce directly to `petHearts.*` and never block gacha draws.
+    // Wait only if a native-only gacha mutation (giftSnack/pin) fired in the last 1.2s;
+    // both pet pokes and snack feeds now coalesce directly via PlatformBridge.fs and never stall draws.
     await waitForNativeGachaSettle(1200);
 
     const docPath = `users/${uid}/gacha/state`;

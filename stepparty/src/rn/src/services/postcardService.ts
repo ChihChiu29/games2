@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { PawPartyState, PostcardData } from '../types';
@@ -46,12 +47,134 @@ export interface SendPhysicalPostcardResult {
 // doesn't overwrite our "✉️ Postcard mailed!" toast or pop up after posting a postcard to chat.
 let suppressDeleteToastUntilMs = 0;
 
+// 0ms optimistic overlay for postcard delete/mail & showoff pin toggles (echo-convergent + 8s safety TTL)
+const OVERLAY_TTL_MS = 8000;
+const MAX_SHOWOFF_POSTCARDS = 5;
+const hiddenPostcardExpiry = new Map<string, number>();
+const pinOverrides = new Map<string, { desired: boolean; expiresAtMs: number }>();
+const postcardOverlayListeners = new Set<() => void>();
+
+function notifyPostcardOverlay() {
+  postcardOverlayListeners.forEach(fn => fn());
+}
+
+function scheduleOverlayExpiry(delayMs = OVERLAY_TTL_MS) {
+  setTimeout(() => {
+    const now = Date.now();
+    let changed = false;
+    hiddenPostcardExpiry.forEach((exp, id) => {
+      if (exp <= now) {
+        hiddenPostcardExpiry.delete(id);
+        changed = true;
+      }
+    });
+    pinOverrides.forEach((ov, id) => {
+      if (ov.expiresAtMs <= now) {
+        pinOverrides.delete(id);
+        changed = true;
+      }
+    });
+    if (changed) notifyPostcardOverlay();
+  }, delayMs + 40);
+}
+
+/**
+ * Reactive 0ms optimistic overlay for Postcards (hides deleted/mailed cards immediately
+ * and flips showoff pin state immediately, converging automatically when native echoes).
+ */
+export function usePostcardOverlay(state: PawPartyState): {
+  hiddenIds: Set<string>;
+  isPinned: (cardId: string) => boolean;
+} {
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    const bump = () => setTick(t => t + 1);
+    postcardOverlayListeners.add(bump);
+    return () => {
+      postcardOverlayListeners.delete(bump);
+    };
+  }, []);
+
+  // Echo convergence: prune entries once native state reflects them
+  useEffect(() => {
+    let changed = false;
+    const now = Date.now();
+    const receivedIds = new Set(state.receivedPostcards.map(p => p.id));
+    hiddenPostcardExpiry.forEach((exp, id) => {
+      if (!receivedIds.has(id) || exp <= now) {
+        hiddenPostcardExpiry.delete(id);
+        changed = true;
+      }
+    });
+    const nativePinned = new Set(state.gachaState.showoffPostcardIds);
+    pinOverrides.forEach((ov, id) => {
+      if (nativePinned.has(id) === ov.desired || ov.expiresAtMs <= now) {
+        pinOverrides.delete(id);
+        changed = true;
+      }
+    });
+    if (changed) notifyPostcardOverlay();
+  }, [state.receivedPostcards, state.gachaState.showoffPostcardIds]);
+
+  const now = Date.now();
+  const activeHidden = new Set<string>();
+  hiddenPostcardExpiry.forEach((exp, id) => {
+    if (exp > now) activeHidden.add(id);
+  });
+
+  const isPinned = (cardId: string): boolean => {
+    const ov = pinOverrides.get(cardId);
+    if (ov && ov.expiresAtMs > Date.now()) return ov.desired;
+    return state.gachaState.showoffPostcardIds.includes(cardId);
+  };
+
+  return { hiddenIds: activeHidden, isPinned };
+}
+
 /**
  * Physical Postcard service:
  * - Sending a postcard transfers ownership to a single friend and removes it from the sender's inventory.
  * - Posting a postcard to Group Chat consumes it from the poster's inventory (leaving it visible in chat).
  */
 export const PostcardService = {
+  hidePostcardOptimistic(cardId: string): void {
+    if (!cardId) return;
+    hiddenPostcardExpiry.set(cardId, Date.now() + OVERLAY_TTL_MS);
+    notifyPostcardOverlay();
+    scheduleOverlayExpiry();
+  },
+
+  restorePostcardOptimistic(cardId: string): void {
+    if (!cardId) return;
+    if (hiddenPostcardExpiry.delete(cardId)) {
+      notifyPostcardOverlay();
+    }
+  },
+
+  togglePinOptimistic(
+    cardId: string,
+    nextPinned: boolean,
+    currentPinnedIds: string[] = [],
+  ): void {
+    if (!cardId) return;
+    const exp = Date.now() + OVERLAY_TTL_MS;
+    pinOverrides.set(cardId, { desired: nextPinned, expiresAtMs: exp });
+    // Mirror native FIFO eviction when pinning a 6th postcard
+    if (
+      nextPinned &&
+      currentPinnedIds.length >= MAX_SHOWOFF_POSTCARDS &&
+      !currentPinnedIds.includes(cardId)
+    ) {
+      const evictedId = currentPinnedIds[0];
+      if (evictedId) {
+        pinOverrides.set(evictedId, { desired: false, expiresAtMs: exp });
+      }
+    }
+    notifyPostcardOverlay();
+    scheduleOverlayExpiry();
+  },
+
   isSuppressingDeleteToast(): boolean {
     return Date.now() < suppressDeleteToastUntilMs;
   },

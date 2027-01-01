@@ -29,10 +29,8 @@ import {
   markPostCardSeen,
   useChatSeenVersion,
 } from '../../services/chatSeenStore';
-import { ChatService } from '../../services/chatService';
 import { recordInteractions, sortByInteractionFreq, useInteractionFreq } from '../../services/interactionFreq';
 import { OptimisticSync, useOptimisticOverlay, usePostReactionOverrides } from '../../services/optimisticSync';
-import { PostcardService } from '../../services/postcardService';
 import { COLORS, formatRelativeTime, getUiTheme, REACTION_EMOJIS, styles } from '../../theme';
 import type { BulletinPost, GachaSkin, PawPartyState, PostcardData } from '../../types';
 
@@ -591,11 +589,19 @@ export function GroupChatPane({
   const [attachedPostcardId, setAttachedPostcardId] = useState<string | null>(null);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [showMentionBar, setShowMentionBar] = useState(false);
-  const [isSending, setIsSending] = useState(false);
 
   const chatListRef = useRef<FlatList<BulletinPost> | null>(null);
   const chatInputRef = useRef<TextInput | null>(null);
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevMsgCountRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    };
+  }, []);
   const interactionFreq = useInteractionFreq(state.profile.roomId || '');
 
   const roomMembers = useMemo(() => {
@@ -739,7 +745,11 @@ export function GroupChatPane({
       });
       setMentionQuery(null);
       setShowMentionBar(false);
-      setTimeout(() => chatInputRef.current?.focus(), 20);
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = setTimeout(() => {
+        focusTimerRef.current = null;
+        chatInputRef.current?.focus();
+      }, 20);
       return;
     }
 
@@ -773,80 +783,61 @@ export function GroupChatPane({
     setChatDraft(prev => appendMentionTokens(prev, unmentionedUids));
   };
 
-  const busy = isSending;
-  const canSendChat = (chatDraft.trim().length > 0 || !!attachedPostcardId) && !busy;
+  const canSendChat = chatDraft.trim().length > 0 || !!attachedPostcardId;
 
-  const queueOfflineMessage = async (text: string, mentionIds: string[] = activeMentionIds) => {
-    const queued = await ChatOutbox.enqueue({
-      roomId: state.profile.roomId || '',
-      text,
-      attachedPostcardId,
-      mentionedUserIds: mentionIds,
-    });
-    if (queued) {
-      setChatDraft('');
-      setAttachedPostcardId(null);
-      setMentionQuery(null);
-      setShowMentionBar(false);
-      notify.toast(
-        t3(
-          lang,
-          '📡 Saved — will send automatically when back online',
-          '📡 已暫存，恢復連線後將自動發送',
-          '📡 임시 저장됨 — 온라인 시 자동 전송됩니다',
-        ),
-        'info',
-        2600,
-      );
-      setTimeout(() => chatListRef.current?.scrollToOffset({ offset: 0, animated: true }), 120);
-    }
-  };
-
-  const handleSendChat = async () => {
+  // Unified 0ms optimistic send path (online & offline):
+  // Immediately enqueues into ChatOutbox, clears the composer without ever blocking on network,
+  // and triggers background delivery so flaky networks never freeze the chat UI.
+  const handleSendChat = () => {
     const effectiveMentionIds = [...activeMentionIds];
     const text = chatDraft.trim();
-    if ((!text && !attachedPostcardId) || busy) return;
+    const cardId = attachedPostcardId;
+    if (!text && !cardId) return;
+
+    const roomId = state.profile.roomId || '';
+    if (!roomId) return;
 
     if (effectiveMentionIds.length > 0) {
-      recordInteractions(state.profile.roomId || '', effectiveMentionIds, 2, state.profile.userId).catch(() => {});
+      recordInteractions(roomId, effectiveMentionIds, 2, state.profile.userId).catch(() => {});
     }
 
-    setIsSending(true);
-    try {
-      // Offline-first (§1 & §5): queue locally immediately instead of failing or locking the composer
-      if (state.isOffline) {
-        await queueOfflineMessage(text, effectiveMentionIds);
-        return;
-      }
+    // Clear composer synchronously (0ms UI responsiveness)
+    setChatDraft('');
+    setAttachedPostcardId(null);
+    setMentionQuery(null);
+    setShowMentionBar(false);
 
-      const ok = await ChatService.postBulletin(
-        state,
-        text,
-        attachedCard,
-        effectiveMentionIds,
-        attachedPostcardId,
-      );
-      if (ok) {
-        // Physical postcard model: posting a postcard to chat consumes it from your inventory
-        if (attachedCard || attachedPostcardId) {
-          PostcardService.consumeOwnedPostcard(state, attachedCard ?? attachedPostcardId!, {
-            silent: true,
-          }).catch(() => {});
+    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    scrollTimerRef.current = setTimeout(() => {
+      scrollTimerRef.current = null;
+      chatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+    }, 60);
+
+    const wasOffline = state.isOffline;
+    ChatOutbox.enqueue({
+      roomId,
+      text,
+      attachedPostcardId: cardId,
+      mentionedUserIds: effectiveMentionIds,
+    })
+      .then(queued => {
+        if (!queued) return;
+        if (wasOffline) {
+          notify.toast(
+            t3(
+              lang,
+              '📡 Saved — will send automatically when back online',
+              '📡 已暫存，恢復連線後將自動發送',
+              '📡 임시 저장됨 — 온라인 시 자동 전송됩니다',
+            ),
+            'info',
+            2600,
+          );
+          return;
         }
-        setChatDraft('');
-        setAttachedPostcardId(null);
-        setMentionQuery(null);
-        setShowMentionBar(false);
-        setTimeout(() => chatListRef.current?.scrollToOffset({ offset: 0, animated: true }), 120);
-      } else {
-        await queueOfflineMessage(text, effectiveMentionIds);
-      }
-    } catch {
-      // Network drop / 12s timeout — seamlessly queue as pending so the user's message & photo are never lost
-      await queueOfflineMessage(text, effectiveMentionIds);
-    } finally {
-      setIsSending(false);
-    }
+        ChatOutbox.flush(() => latestStateRef.current).catch(() => {});
+      })
+      .catch(() => {});
   };
 
   const uiTheme = getUiTheme();
@@ -1312,7 +1303,7 @@ export function GroupChatPane({
             onPress={handleSendChat}
           >
             <ReliefBackdrop kind="pillDark" />
-            <Text style={styles.primaryBtnText}>{busy ? '...' : t3(lang, 'Post', '發佈', '게시')}</Text>
+            <Text style={styles.primaryBtnText}>{t3(lang, 'Post', '發佈', '게시')}</Text>
           </TouchableOpacity>
         </View>
 

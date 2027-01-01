@@ -3,10 +3,12 @@ import { Animated, Text, TouchableOpacity, View } from 'react-native';
 import { AppDialog } from '../components/AppDialog';
 import { PetSprite } from '../components/PetSprite';
 import { ProgressBar } from '../components/ui';
+import { useSafeAsyncAction } from '../hooks/useSafeAsyncAction';
+import { useTapAnimationQueue } from '../hooks/useTapAnimationQueue';
 import { t3 } from '../i18n';
 import { useNotify } from '../notifications/NotificationCenter';
-import { OptimisticSync, useOptimisticOverlay } from '../services/optimisticSync';
-import { SocialService, useOtaCheeredIds } from '../services/socialService';
+import { OptimisticSync, useCheeredTodayIds } from '../services/optimisticSync';
+import { SocialService } from '../services/socialService';
 import { COLORS, fmtNum, styles } from '../theme';
 import type { PawPartyState, RoomPlayer } from '../types';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -27,93 +29,37 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
   const [pats, setPats] = useState(0);
   const patsRef = useRef(0);
   const cheeredTriggeredRef = useRef(false);
-  const [cheeredLocal, setCheeredLocal] = useState(false);
-  const otaCheeredIds = useOtaCheeredIds();
-  const optimistic = useOptimisticOverlay(state.profile.roomId || '');
+  const cheeredTodayIds = useCheeredTodayIds(state);
   const pokeScale = useRef(new Animated.Value(1)).current;
-  const bounceAnimRef = useRef<Animated.CompositeAnimation | null>(null);
-  const animQueueCountRef = useRef(0);
-  const animRunningRef = useRef(false);
-  const stopAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { run: runKickVote } = useSafeAsyncAction();
 
-  useEffect(() => {
-    let active = true;
-    SocialService.isCheeredToday(state, friend.userId)
-      .then(v => {
-        if (active && v) setCheeredLocal(true);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [friend.userId, state.cheeredTodayIds]);
-
-  const alreadyCheered =
-    cheeredLocal ||
-    otaCheeredIds.has(friend.userId) ||
-    optimistic.optimisticCheeredIds.has(friend.userId) ||
-    state.cheeredTodayIds.includes(friend.userId);
+  const alreadyCheered = cheeredTodayIds.has(friend.userId);
   const kickInfo = state.kickVotesByTarget[friend.userId];
   const voteCount = kickInfo?.voteCount ?? 0;
   const votedByMe = kickInfo?.votedByMe ?? false;
   const targetPats = 3;
 
-  const stopCheerAnimation = () => {
-    animQueueCountRef.current = 0;
-    animRunningRef.current = false;
-    if (stopAnimTimerRef.current) {
-      clearTimeout(stopAnimTimerRef.current);
-      stopAnimTimerRef.current = null;
-    }
-    if (bounceAnimRef.current) {
-      bounceAnimRef.current.stop();
-      bounceAnimRef.current = null;
-    }
-    pokeScale.setValue(1);
-  };
+  const { enqueue: enqueueBounce, stopAll: stopCheerAnimation } = useTapAnimationQueue<void>({
+    idleStopMs: 200,
+    maxQueue: 4,
+    runStep: (_payload, onComplete) => {
+      pokeScale.setValue(0.88);
+      const bounce = Animated.timing(pokeScale, {
+        toValue: 1,
+        duration: 120,
+        useNativeDriver: true,
+      });
+      bounce.start(({ finished }) => {
+        if (finished) onComplete();
+      });
+      return { primary: bounce };
+    },
+    onReset: () => {
+      pokeScale.setValue(1);
+    },
+  });
 
-  useEffect(() => {
-    return () => {
-      stopCheerAnimation();
-    };
-  }, []);
-
-  const playNextCheerAnim = () => {
-    if (animQueueCountRef.current <= 0) {
-      animRunningRef.current = false;
-      return;
-    }
-    animQueueCountRef.current -= 1;
-    animRunningRef.current = true;
-    pokeScale.setValue(0.88);
-    const bounce = Animated.timing(pokeScale, {
-      toValue: 1,
-      duration: 120,
-      useNativeDriver: true,
-    });
-    bounceAnimRef.current = bounce;
-    bounce.start(({ finished }) => {
-      if (finished && bounceAnimRef.current === bounce) {
-        bounceAnimRef.current = null;
-        playNextCheerAnim();
-      }
-    });
-  };
-
-  const triggerBounce = () => {
-    // Only animation is queued; pat count already updated synchronously.
-    // Once user stops clicking (200ms idle) or closes dialog, empty the queue & stop immediately.
-    if (stopAnimTimerRef.current) {
-      clearTimeout(stopAnimTimerRef.current);
-    }
-    stopAnimTimerRef.current = setTimeout(() => {
-      stopCheerAnimation();
-    }, 200);
-    animQueueCountRef.current = Math.min(4, animQueueCountRef.current + 1);
-    if (!animRunningRef.current) {
-      playNextCheerAnim();
-    }
-  };
+  const triggerBounce = () => enqueueBounce(undefined);
 
   const handleClose = () => {
     stopCheerAnimation();
@@ -156,12 +102,13 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
                     }
                     destructive={!votedByMe}
                     onConfirm={() => {
-                      SocialService.voteToKick(state, friend.userId, friend.displayName)
-                        .then(res => {
+                      runKickVote(async isMounted => {
+                        try {
+                          const res = await SocialService.voteToKick(state, friend.userId, friend.displayName);
                           if (res.skipped) return;
                           if (res.kicked) {
                             notify.toast(t3(lang, `${friend.displayName} was removed from the room`, `${friend.displayName} 已被移出房間`, `${friend.displayName}님이 방에서 제외되었습니다`), 'info');
-                            onClose();
+                            if (isMounted()) onClose();
                           } else if (res.voted) {
                             notify.toast(
                               t3(lang, `Vote recorded (${res.voteCount}/3)`, `已匿名投票 (${res.voteCount}/3)`, `익명 투표 완료 (${res.voteCount}/3)`),
@@ -173,10 +120,10 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
                               'info',
                             );
                           }
-                        })
-                        .catch(() => {
+                        } catch {
                           notify.toast(t3(lang, 'Failed to submit vote', '投票失敗，請稍後再試', '투표 처리에 실패했습니다'), 'error');
-                        });
+                        }
+                      });
                     }}
                     onClose={closeConfirm}
                   />
@@ -215,7 +162,6 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
           setPats(next);
           if (next >= targetPats) {
             cheeredTriggeredRef.current = true;
-            setCheeredLocal(true);
             stopCheerAnimation();
             OptimisticSync.enqueueCheer(state, friend.userId, friend.displayName);
             notify.toast(

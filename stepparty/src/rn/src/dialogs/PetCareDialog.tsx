@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { AppDialog } from '../components/AppDialog';
 import { PetSprite } from '../components/PetSprite';
+import { useTapAnimationQueue } from '../hooks/useTapAnimationQueue';
 import { foodDisplayName, petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
@@ -35,12 +36,6 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
   const pokeScale = useRef(new Animated.Value(1)).current;
   const popOpacity = useRef(new Animated.Value(0)).current;
   const popTranslateY = useRef(new Animated.Value(0)).current;
-  const bounceAnimRef = useRef<Animated.CompositeAnimation | null>(null);
-  const popAnimRef = useRef<Animated.CompositeAnimation | null>(null);
-  const animQueueRef = useRef<(string | undefined)[]>([]);
-  const animRunningRef = useRef(false);
-  const mountedRef = useRef(true);
-  const stopAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastHapticMsRef = useRef(0);
   const lastToastMsRef = useRef(0);
   const [popText, setPopText] = useState<string>('');
@@ -85,108 +80,54 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
     }
   }, [selectedFoodId, ownedSnacks.length]);
 
-  const stopCheerAnimation = () => {
-    animQueueRef.current.length = 0;
-    animRunningRef.current = false;
-    if (stopAnimTimerRef.current) {
-      clearTimeout(stopAnimTimerRef.current);
-      stopAnimTimerRef.current = null;
-    }
-    if (bounceAnimRef.current) {
-      bounceAnimRef.current.stop();
-      bounceAnimRef.current = null;
-    }
-    if (popAnimRef.current) {
-      popAnimRef.current.stop();
-      popAnimRef.current = null;
-    }
-    pokeScale.setValue(1);
-    popOpacity.setValue(0);
-    popTranslateY.setValue(0);
-    if (mountedRef.current) {
-      setPopText('');
-    }
-  };
+  const { enqueue: triggerBounce, stopAll: stopCheerAnimation } = useTapAnimationQueue<string | undefined>({
+    idleStopMs: 200,
+    maxQueue: 4,
+    runStep: (floatingLabel, onComplete) => {
+      pokeScale.setValue(0.88);
+      const bounce = Animated.timing(pokeScale, {
+        toValue: 1,
+        duration: 120,
+        useNativeDriver: true,
+      });
+      bounce.start(({ finished }) => {
+        if (finished) onComplete();
+      });
+
+      let pop: Animated.CompositeAnimation | null = null;
+      if (floatingLabel) {
+        setPopText(floatingLabel);
+        popOpacity.setValue(1);
+        popTranslateY.setValue(0);
+        pop = Animated.parallel([
+          Animated.timing(popTranslateY, {
+            toValue: -22,
+            duration: 165,
+            useNativeDriver: true,
+          }),
+          Animated.timing(popOpacity, {
+            toValue: 0,
+            duration: 165,
+            useNativeDriver: true,
+          }),
+        ]);
+        pop.start();
+      }
+      return { primary: bounce, secondary: pop };
+    },
+    onReset: isMounted => {
+      pokeScale.setValue(1);
+      popOpacity.setValue(0);
+      popTranslateY.setValue(0);
+      if (isMounted) setPopText('');
+    },
+  });
 
   useEffect(() => {
-    mountedRef.current = true;
     return () => {
-      mountedRef.current = false;
-      stopCheerAnimation();
       flushPendingPokes(pet.id);
     };
   }, [pet.id]);
-
-  const playNextCheerAnim = () => {
-    if (animQueueRef.current.length === 0) {
-      animRunningRef.current = false;
-      return;
-    }
-    const floatingLabel = animQueueRef.current.shift();
-    animRunningRef.current = true;
-
-    pokeScale.setValue(0.88);
-    const bounce = Animated.timing(pokeScale, {
-      toValue: 1,
-      duration: 120,
-      useNativeDriver: true,
-    });
-    bounceAnimRef.current = bounce;
-    bounce.start(({ finished }) => {
-      if (finished && bounceAnimRef.current === bounce) {
-        bounceAnimRef.current = null;
-        playNextCheerAnim();
-      }
-    });
-
-    if (floatingLabel) {
-      if (popAnimRef.current) {
-        popAnimRef.current.stop();
-        popAnimRef.current = null;
-      }
-      setPopText(floatingLabel);
-      popOpacity.setValue(1);
-      popTranslateY.setValue(0);
-      const pop = Animated.parallel([
-        Animated.timing(popTranslateY, {
-          toValue: -22,
-          duration: 165,
-          useNativeDriver: true,
-        }),
-        Animated.timing(popOpacity, {
-          toValue: 0,
-          duration: 165,
-          useNativeDriver: true,
-        }),
-      ]);
-      popAnimRef.current = pop;
-      pop.start(({ finished }) => {
-        if (finished && popAnimRef.current === pop) {
-          popAnimRef.current = null;
-        }
-      });
-    }
-  };
-
-  const triggerBounce = (floatingLabel?: string) => {
-    // Only animation is queued; state already updated synchronously.
-    // Once user stops clicking (200ms idle) or closes dialog, empty the queue & stop immediately.
-    if (stopAnimTimerRef.current) {
-      clearTimeout(stopAnimTimerRef.current);
-    }
-    stopAnimTimerRef.current = setTimeout(() => {
-      stopCheerAnimation();
-    }, 200);
-
-    if (animQueueRef.current.length < 4) {
-      animQueueRef.current.push(floatingLabel);
-    } else {
-      animQueueRef.current[animQueueRef.current.length - 1] = floatingLabel;
-    }
-    if (!animRunningRef.current) {
-      playNextCheerAnim();
-    }
-  };
 
   const handleClose = () => {
     stopCheerAnimation();

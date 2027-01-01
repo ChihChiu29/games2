@@ -17,12 +17,16 @@ export interface LocalPetHeartOverride {
   pokedTodayGain: number;
   updatedAtMs: number;
   dirty?: boolean;
+  /** True when a walking/lead pet's heart boost % changed so flush triggers room step resync. */
+  needsRoomResync?: boolean;
 }
 
 interface LocalFoodPending {
   consumed: number;
   baseNativeCount: number;
   updatedAtMs: number;
+  /** Number of consumed snacks not yet flushed to Firestore via atomic increment(-delta). */
+  unsyncedDelta?: number;
 }
 
 interface PersistedOverlay {
@@ -36,22 +40,24 @@ let hydratePromise: Promise<void> | null = null;
 let version = 0;
 let lastKnownUid = '';
 const listeners = new Set<() => void>();
-const inFlightSyncByPet = new Map<string, Promise<unknown>>();
+let activeFlushPromise: Promise<boolean> | null = null;
+let flushRescheduleRequested = false;
 let syncTimer: ReturnType<typeof setTimeout> | null = null;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 const SYNC_DEBOUNCE_MS = 350;
 const PERSIST_DEBOUNCE_MS = 350;
 
 /**
- * Flush all dirty (unsynced) pet heart states as a SINGLE coalesced Firestore `updateDoc`
- * call (never replaying N individual `pokePet` bridge calls), then refresh native's
- * in-memory `gachaState` once via `loadGachaData()` (which also claims any 5♥ souvenir).
+ * Flush all dirty (unsynced) pet hearts and food deductions as a SINGLE coalesced
+ * Firestore `updateDoc` call (single-writer for `petHearts.*` & `foodInventory.*`,
+ * zero replay queue, strictly serialized so `increment(-delta)` can never double-fire),
+ * then refresh native's in-memory `gachaState` once via `loadGachaData()`.
  */
 export async function flushDirtyPetHearts(
   uidOverride?: string,
-  targetPetId?: string,
+  _targetPetId?: string,
 ): Promise<boolean> {
-  if (syncTimer && !targetPetId) {
+  if (syncTimer) {
     clearTimeout(syncTimer);
     syncTimer = null;
   }
@@ -59,79 +65,102 @@ export async function flushDirtyPetHearts(
   if (!uid || !PlatformBridge.isAvailable()) return false;
   lastKnownUid = uid;
 
-  // Ensure any persisted `dirty: true` pokes from a prior offline/killed session are hydrated first
-  await ensureHydrated();
-
-  const dirtyEntries: [string, LocalPetHeartOverride][] = [];
-  if (targetPetId) {
-    const ov = overlay.pets[targetPetId];
-    if (ov?.dirty && !inFlightSyncByPet.has(targetPetId)) {
-      dirtyEntries.push([targetPetId, ov]);
-    }
-  } else {
-    for (const [id, ov] of Object.entries(overlay.pets)) {
-      if (ov?.dirty && !inFlightSyncByPet.has(id)) {
-        dirtyEntries.push([id, ov]);
-      }
-    }
-  }
-  if (dirtyEntries.length === 0) return false;
-
-  const nowMs = Date.now();
-  const updates: Record<string, unknown> = { updatedAt: nowMs };
-  const snapshotByPet: Record<string, LocalPetHeartOverride> = {};
-  for (const [id, ov] of dirtyEntries) {
-    snapshotByPet[id] = ov;
-    updates[`petHearts.${id}`] = {
-      hearts: ov.hearts,
-      lastUpdatedMs: ov.updatedAtMs,
-      pokedTodayDate: ov.pokedTodayDate,
-      pokedTodayGain: ov.pokedTodayGain,
-    };
+  // Strictly serialize flushes so atomic food `increment(-delta)` is never double-sent
+  if (activeFlushPromise) {
+    flushRescheduleRequested = true;
+    return activeFlushPromise;
   }
 
-  let needsReschedule = false;
   let runSync!: Promise<boolean>;
   runSync = (async (): Promise<boolean> => {
+    // Ensure any persisted dirty pokes/feeds from a prior offline/killed session are hydrated first
+    await ensureHydrated();
+
+    const dirtyPets: [string, LocalPetHeartOverride][] = [];
+    for (const [id, ov] of Object.entries(overlay.pets)) {
+      if (ov?.dirty) dirtyPets.push([id, ov]);
+    }
+    const dirtyFoods: [string, number][] = [];
+    for (const [foodId, fp] of Object.entries(overlay.foods)) {
+      const delta = Math.max(0, Math.floor(fp?.unsyncedDelta ?? 0));
+      if (delta > 0) dirtyFoods.push([foodId, delta]);
+    }
+    if (dirtyPets.length === 0 && dirtyFoods.length === 0) return false;
+
+    const nowMs = Date.now();
+    const updates: Record<string, unknown> = { updatedAt: nowMs };
+    const snapshotByPet: Record<string, LocalPetHeartOverride> = {};
+    for (const [id, ov] of dirtyPets) {
+      snapshotByPet[id] = ov;
+      updates[`petHearts.${id}`] = {
+        hearts: ov.hearts,
+        lastUpdatedMs: ov.updatedAtMs,
+        pokedTodayDate: ov.pokedTodayDate,
+        pokedTodayGain: ov.pokedTodayGain,
+      };
+    }
+    const snapshotFoodDelta: Record<string, number> = {};
+    for (const [foodId, delta] of dirtyFoods) {
+      snapshotFoodDelta[foodId] = delta;
+      updates[`foodInventory.${foodId}`] = PlatformBridge.fs.increment(-delta);
+    }
+
+    let needsReschedule = false;
     try {
       await PlatformBridge.fs.updateDoc(`users/${uid}/gacha/state`, updates);
       const nextPets = { ...overlay.pets };
+      const nextFoods = { ...overlay.foods };
       let changed = false;
+
+      let shouldResyncRoom = false;
       for (const [id, snap] of Object.entries(snapshotByPet)) {
+        if (snap.needsRoomResync) shouldResyncRoom = true;
         const cur = nextPets[id];
         if (cur === snap) {
-          nextPets[id] = { ...cur, dirty: false };
+          nextPets[id] = { ...cur, dirty: false, needsRoomResync: false };
           changed = true;
         } else if (cur?.dirty) {
-          // User tapped again while the write was in flight -> schedule one more coalesced write
           needsReschedule = true;
         }
       }
+
+      for (const [foodId, sentDelta] of Object.entries(snapshotFoodDelta)) {
+        const cur = nextFoods[foodId];
+        if (cur) {
+          const remaining = Math.max(0, Math.floor((cur.unsyncedDelta ?? 0) - sentDelta));
+          nextFoods[foodId] = { ...cur, unsyncedDelta: remaining };
+          changed = true;
+          if (remaining > 0) {
+            needsReschedule = true;
+          }
+        }
+      }
+
       if (changed) {
-        overlay = { ...overlay, pets: nextPets };
+        overlay = { pets: nextPets, foods: nextFoods };
         persistSoon();
       }
       // Refresh native in-memory gachaState ONCE (also claims 5♥ souvenirs automatically)
       PawPartyBridge.loadGachaData();
+      if (shouldResyncRoom) {
+        PawPartyBridge.syncSteps();
+      }
       return true;
     } catch {
-      // Offline or transient network error: keep `dirty: true` in KV for reconnect flush
+      // Offline or transient network error: keep dirty flags & unsyncedDelta in KV for reconnect flush
       return false;
     } finally {
-      for (const id of Object.keys(snapshotByPet)) {
-        if (inFlightSyncByPet.get(id) === runSync) {
-          inFlightSyncByPet.delete(id);
-        }
+      if (activeFlushPromise === runSync) {
+        activeFlushPromise = null;
       }
-      if (needsReschedule) {
+      if (needsReschedule || flushRescheduleRequested) {
+        flushRescheduleRequested = false;
         scheduleCoalescedSync();
       }
     }
   })();
 
-  for (const id of Object.keys(snapshotByPet)) {
-    inFlightSyncByPet.set(id, runSync);
-  }
+  activeFlushPromise = runSync;
   return runSync;
 }
 
@@ -247,8 +276,16 @@ async function ensureHydrated(): Promise<void> {
         if (parsed.foods && typeof parsed.foods === 'object') {
           for (const [id, fp] of Object.entries(parsed.foods)) {
             if (fp && typeof fp.consumed === 'number' && fp.consumed > 0 && now - (fp.updatedAtMs || 0) < OVERRIDE_TTL_MS) {
-              if (!nextFoods[id]) {
+              const cur = nextFoods[id];
+              if (!cur) {
                 nextFoods[id] = fp;
+              } else if ((fp.unsyncedDelta ?? 0) > 0) {
+                // Preserve any unsynced pre-hydration offline feeds
+                nextFoods[id] = {
+                  ...cur,
+                  consumed: cur.consumed + (fp.unsyncedDelta ?? 0),
+                  unsyncedDelta: (cur.unsyncedDelta ?? 0) + (fp.unsyncedDelta ?? 0),
+                };
               }
             }
           }
@@ -355,8 +392,10 @@ export function getEffectiveFoodCount(state: PawPartyState, foodId: string): num
   const nativeCount = state.gachaState.foodInventory[foodId] ?? 0;
   const fp = overlay.foods[foodId];
   if (!fp || fp.consumed <= 0) return nativeCount;
-  // Native already caught up and deducted at least fp.consumed items -> prune settled entry
-  if (nativeCount <= fp.baseNativeCount - fp.consumed) {
+  // Never prune while an unsynced food deduction is still waiting to flush to Firestore.
+  // Once synced (`unsyncedDelta === 0`) and native caught up, prune settled entry so newly
+  // gained snacks (foraging, gifts, co-op rewards) are never mistakenly re-deducted.
+  if ((fp.unsyncedDelta ?? 0) <= 0 && nativeCount <= fp.baseNativeCount - fp.consumed) {
     const nextFoods = { ...overlay.foods };
     delete nextFoods[foodId];
     overlay = { ...overlay, foods: nextFoods };
@@ -397,6 +436,15 @@ export function pokePetUnified(
   const uid = (state.profile.userId || '').trim();
   if (uid) lastKnownUid = uid;
   const useCoalescedFs = PlatformBridge.isAvailable() && Boolean(uid);
+  const rarity: GachaSkin['rarity'] =
+    state.gachaSeason.skins.find(s => s.id === petId)?.rarity ??
+    state.gachaState.unlockedSkinsMeta[petId]?.rarity ??
+    'common';
+  const nextBoost = computeEffectivePetBoostPercent(nextHearts, rarity, eff.inCurrentBanner, false);
+  const squad =
+    state.profile.equippedPetIds ??
+    (state.profile.avatarType === 'preset' ? [state.profile.avatarId] : []);
+  const boostChanged = squad.includes(petId) && nextBoost !== eff.boostPercent;
 
   overlay = {
     ...overlay,
@@ -408,6 +456,7 @@ export function pokePetUnified(
         pokedTodayGain: nextTodayGain,
         updatedAtMs: Date.now(),
         dirty: useCoalescedFs,
+        needsRoomResync: Boolean(prevOv?.needsRoomResync) || boostChanged,
       },
     },
   };
@@ -461,15 +510,25 @@ export function feedPetUnified(
 
   const uid = (state.profile.userId || '').trim();
   if (uid) lastKnownUid = uid;
-  const preFeedDirty = prevOv?.dirty ? prevOv : null;
+  const useCoalescedFs = PlatformBridge.isAvailable() && Boolean(uid);
+  const prevUnsynced = Math.max(0, Math.floor(prevFood?.unsyncedDelta ?? 0));
+  const rarity: GachaSkin['rarity'] =
+    state.gachaSeason.skins.find(s => s.id === petId)?.rarity ??
+    state.gachaState.unlockedSkinsMeta[petId]?.rarity ??
+    'common';
+  const nextBoost = computeEffectivePetBoostPercent(nextHearts, rarity, eff.inCurrentBanner, false);
+  const squad =
+    state.profile.equippedPetIds ??
+    (state.profile.avatarType === 'preset' ? [state.profile.avatarId] : []);
+  const boostChanged = squad.includes(petId) && nextBoost !== eff.boostPercent;
+
   const fedEntry: LocalPetHeartOverride = {
     hearts: nextHearts,
     pokedTodayDate: prevOv?.pokedTodayDate ?? today,
     pokedTodayGain: prevOv?.pokedTodayDate === today ? prevOv.pokedTodayGain : 0,
     updatedAtMs: Date.now(),
-    // Keep dirty=true if unsynced pokes existed until pre-feed sync succeeds (prevents
-    // losing poke hearts when offline or if pre-feed updateDoc fails).
-    dirty: Boolean(preFeedDirty),
+    dirty: useCoalescedFs,
+    needsRoomResync: Boolean(prevOv?.needsRoomResync) || boostChanged,
   };
 
   overlay = {
@@ -483,53 +542,19 @@ export function feedPetUnified(
         consumed: nextConsumed,
         baseNativeCount,
         updatedAtMs: Date.now(),
+        unsyncedDelta: useCoalescedFs ? prevUnsynced + 1 : 0,
       },
     },
   };
   notifyAll();
   persistSoon();
 
-  // Serialize behind any in-flight coalesced sync for this pet so an older updateDoc
-  // can never overwrite the post-feed heart count backwards.
-  const priorSync = inFlightSyncByPet.get(petId);
-  if (priorSync || (preFeedDirty && uid && PlatformBridge.isAvailable() && !state.isOffline)) {
-    let feedChain!: Promise<void>;
-    feedChain = (async () => {
-      if (priorSync) {
-        await priorSync.catch(() => {});
-      }
-      if (preFeedDirty && uid && PlatformBridge.isAvailable() && !state.isOffline) {
-        try {
-          await PlatformBridge.fs.updateDoc(`users/${uid}/gacha/state`, {
-            [`petHearts.${petId}`]: {
-              hearts: preFeedDirty.hearts,
-              lastUpdatedMs: preFeedDirty.updatedAtMs,
-              pokedTodayDate: preFeedDirty.pokedTodayDate,
-              pokedTodayGain: preFeedDirty.pokedTodayGain,
-            },
-            updatedAt: Date.now(),
-          });
-          if (overlay.pets[petId] === fedEntry) {
-            overlay = {
-              ...overlay,
-              pets: { ...overlay.pets, [petId]: { ...fedEntry, dirty: false } },
-            };
-            persistSoon();
-          }
-          PawPartyBridge.loadGachaData();
-        } catch {
-          // Keep dirty=true on fedEntry so reconnect flush reconciles the higher heart count
-        }
-      }
-      PawPartyBridge.feedPet(petId, foodId);
-    })().finally(() => {
-      if (inFlightSyncByPet.get(petId) === feedChain) {
-        inFlightSyncByPet.delete(petId);
-      }
-    });
-    inFlightSyncByPet.set(petId, feedChain);
+  // Single-writer coalesced Firestore update for both hearts & foodInventory (never calls
+  // native `feedPet`, so zero native gachaMutex contention and zero 1.2s gacha stall).
+  if (useCoalescedFs) {
+    scheduleCoalescedSync();
   } else {
-    // Fire native persistence in background (never blocks UI)
+    // Legacy fallback for pre-v4.31 shells without PlatformBridge
     PawPartyBridge.feedPet(petId, foodId);
   }
 

@@ -200,11 +200,15 @@ function PawPartyShell({
   useEffect(() => {
     PawPartyBridge.markBootHealthy();
     PawPartyBridge.getState().then(initial => {
-      if (initial) setState(prev => mergeStructuralState(prev, initial));
+      if (initial) {
+        OptimisticSync.reconcileWithState(initial);
+        setState(prev => mergeStructuralState(prev, initial));
+      }
     });
-    return PawPartyBridge.subscribeState(next =>
-      setState(prev => mergeStructuralState(prev, next)),
-    );
+    return PawPartyBridge.subscribeState(next => {
+      OptimisticSync.reconcileWithState(next);
+      setState(prev => mergeStructuralState(prev, next));
+    });
   }, []);
 
   // Load history data when switching to History tab

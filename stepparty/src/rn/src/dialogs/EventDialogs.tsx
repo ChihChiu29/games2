@@ -92,7 +92,7 @@ export function GachaResultDialog({
   const revealOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.parallel([
+    const anim = Animated.parallel([
       Animated.spring(revealScale, {
         toValue: 1,
         friction: 5,
@@ -104,11 +104,15 @@ export function GachaResultDialog({
         duration: 240,
         useNativeDriver: true,
       }),
-    ]).start();
+    ]);
+    anim.start();
     if (PlatformBridge.isAvailable()) {
       const style = sk.rarity === 'legend' || sk.rarity === 'epic' ? 'heavy' : 'medium';
       PlatformBridge.haptics.trigger(style).catch(() => {});
     }
+    return () => {
+      anim.stop();
+    };
   }, [revealScale, revealOpacity, sk.rarity]);
 
   const squad =

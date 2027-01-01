@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PlatformBridge } from '../platformBridge';
 import type { BulletinPost, PawPartyState } from '../types';
 import { ChatService, isNetworkReachable } from './chatService';
-import { SocialService } from './socialService';
+import { SocialService, useOtaCheeredIds } from './socialService';
 
 export type OptimisticAction =
   | {
@@ -61,15 +61,28 @@ const KV_PREFIX = 'optimistic_actions_v1:';
 const MAX_ACTIONS_PER_ROOM = 80;
 const EMPTY_ACTIONS: OptimisticAction[] = [];
 
+interface SettledHoldEntry {
+  action: OptimisticAction;
+  expiresAtMs: number;
+  /** For `reply` actions: count of already-present matching comments before this reply was committed. */
+  baselineReplyMatches?: number;
+}
+
 const actionsByRoom = new Map<string, OptimisticAction[]>();
-// Brief in-memory visual hold (1.5s) after Firestore write completes so UI never flickers
-// while waiting ~100-300ms for Firestore onSnapshot to propagate back over the RN bridge.
-const settledHoldByRoom = new Map<string, { action: OptimisticAction; expiresAtMs: number }[]>();
+// Echo-convergent hold after Firestore write completes: pruned immediately as soon as
+// `reconcileWithState(next)` observes the server echo, with an 8s safety fallback TTL
+// so slow Firestore onSnapshot round-trips never cause a UI flicker/revert.
+const settledHoldByRoom = new Map<string, SettledHoldEntry[]>();
 const hydratedRooms = new Set<string>();
 const flushingRooms = new Set<string>();
 const inFlightActionIdByRoom = new Map<string, string>();
 const listeners = new Set<() => void>();
+const cheerOnlyListeners = new Set<() => void>();
 const reactionListenersByKey = new Map<string, Set<() => void>>();
+
+function notifyCheerOnlyListeners() {
+  cheerOnlyListeners.forEach(fn => fn());
+}
 
 function notifyReactionPost(cleanRoom: string, postId: string) {
   const bucket = reactionListenersByKey.get(`${cleanRoom}|${postId}`);
@@ -80,10 +93,27 @@ function notifyAllReactionPosts() {
   reactionListenersByKey.forEach(bucket => bucket.forEach(fn => fn()));
 }
 
-function addSettledHold(cleanRoom: string, action: OptimisticAction, holdMs = 1500) {
+function addSettledHold(
+  cleanRoom: string,
+  action: OptimisticAction,
+  holdMs = 8000,
+  baselineReplyMatches?: number,
+) {
   const now = Date.now();
-  const prev = (settledHoldByRoom.get(cleanRoom) ?? []).filter(h => h.expiresAtMs > now);
-  prev.push({ action, expiresAtMs: now + holdMs });
+  const prev = (settledHoldByRoom.get(cleanRoom) ?? []).filter(h => {
+    if (h.expiresAtMs <= now) return false;
+    // Coalesce settled holds for the same reaction so rapid ON->OFF never leaves a stale ON hold behind
+    if (
+      action.kind === 'reaction' &&
+      h.action.kind === 'reaction' &&
+      h.action.postId === action.postId &&
+      h.action.emoji === action.emoji
+    ) {
+      return false;
+    }
+    return true;
+  });
+  prev.push({ action, expiresAtMs: now + holdMs, baselineReplyMatches });
   settledHoldByRoom.set(cleanRoom, prev);
   setTimeout(() => {
     const cur = settledHoldByRoom.get(cleanRoom);
@@ -93,6 +123,9 @@ function addSettledHold(cleanRoom: string, action: OptimisticAction, holdMs = 15
     else settledHoldByRoom.set(cleanRoom, pruned);
     if (action.kind === 'reaction') {
       notifyReactionPost(cleanRoom, action.postId);
+    } else if (action.kind === 'cheer') {
+      notifyCheerOnlyListeners();
+      notifyListeners();
     } else {
       notifyListeners();
     }
@@ -151,6 +184,7 @@ async function hydrateRoom(cleanRoom: string): Promise<OptimisticAction[]> {
         );
         actionsByRoom.set(cleanRoom, merged);
         notifyListeners();
+        notifyCheerOnlyListeners();
         notifyAllReactionPosts();
         return merged;
       }
@@ -349,7 +383,128 @@ export function useOptimisticOverlay(
   return computeOverlay(list, settled);
 }
 
+/**
+ * Single unified source of truth for today's cheered user IDs across PartyTab & FriendVisitDialog.
+ * Combines native `state.cheeredTodayIds`, KV-persisted OTA cheers, and pending optimistic cheers,
+ * and ONLY re-renders on cheer changes (never on unrelated emoji reactions or chat replies).
+ */
+export function useCheeredTodayIds(state: PawPartyState): Set<string> {
+  const cleanRoom = normalizeRoomId(state.profile.roomId || '');
+  const otaCheeredIds = useOtaCheeredIds();
+  const [cheerTick, setCheerTick] = useState(0);
+
+  useEffect(() => {
+    const bump = () => setCheerTick(t => t + 1);
+    cheerOnlyListeners.add(bump);
+    if (cleanRoom) {
+      hydrateRoom(cleanRoom).catch(() => {});
+    }
+    return () => {
+      cheerOnlyListeners.delete(bump);
+    };
+  }, [cleanRoom]);
+
+  return useMemo(() => {
+    const out = new Set<string>(state.cheeredTodayIds);
+    otaCheeredIds.forEach(id => out.add(id));
+    if (cleanRoom) {
+      const today = todayTwKey();
+      const now = Date.now();
+      for (const h of settledHoldByRoom.get(cleanRoom) ?? []) {
+        if (h.expiresAtMs > now && h.action.kind === 'cheer' && h.action.dayKey === today) {
+          out.add(h.action.targetUserId);
+        }
+      }
+      for (const a of actionsByRoom.get(cleanRoom) ?? []) {
+        if (a.kind === 'cheer' && a.dayKey === today) {
+          out.add(a.targetUserId);
+        }
+      }
+    }
+    return out;
+  }, [state.cheeredTodayIds, otaCheeredIds, cleanRoom, cheerTick]);
+}
+
 export const OptimisticSync = {
+  /**
+   * Echo-based convergence: immediately prunes any settled-hold entries once the
+   * incoming native `PawPartyState` snapshot reflects them (zero flicker on slow networks,
+   * immediate convergence on fast networks).
+   */
+  reconcileWithState(state: PawPartyState): void {
+    const cleanRoom = normalizeRoomId(state.profile.roomId || '');
+    if (!cleanRoom) return;
+    const holds = settledHoldByRoom.get(cleanRoom);
+    if (!holds || holds.length === 0) return;
+
+    const now = Date.now();
+    const myUid = state.profile.userId;
+    const kept: SettledHoldEntry[] = [];
+    const changedReactionPosts = new Set<string>();
+    let changedOther = false;
+    let changedCheer = false;
+
+    for (const h of holds) {
+      if (h.expiresAtMs <= now) {
+        if (h.action.kind === 'reaction') changedReactionPosts.add(h.action.postId);
+        else if (h.action.kind === 'cheer') {
+          changedCheer = true;
+          changedOther = true;
+        } else changedOther = true;
+        continue;
+      }
+      const a = h.action;
+      let echoed = false;
+      if (a.kind === 'reaction') {
+        const livePost = state.bulletinPosts.find(p => p.id === a.postId);
+        if (!livePost) {
+          echoed = true;
+        } else {
+          const users = livePost.reactions?.[a.emoji] ?? (a.emoji === '❤️' ? livePost.likedBy : []);
+          echoed = users.includes(myUid) === a.desired;
+        }
+      } else if (a.kind === 'reply') {
+        const livePost = state.bulletinPosts.find(p => p.id === a.postId);
+        if (!livePost) {
+          echoed = true;
+        } else {
+          const matchCount = (livePost.comments ?? []).filter(
+            c =>
+              c.authorUserId === a.authorUserId &&
+              c.text === a.text &&
+              Math.abs((c.createdAtMs || 0) - a.createdAtMs) < 60_000,
+          ).length;
+          echoed = matchCount > (h.baselineReplyMatches ?? 0);
+        }
+      } else if (a.kind === 'delete_reply') {
+        const livePost = state.bulletinPosts.find(p => p.id === a.postId);
+        echoed = !livePost || !(livePost.comments ?? []).some(c => c.id === a.commentId);
+      } else if (a.kind === 'delete_post') {
+        echoed = !state.bulletinPosts.some(p => p.id === a.postId);
+      } else if (a.kind === 'cheer') {
+        echoed = state.cheeredTodayIds.includes(a.targetUserId);
+      }
+
+      if (echoed) {
+        if (a.kind === 'reaction') changedReactionPosts.add(a.postId);
+        else if (a.kind === 'cheer') {
+          changedCheer = true;
+          changedOther = true;
+        } else changedOther = true;
+      } else {
+        kept.push(h);
+      }
+    }
+
+    if (kept.length !== holds.length) {
+      if (kept.length === 0) settledHoldByRoom.delete(cleanRoom);
+      else settledHoldByRoom.set(cleanRoom, kept);
+      changedReactionPosts.forEach(pid => notifyReactionPost(cleanRoom, pid));
+      if (changedCheer) notifyCheerOnlyListeners();
+      if (changedOther) notifyListeners();
+    }
+  },
+
   getPendingCount(roomId: string): number {
     const clean = normalizeRoomId(roomId);
     return clean ? (actionsByRoom.get(clean)?.length ?? 0) : 0;
@@ -523,6 +678,7 @@ export const OptimisticSync = {
       createdAtMs: Date.now(),
     };
     actionsByRoom.set(cleanRoom, [...cur, entry].slice(-MAX_ACTIONS_PER_ROOM));
+    notifyCheerOnlyListeners();
     notifyListeners();
     persistRoom(cleanRoom).catch(() => {});
     OptimisticSync.flush(stateOrGetter).catch(() => {});
@@ -581,6 +737,7 @@ export const OptimisticSync = {
           : curState;
         inFlightActionIdByRoom.set(cleanRoom, action.id);
 
+        let baselineReplyMatches: number | undefined;
         try {
           if (action.kind === 'reaction') {
             const rxKey = `${action.postId}|${action.emoji}`;
@@ -613,6 +770,14 @@ export const OptimisticSync = {
             }
           } else if (action.kind === 'reply') {
             const livePost = curState.bulletinPosts.find(p => p.id === action.postId);
+            baselineReplyMatches = livePost
+              ? (livePost.comments ?? []).filter(
+                  c =>
+                    c.authorUserId === action.authorUserId &&
+                    c.text === action.text &&
+                    Math.abs((c.createdAtMs || 0) - action.createdAtMs) < 60_000,
+                ).length
+              : 0;
             const syntheticPost: BulletinPost = livePost ?? {
               id: action.postId,
               authorUserId: action.postAuthorUserId,
@@ -673,10 +838,12 @@ export const OptimisticSync = {
           // Remove ONLY if this exact action.id is still present (preserves newer coalesced taps!)
           const after = (actionsByRoom.get(cleanRoom) ?? []).filter(a => a.id !== action.id);
           actionsByRoom.set(cleanRoom, after);
-          addSettledHold(cleanRoom, action);
+          addSettledHold(cleanRoom, action, 8000, baselineReplyMatches);
           appliedCount += 1;
           if (action.kind === 'reaction') {
             notifyReactionPost(cleanRoom, action.postId);
+          } else if (action.kind === 'cheer') {
+            notifyCheerOnlyListeners();
           }
           notifyListeners();
           await persistRoom(cleanRoom);

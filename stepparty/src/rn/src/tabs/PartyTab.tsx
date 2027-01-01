@@ -18,8 +18,7 @@ import {
   FIXED_ROOM_COOP_TARGET,
   useOtaCoopClaimed,
 } from '../services/coopGoalService';
-import { useOptimisticOverlay } from '../services/optimisticSync';
-import { useOtaCheeredIds } from '../services/socialService';
+import { useCheeredTodayIds } from '../services/optimisticSync';
 import { COLORS, fmtNum, formatResetCountdown, getUiTheme, rankBadgeBg, styles } from '../theme';
 import type { GachaSkin, PawPartyState, WalkingCompanion } from '../types';
 
@@ -36,8 +35,7 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge, isActive = 
   const isRelief = getUiTheme() === 'relief';
   const dialog = useDialog();
   const notify = useNotify();
-  const otaCheeredIds = useOtaCheeredIds();
-  const optimistic = useOptimisticOverlay(state.profile.roomId || '');
+  const cheeredTodayIds = useCheeredTodayIds(state);
   const otaCoopClaimed = useOtaCoopClaimed(state.roomCurrent?.weekStart || '');
   const coopClaimed = !!state.roomCurrent?.coopClaimedThisWeek || otaCoopClaimed;
   const coopProgress = computeRoomCoopProgress(state.roomCurrent?.coopTotalRawSteps ?? 0);
@@ -223,10 +221,7 @@ export function PartyTab({ state, allUnlockedSkins, stepSourceBadge, isActive = 
           leaderSteps > 0
             ? Math.min(90, Math.max(0, (pl.weeklySteps / leaderSteps) * 90))
             : 0;
-        const cheered =
-          state.cheeredTodayIds.includes(pl.userId) ||
-          otaCheeredIds.has(pl.userId) ||
-          optimistic.optimisticCheeredIds.has(pl.userId);
+        const cheered = cheeredTodayIds.has(pl.userId);
         const rankText = pl.rank === 1 ? '👑 #1' : pl.rank === 2 ? '🥈 #2' : pl.rank === 3 ? '🥉 #3' : `#${pl.rank}`;
 
         const companions =

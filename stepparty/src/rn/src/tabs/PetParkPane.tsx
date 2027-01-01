@@ -121,6 +121,7 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
     const animRef = useRef<Animated.CompositeAnimation | null>(null);
     const bodyAnimRef = useRef<Animated.CompositeAnimation | null>(null);
     const hopAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+    const motionGenRef = useRef(0);
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const emoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const mountedRef = useRef(true);
@@ -156,6 +157,7 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
     );
 
     const clearMotion = useCallback(() => {
+      motionGenRef.current += 1;
       if (timerRef.current) {
         clearTimeout(timerRef.current);
         timerRef.current = null;
@@ -213,6 +215,10 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
     }, [hopY]);
 
     const triggerStretch = useCallback(() => {
+      if (bodyAnimRef.current) {
+        bodyAnimRef.current.stop();
+        bodyAnimRef.current = null;
+      }
       const anim = Animated.sequence([
         Animated.parallel([
           Animated.timing(bodyScaleX, { toValue: 1.14, duration: 360, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
@@ -230,7 +236,9 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
       ]);
       bodyAnimRef.current = anim;
       anim.start(() => {
-        bodyAnimRef.current = null;
+        if (bodyAnimRef.current === anim) {
+          bodyAnimRef.current = null;
+        }
       });
     }, [bodyScaleX, bodyScaleY]);
 
@@ -266,13 +274,16 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
             return;
           }
 
-          // 14% chance: lazy stretch / yawn
+          // 14% chance: lazy stretch / yawn (schedule next AFTER stretch finishes so clearMotion doesn't kill it!)
           if (roll < 0.28) {
             setMood('resting');
             setEmote(null);
             updateTrack(curPosRef.current.x, curPosRef.current.y, curPosRef.current.x, curPosRef.current.y, 0, false);
             triggerStretch();
-            scheduleNextAction(Math.round(randomInRange(2000, 3600)));
+            timerRef.current = setTimeout(() => {
+              if (!mountedRef.current || !isActiveRef.current) return;
+              scheduleNextAction(Math.round(randomInRange(900, 2200)));
+            }, 1250);
             return;
           }
 
@@ -384,11 +395,13 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
     onBumpRef.current = (pushX: number, pushY: number, symbol: string | null) => {
       if (!mountedRef.current || !isActiveRef.current) return;
       clearMotion();
+      const gen = motionGenRef.current;
       posX.stopAnimation(vx => {
+        if (motionGenRef.current !== gen) return;
         curPosRef.current.x = vx;
         posY.stopAnimation(vy => {
+          if (motionGenRef.current !== gen || !mountedRef.current || !isActiveRef.current) return;
           curPosRef.current.y = vy;
-          if (!mountedRef.current || !isActiveRef.current) return;
           const { w: bw, h: bh } = boundsRef.current;
           const minX = 6;
           const maxX = Math.max(minX, bw - PET_SIZE - 6);
@@ -435,14 +448,16 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
     onFlickRef.current = (dx: number, dy: number, gvx: number, gvy: number) => {
       if (!mountedRef.current || !isActiveRef.current) return;
       clearMotion();
+      const gen = motionGenRef.current;
       if (PlatformBridge.isAvailable()) {
         PlatformBridge.haptics.trigger('medium').catch(() => {});
       }
       posX.stopAnimation(curX => {
+        if (motionGenRef.current !== gen) return;
         curPosRef.current.x = curX;
         posY.stopAnimation(curY => {
+          if (motionGenRef.current !== gen || !mountedRef.current || !isActiveRef.current) return;
           curPosRef.current.y = curY;
-          if (!mountedRef.current || !isActiveRef.current) return;
           const { w: bw, h: bh } = boundsRef.current;
           const minX = 6;
           const maxX = Math.max(minX, bw - PET_SIZE - 6);
@@ -537,11 +552,13 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
 
       let cancelled = false;
       clearMotion();
+      const gen = motionGenRef.current;
       posX.stopAnimation(vx => {
+        if (cancelled || motionGenRef.current !== gen) return;
         curPosRef.current.x = vx;
         posY.stopAnimation(vy => {
+          if (cancelled || motionGenRef.current !== gen || !mountedRef.current || !isActiveRef.current) return;
           curPosRef.current.y = vy;
-          if (cancelled || !mountedRef.current || !isActiveRef.current) return;
           const { w: bw, h: bh } = boundsRef.current;
           const minX = 6;
           const maxX = Math.max(minX, bw - PET_SIZE - 6);

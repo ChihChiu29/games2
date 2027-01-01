@@ -5,6 +5,7 @@ import { SurfaceCard } from '../../components/ui';
 import { useDialog } from '../../dialogs/DialogHost';
 import { PostcardComposerDialog, PostcardViewerDialog } from '../../dialogs/PostcardDialogs';
 import { t3 } from '../../i18n';
+import { usePostcardOverlay } from '../../services/postcardService';
 import { COLORS, formatRelativeTime, styles } from '../../theme';
 import type { GachaSkin, PawPartyState, PostcardData } from '../../types';
 
@@ -22,10 +23,11 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
   const dialog = useDialog();
   const [filter, setFilter] = useState<InventoryFilter>('all');
   const myUid = state.profile.userId;
-  // Physical-card model: inventory only shows cards you currently own (sent/in-transit cards have left your hand)
+  const postcardOverlay = usePostcardOverlay(state);
+  // Physical-card model: inventory only shows cards you currently own (sent/in-transit & optimistically deleted cards have left your hand)
   const ownedPostcards = useMemo(
-    () => combinedPostcards.filter(x => !x.inTransit),
-    [combinedPostcards],
+    () => combinedPostcards.filter(x => !x.inTransit && !postcardOverlay.hiddenIds.has(x.card.id)),
+    [combinedPostcards, postcardOverlay],
   );
 
   const counts = useMemo(() => {
@@ -90,7 +92,7 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
 
   const renderPostcardItem = useCallback(
     ({ item: { card: pc, inTransit } }: { item: { card: PostcardData; inTransit: boolean } }) => {
-      const isPinned = state.gachaState.showoffPostcardIds.includes(pc.id);
+      const isPinned = postcardOverlay.isPinned(pc.id);
       return (
         <SurfaceCard
           style={{ marginBottom: 10 }}
@@ -125,7 +127,7 @@ export function PostcardsPane({ state, allUnlockedSkins, combinedPostcards }: Po
         </SurfaceCard>
       );
     },
-    [state, lang, isZh, myUid, dialog],
+    [state, lang, isZh, myUid, dialog, postcardOverlay],
   );
 
   return (

@@ -54,17 +54,20 @@ async function hydrateTodayCheers(): Promise<void> {
   try {
     const prefix = cheerKvPrefix(today);
     const all = await PlatformBridge.kv.getAll(prefix);
-    let changed = false;
+    let nextSet: Set<string> | null = null;
     Object.entries(all).forEach(([k, v]) => {
       if (v === '1' && k.startsWith(prefix)) {
         const uid = k.slice(prefix.length);
         if (uid && !cheeredCacheSet.has(uid)) {
-          cheeredCacheSet.add(uid);
-          changed = true;
+          if (!nextSet) nextSet = new Set(cheeredCacheSet);
+          nextSet.add(uid);
         }
       }
     });
-    if (changed) notifyCheerListeners();
+    if (nextSet) {
+      cheeredCacheSet = nextSet;
+      notifyCheerListeners();
+    }
   } catch {
     hydratedDay = '';
   }
@@ -98,6 +101,7 @@ export const SocialService = {
     if (!PlatformBridge.isAvailable()) return false;
     const v = await PlatformBridge.kv.get(cheerKvKey(targetUserId, today));
     if (v === '1') {
+      cheeredCacheSet = new Set(cheeredCacheSet);
       cheeredCacheSet.add(targetUserId);
       notifyCheerListeners();
       return true;
@@ -143,6 +147,7 @@ export const SocialService = {
         expireAt: PlatformBridge.fs.timestampMs(nowMs + TRANSIT_TTL_MS),
       });
       await PlatformBridge.kv.set(cheerKvKey(targetUserId, today), '1');
+      cheeredCacheSet = new Set(cheeredCacheSet);
       cheeredCacheSet.add(targetUserId);
       notifyCheerListeners();
 

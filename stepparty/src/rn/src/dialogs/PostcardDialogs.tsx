@@ -4,10 +4,11 @@ import { AppDialog } from '../components/AppDialog';
 import { PetSprite } from '../components/PetSprite';
 import { PostcardPhotoCropper } from '../components/PostcardPhotoCropper';
 import { PostcardView } from '../components/PostcardView';
+import { useSafeAsyncAction } from '../hooks/useSafeAsyncAction';
 import { petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
-import { PostcardService } from '../services/postcardService';
+import { PostcardService, usePostcardOverlay } from '../services/postcardService';
 import { styles } from '../theme';
 import type { GachaSkin, PawPartyState, PostcardData } from '../types';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -27,8 +28,11 @@ export function PostcardViewerDialog({
   const isZh = lang === 'zh';
   const notify = useNotify();
   const dialog = useDialog();
-  const isPinned = state.gachaState.showoffPostcardIds.includes(card.id);
-  const isOwned = state.receivedPostcards.some(p => p.id === card.id);
+  const postcardOverlay = usePostcardOverlay(state);
+  const isPinned = postcardOverlay.isPinned(card.id);
+  const isOwned =
+    state.receivedPostcards.some(p => p.id === card.id) &&
+    !postcardOverlay.hiddenIds.has(card.id);
   const friendCandidates = (state.roomCurrent?.players ?? []).filter(
     p => p.userId !== state.profile.userId,
   );
@@ -36,19 +40,19 @@ export function PostcardViewerDialog({
   const [selectedUid, setSelectedUid] = useState<string | null>(
     friendCandidates[0]?.userId ?? null,
   );
-  const [sending, setSending] = useState(false);
+  const { running: sending, run: runSend } = useSafeAsyncAction();
 
   const selectedFriend = friendCandidates.find(c => c.userId === selectedUid) ?? null;
 
-  const handleDirectSend = async () => {
-    if (sending || !selectedFriend) return;
-    setSending(true);
-    try {
+  const handleDirectSend = () => {
+    if (!selectedFriend) return;
+    runSend(async isMounted => {
       const res = await PostcardService.sendPhysicalCard(state, card, {
         userId: selectedFriend.userId,
         displayName: selectedFriend.displayName,
       });
       if (res.ok) {
+        PostcardService.hidePostcardOptimistic(card.id);
         const label = res.recipientName || selectedFriend.displayName;
         notify.toast(
           t3(
@@ -59,7 +63,7 @@ export function PostcardViewerDialog({
           ),
           'success',
         );
-        onClose();
+        if (isMounted()) onClose();
       } else if (res.error === 'offline') {
         notify.toast(
           t3(lang, '📡 Offline — connect to send postcards', '📡 離線中，恢復連線後即可寄出', '📡 오프라인 — 온라인 시 전송할 수 있어요'),
@@ -71,9 +75,7 @@ export function PostcardViewerDialog({
           'error',
         );
       }
-    } finally {
-      setSending(false);
-    }
+    });
   };
 
   return (
@@ -145,11 +147,17 @@ export function PostcardViewerDialog({
                   <TouchableOpacity
                     style={[styles.outlineBtn, { flex: 1 }]}
                     onPress={() => {
+                      const nextPinned = !isPinned;
+                      PostcardService.togglePinOptimistic(
+                        card.id,
+                        nextPinned,
+                        state.gachaState.showoffPostcardIds,
+                      );
                       PawPartyBridge.toggleShowoffPostcard(card.id);
                       notify.toast(
-                        isPinned
-                          ? t3(lang, '📌 Removed from Showoff', '📌 已取消展示', '📌 전시 해제됨')
-                          : t3(lang, '📌 Pinned to Party Showoff (up to 5)!', '📌 已設為派對展示（最多 5 張）！', '📌 파티 전시에 고정 (최대 5장)!'),
+                        nextPinned
+                          ? t3(lang, '📌 Pinned to Party Showoff (up to 5)!', '📌 已設為派對展示（最多 5 張）！', '📌 파티 전시에 고정 (최대 5장)!')
+                          : t3(lang, '📌 Removed from Showoff', '📌 已取消展示', '📌 전시 해제됨'),
                       );
                     }}
                   >
@@ -182,11 +190,13 @@ export function PostcardViewerDialog({
                           confirmLabel={t3(lang, 'Delete', '確認刪除', '삭제')}
                           destructive
                           onConfirm={() => {
+                            // 0ms optimistic hide & immediate dialog close; restore if remote 5♥ delete fails
+                            PostcardService.hidePostcardOptimistic(card.id);
+                            onClose();
                             PostcardService.consumeOwnedPostcard(state, card)
                               .then(ok => {
-                                if (ok) {
-                                  onClose();
-                                } else {
+                                if (!ok) {
+                                  PostcardService.restorePostcardOptimistic(card.id);
                                   notify.toast(
                                     t3(
                                       lang,
@@ -198,7 +208,9 @@ export function PostcardViewerDialog({
                                   );
                                 }
                               })
-                              .catch(() => {});
+                              .catch(() => {
+                                PostcardService.restorePostcardOptimistic(card.id);
+                              });
                           }}
                           onClose={closeConfirm}
                         />

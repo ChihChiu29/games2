@@ -68,7 +68,7 @@
       curChar: o.curChar || 'CHAR_KURO',
       skillLv: o.skillLv || 1,
       skillLevels: {},
-      stats: { vit: 1, str: 1, chi: 1 },
+      stats: { vit: 1, str: 1, chi: 1, flow: 1 },
       paused: false,
       aiMode: o.aiMode || 'active',
       godMode: !!o.godMode,
@@ -77,17 +77,21 @@
       camX: o.camX || 0, camY: o.camY || 0,
       enemies: [], projectiles: [], pickups: [], vfx: [], floats: [],
       slashBeams: [], slashLines: [], echoCuts: [], burnZones: [], afterimages: [],
+      bloodstain: null,
       dirHistory: [], keys: {},
       player: {
         x: o.startX !== undefined ? o.startX : 125,
         y: o.startY !== undefined ? o.startY : 194,
         z: 0, vx: 0, vy: 0, vz: 0, face: 1,
-        hp: 200, maxHp: 200, chi: 100, maxChi: 100, ult: o.startUlt !== undefined ? o.startUlt : 60, maxUlt: 100,
+        hp: 130, maxHp: 130, chi: 100, maxChi: 100, chiFrac: 0, ult: o.startUlt !== undefined ? o.startUlt : 0, maxUlt: 100,
+        flasks: 2, maxFlasks: 2, deadT: 0, souls: o.startSouls !== undefined ? o.startSouls : 0,
         state: 'idle', anim: null, fIdx: 0, fTick: 0, comboStep: 0, comboWindow: 0,
         postJ3Pause: 0, invuln: 0, hurtT: 0, flash: 0, hitSet: new Set(),
         hitConfirmed: false, bufferedJ: 0, bufferedSkill: null,
-        sprinting: false, lastTapDir: null, lastTapT: -99,
-        dodgeT: 0, dodgeCd: 0,
+        sprinting: false, sprintT: 0, lastTapDir: null, lastTapT: -99,
+        vertHoldT: 0, vertHoldDir: 0,
+        dodgeT: 0, dodgeCd: 0, drinkT: 0, drinkDur: 0, drinkApplied: false, perfectDodgedThisRoll: false,
+        bufferedDodge: 0, bufferedJump: 0,
         fallT: 0, fallRespawnX: 46, fallRespawnY: 194,
         skillType: null, skillTriggered: false, ultMode: null, ultPhase: 0, ultTick: 0, ultCounter: 0,
         phasing: false, radius: 12,
@@ -108,14 +112,93 @@
     world.skillLevels = {};
   }
 
-  function skillScale(world, skillType) { return 1 + (getSkillLv(world, skillType) - 1) * 0.14; }
-  function getStrMult(world) { return 1 + ((world.stats ? world.stats.str : 1) - 1) * 0.12; }
-  function getPoiseMult(world) { return 1 + ((world.stats ? world.stats.str : 1) - 1) * 0.10; }
+  function skillScale(world, skillType) { return 1 + (getSkillLv(world, skillType) - 1) * 0.16; }
+  function getStrMult(world) { return 1 + ((world.stats ? world.stats.str : 1) - 1) * 0.15; }
+  function getPoiseMult(world) { return 1 + ((world.stats ? world.stats.str : 1) - 1) * 0.12; }
+  const FLOW_MAX_LV = 13; // 1.6 + 12*0.45 = 7.0/s cap
+  function getChiRegenPerSec(world) {
+    const flowLv = (world.stats && world.stats.flow) ? world.stats.flow : 1;
+    return Math.min(7.0, 1.6 + Math.max(0, flowLv - 1) * 0.45);
+  }
+
+  function getPlayerProjectileStrength(world, skillType, mult) {
+    const lv = getSkillLv(world, skillType);
+    const strLv = (world.stats && world.stats.str) ? world.stats.str : 1;
+    const chiLv = (world.stats && world.stats.chi) ? world.stats.chi : 1;
+    // Base 100 at Lv.1 (cancels normal foes 75-115, beaten by Elites 190 & Bosses 270-300).
+    // Grows slowly with skill level (+19/lv) & STR/CHI (+8/lv each) to eventually overpower Elites & Bosses.
+    const base = 100 + (lv - 1) * 19 + (strLv - 1) * 8 + (chiLv - 1) * 8;
+    return Math.max(1, Math.round(base * (mult || 1.0)));
+  }
+
+  function resolveProjectileClash(world, pA, pB, env) {
+    if (!pA || !pB || pA.t <= 0 || pB.t <= 0) return null;
+    const sA = Math.max(1, pA.strength || 100);
+    const sB = Math.max(1, pB.strength || 100);
+    if (!pA.maxStrength) pA.maxStrength = sA;
+    if (!pB.maxStrength) pB.maxStrength = sB;
+    if (!pA.baseDmg) pA.baseDmg = pA.dmg;
+    if (!pB.baseDmg) pB.baseDmg = pB.dmg;
+
+    const strong = Math.max(sA, sB);
+    const weak = Math.min(sA, sB);
+    const mx = (pA.x + pB.x) * 0.5;
+    const my = (pA.y + pB.y) * 0.5;
+
+    // Within 50% strength -> mutual cancel!
+    if (strong <= weak * 1.5) {
+      pA.t = 0;
+      pB.t = 0;
+      spawnImpact(world, mx, my, 'break', true);
+      spawnBurst(world, mx, my, 'GOLD', 10);
+      spawnBurst(world, mx, my, 'CYAN', 6);
+      playSfx(env, 'clash');
+      spawnFloat(world, mx, my - 18, 'CLASH!', '#ffea70');
+      world.hitstop = Math.max(world.hitstop, 3);
+      world.shakeT = Math.max(world.shakeT, 4);
+      world.shakeMag = Math.max(world.shakeMag, 2);
+      return 'cancel';
+    }
+
+    // Outside 50% band -> weak one is gone, strong one remains with reduced strength!
+    const playerWins = sA > sB;
+    const winner = playerWins ? pA : pB;
+    const loser = playerWins ? pB : pA;
+    loser.t = 0;
+    winner.strength = Math.max(1, Math.round(strong - weak));
+    const ratio = Math.max(0.45, winner.strength / (winner.maxStrength || strong));
+    winner.dmg = Math.max(1, Math.round((winner.baseDmg || winner.dmg) * ratio));
+
+    spawnImpact(world, loser.x, loser.y, 'heavy', true);
+    spawnBurst(world, loser.x, loser.y, playerWins ? 'CYAN' : 'GOLD', 9);
+    playSfx(env, 'clash');
+    spawnFloat(
+      world, loser.x, loser.y - 18,
+      playerWins ? 'OVERPOWER!' : 'WEAKENED!',
+      playerWins ? '#7ce8ff' : '#ff9850'
+    );
+    world.hitstop = Math.max(world.hitstop, 2);
+    world.shakeT = Math.max(world.shakeT, 3);
+    world.shakeMag = Math.max(world.shakeMag, 2);
+    return playerWins ? 'player_win' : 'enemy_win';
+  }
+
+  /** Unified chasm-fall physics step shared by Player & Enemies. Returns true when fall ends. */
+  function stepChasmFall(actor, tick) {
+    actor.x += actor.vx;
+    actor.z += actor.vz;
+    actor.vz -= 0.24;
+    if (tick % 6 === 0) actor.face = -actor.face;
+    actor.fallT--;
+    return actor.fallT <= 0;
+  }
 
   function startChasmFall(world, respawnX, respawnY) {
     const p = world.player;
     if (p.state === 'fall') return;
+    const interruptedDrink = (p.state === 'drink' && !p.drinkApplied);
     p.state = 'fall';
+    p.drinkT = 0; p.drinkDur = 0; p.drinkApplied = false;
     p.ultMode = null;
     p.phasing = true;
     p.fallT = 38;
@@ -125,7 +208,7 @@
     p.vz = -1.2;
     p.invuln = 48;
     spawnBurst(world, p.x, p.y - 6, 'GOLD', 6);
-    spawnFloat(world, p.x, p.y - 36, 'WHOA!!', '#ffea70');
+    spawnFloat(world, p.x, p.y - 36, interruptedDrink ? 'INTERRUPTED!' : 'WHOA!!', interruptedDrink ? '#ffaa48' : '#ffea70');
   }
 
   function spawnFloat(world, x, y, text, color) {
@@ -163,24 +246,35 @@
   }
 
   function detectMotion(world) {
-    const fwd = world.player.face > 0 ? 'R' : 'L';
+    const p = world.player;
+    const fwd = p.face > 0 ? 'R' : 'L';
     const rUlt = world.dirHistory.filter(d => world.tick - d.t <= 36).map(d => d.dir);
     let st = 0;
     for (const d of rUlt) { if (d === ['D', fwd, 'D', fwd][st]) { st++; if (st === 4) return 'dfdf'; } }
-    const recent = world.dirHistory.filter(d => world.tick - d.t <= 18);
+    const recent = world.dirHistory.filter(d => world.tick - d.t <= 14);
+    let bestMot = null, bestT = -1;
     for (let i = recent.length - 1; i >= 1; i--) {
-      if (recent[i].dir === fwd && recent[i - 1].dir === 'D') return 'df';
+      if (recent[i].dir === fwd && recent[i - 1].dir === 'D') {
+        if (recent[i].t > bestT) { bestT = recent[i].t; bestMot = 'df'; }
+        break;
+      }
     }
     for (let i = recent.length - 1; i >= 1; i--) {
-      if (recent[i].dir === 'U' && recent[i - 1].dir === 'D') return 'du';
+      if (recent[i].dir === 'U' && recent[i - 1].dir === 'D') {
+        if (recent[i].t > bestT) { bestT = recent[i].t; bestMot = 'du'; }
+        break;
+      }
     }
-    let fCount = 0;
-    for (let i = recent.length - 1; i >= 0; i--) {
-      if (recent[i].dir === fwd) fCount++;
-      else if (fCount > 0) break;
+    // Sustained sprint (>8f) reserves J for free Dash Strike; quick double-tap →→+J fires the ff skill!
+    if (!(p.sprinting && (p.sprintT || 0) > 8)) {
+      for (let i = recent.length - 1; i >= 1; i--) {
+        if (recent[i].dir === fwd && recent[i - 1].dir === fwd) {
+          if (recent[i].t > bestT) { bestT = recent[i].t; bestMot = 'ff'; }
+          break;
+        }
+      }
     }
-    if (fCount >= 2) return 'ff';
-    return null;
+    return bestMot;
   }
 
   function applyHitToEnemy(world, en, dmg, poiseDmg, kbX, launchVz, fighters, env, opts) {
@@ -199,6 +293,7 @@
       pickups: world.pickups,
       hitX, hitY,
       heavy: o.heavy,
+      isSkill: o.isSkill !== undefined ? !!o.isSkill : (p.state === 'skill' || !!p.ultMode),
       spawnFloat: (x, y, t, c) => spawnFloat(world, x, y, t, c),
       spawnBurst: (x, y, pPal, n) => spawnBurst(world, x, y, pPal, n),
       spawnImpact: (x, y, st, h) => spawnImpact(world, x, y, st, h),
@@ -210,13 +305,55 @@
     });
   }
 
+  const FLASK_DRINK_FRAMES = 44; // ~0.73s total channel (34f windup + 10f recovery)
+  const FLASK_HEAL_AT = 10;      // Heal & flask consumption land after 34f windup
+
+  function useSoulFlask(world, env) {
+    const p = world.player;
+    if (world.paused || p.ultMode || p.z > 1) return false;
+    if (p.state !== 'idle' && p.state !== 'walk') return false;
+    if ((p.flasks || 0) <= 0) {
+      spawnFloat(world, p.x, p.y - 42, 'NO FLASKS!', '#ff6868');
+      playSfx(env, 'guard');
+      return false;
+    }
+    if (p.hp >= p.maxHp) return false;
+    p.state = 'drink';
+    p.drinkT = FLASK_DRINK_FRAMES;
+    p.drinkDur = FLASK_DRINK_FRAMES;
+    p.drinkApplied = false;
+    p.vx = 0; p.vy = 0; p.sprinting = false;
+    p.bufferedJ = 0; p.bufferedSkill = null; p.bufferedDodge = 0; p.bufferedJump = 0;
+    spawnBurst(world, p.x, p.y - 16, 'CYAN', 3);
+    playSfx(env, 'windup');
+    return true;
+  }
+
   function applyHitToPlayer(world, dmg, kbX, env) {
     const p = world.player;
-    if (p.invuln > 0 || p.ultMode) return;
+    if (p.ultMode || p.state === 'dead') return;
+    if (p.invuln > 0) {
+      if (p.state === 'dodge' && !p.perfectDodgedThisRoll) {
+        p.perfectDodgedThisRoll = true;
+        p.chi = Math.min(p.maxChi, p.chi + 18);
+        p.ult = Math.min(p.maxUlt, p.ult + 6);
+        world.hitstop = Math.max(world.hitstop, 4);
+        spawnBurst(world, p.x, p.y - 18, 'GOLD', 8);
+        spawnFloat(world, p.x, p.y - 48, 'PERFECT DODGE! +18', '#ffea70');
+        playSfx(env, 'perfectDodge');
+      }
+      return;
+    }
+    if (p.state === 'drink') {
+      const interruptedHeal = !p.drinkApplied;
+      p.drinkT = 0;
+      p.drinkApplied = false;
+      if (interruptedHeal) spawnFloat(world, p.x, p.y - 52, 'INTERRUPTED!', '#ffaa48');
+    }
     p.hp = Math.max(0, p.hp - dmg);
     p.invuln = 26; p.flash = 8; p.state = 'hurt'; p.hurtT = 14; p.vx = kbX; p.phasing = false;
     p.sprinting = false; p.bufferedJ = 0; p.bufferedSkill = null;
-    p.ult = Math.min(p.maxUlt, p.ult + 10);
+    p.ult = Math.min(p.maxUlt, p.ult + 5);
     world.hitstop = 5; world.shakeT = 7; world.shakeMag = 3;
     spawnImpact(world, p.x, p.y - 20, 'heavy', true);
     playSfx(env, 'playerHurt');
@@ -225,11 +362,20 @@
       if (world.godMode) {
         p.hp = p.maxHp;
         spawnFloat(world, p.x, p.y - 54, 'AUTO REVIVE', '#ffea70');
-      } else if (env && env.onPlayerDeath) {
-        env.onPlayerDeath(world);
       } else {
-        p.hp = p.maxHp;
-        spawnFloat(world, p.x, p.y - 54, 'REVIVED!', '#ffea70');
+        // Dramatic Soulslike death animation: freeze, knockback collapse, "YOU DIED", then respawn
+        p.state = 'dead';
+        p.deadT = 110;
+        p.ultMode = null;
+        p.phasing = true;
+        p.invuln = 120;
+        p.vx = (kbX || -p.face * 2.4) * 0.9;
+        p.vz = 2.8;
+        world.hitstop = 12;
+        world.shakeT = 14;
+        world.shakeMag = 5;
+        spawnBurst(world, p.x, p.y - 16, 'CRIMSON', 14);
+        playSfx(env, 'playerDeath');
       }
     }
   }
@@ -237,6 +383,10 @@
   function startNormalAttack(world, fighters, ANIMS, env) {
     const p = world.player;
     const f = fighters[world.curChar];
+    if (p.z <= 2 && p.postJ3Pause > 0) {
+      p.bufferedJ = Math.max(p.bufferedJ, 6);
+      return;
+    }
     p.bufferedJ = 0;
     p.bufferedSkill = null;
     p.hitConfirmed = false;
@@ -252,7 +402,6 @@
       playSfx(env, 'whiffLight');
       return;
     }
-    if (p.postJ3Pause > 0) return;
 
     // Sprint Dash Strike!
     if (p.sprinting) {
@@ -285,21 +434,36 @@
     }
   }
 
+  const DODGE_CHI_COST = 10;
+  const VERT_MOVE_BUFFER = 4; // Hold W/S ~66ms before shifting Y-lane so ↓→+J / ↓↑+J stay on-lane without sluggish feel!
+
   function startDodge(world, fighters, env) {
     const p = world.player;
-    if (world.paused || p.dodgeCd > 0 || p.state === 'hurt' || p.state === 'fall' || p.state === 'dodge' || p.ultMode) return false;
+    if (world.paused || p.state === 'drink' || p.state === 'fall' || p.state === 'dead' || p.ultMode) return false;
+    if (p.dodgeCd > 0 || p.state === 'hurt' || p.state === 'dodge') {
+      p.bufferedDodge = 8;
+      return false;
+    }
+    if (p.chi < DODGE_CHI_COST) {
+      spawnFloat(world, p.x, p.y - 44, 'LOW CHI', '#7ce8ff');
+      playSfx(env, 'guard');
+      return false;
+    }
+    p.bufferedDodge = 0;
+    p.chi = Math.max(0, p.chi - DODGE_CHI_COST);
     let dir = -p.face;
     if (world.keys['a'] || world.keys['arrowleft']) dir = -1;
     else if (world.keys['d'] || world.keys['arrowright']) dir = 1;
     p.state = 'dodge';
-    p.dodgeT = 13;
-    p.dodgeCd = 24;
-    p.invuln = 11;
+    p.dodgeT = 14;
+    p.dodgeCd = 22;
+    p.invuln = 12;
+    p.perfectDodgedThisRoll = false;
     p.phasing = true;
     p.sprinting = false;
     p.bufferedJ = 0;
     p.bufferedSkill = null;
-    p.vx = dir * 4.6;
+    p.vx = dir * 4.8;
     const f = fighters[world.curChar];
     const fr = f.idleFrame();
     if (fr && fr.rows) {
@@ -403,7 +567,8 @@
 
   function handleJButton(world, fighters, ANIMS, env) {
     const p = world.player;
-    if (world.paused || p.state === 'hurt' || p.state === 'fall' || p.state === 'dodge' || p.ultMode) return;
+    if (world.paused || p.state === 'hurt' || p.state === 'drink' || p.state === 'fall' || p.state === 'dead' || p.ultMode) return;
+    if (p.state === 'dodge') { p.bufferedJ = 6; return; }
     const f = fighters[world.curChar];
     const airborne = p.z > 2;
     const mot = detectMotion(world);
@@ -457,6 +622,8 @@
     if (p.invuln > 0) p.invuln--;
     if (p.flash > 0) p.flash--;
     if (p.dodgeCd > 0) p.dodgeCd--;
+    if (p.bufferedDodge > 0) p.bufferedDodge--;
+    if (p.bufferedJump > 0) p.bufferedJump--;
     if (p.bufferedJ > 0) {
       p.bufferedJ--;
       if (p.bufferedJ === 0) p.bufferedSkill = null;
@@ -464,19 +631,48 @@
     if (p.comboWindow > 0) p.comboWindow--;
     if (p.postJ3Pause > 0) p.postJ3Pause--;
     if (p.comboTimer > 0) { p.comboTimer--; if (p.comboTimer === 0) p.comboCount = 0; }
-    const chiRegenInt = Math.max(3, 8 - Math.floor(((world.stats ? world.stats.chi : 1) - 1) * 0.7));
-    if (world.tick % chiRegenInt === 0 && p.chi < p.maxChi) p.chi = Math.min(p.maxChi, p.chi + 1);
+    // Deliberate tactical Chi regen (1.6/s base + 0.45/s per CHI FLOW lv) + melee hits (+5) + Perfect Dodge (+18)
+    if (p.chi < p.maxChi) {
+      p.chiFrac = (p.chiFrac || 0) + getChiRegenPerSec(world) / 60;
+      if (p.chiFrac >= 1) {
+        const gain = Math.floor(p.chiFrac);
+        p.chiFrac -= gain;
+        p.chi = Math.min(p.maxChi, p.chi + gain);
+      }
+    } else {
+      p.chiFrac = 0;
+    }
 
     const hitEnemy = (en, dmg, poiseDmg, kbX, launchVz, opts) => applyHitToEnemy(world, en, dmg, poiseDmg, kbX, launchVz, fighters, env, opts);
 
-    // 1. Player State Machine (Fall / Ultimates / Hurt / Attack / Walk)
-    if (p.state === 'fall') {
-      p.x += p.vx;
-      p.z += p.vz;
-      p.vz -= 0.24;
-      if (world.tick % 6 === 0) p.face = -p.face;
-      p.fallT--;
-      if (p.fallT <= 0) {
+    // 1. Player State Machine (Dead / Fall / Ultimates / Hurt / Attack / Walk)
+    if (p.state === 'dead') {
+      p.x += p.vx; p.vx *= 0.88;
+      if (p.z > 0 || p.vz !== 0) {
+        p.z += p.vz; p.vz -= f.grav;
+        if (p.z <= 0) {
+          p.z = 0; p.vz = 0; p.vx *= 0.35;
+          spawnBurst(world, p.x, p.y - 2, 'GOLD', 6);
+          playSfx(env, 'bounce');
+        }
+      }
+      if (env.clampPlayer) env.clampPlayer(p);
+      p.deadT--;
+      if (p.deadT <= 0) {
+        // Drop recoverable Soul Bloodstain (1 chance to reclaim!)
+        if ((p.souls || 0) > 0) {
+          world.bloodstain = { x: p.x, y: p.y, souls: p.souls };
+          p.souls = 0;
+        }
+        p.state = 'idle'; p.phasing = false;
+        p.z = 0; p.vx = 0; p.vy = 0; p.vz = 0;
+        p.ult = 0;
+        p.flasks = p.maxFlasks;
+        if (env && env.onPlayerDeath) env.onPlayerDeath(world);
+        else { p.hp = p.maxHp; p.chi = p.maxChi; }
+      }
+    } else if (p.state === 'fall') {
+      if (stepChasmFall(p, world.tick)) {
         p.x = p.fallRespawnX;
         p.y = p.fallRespawnY;
         p.z = 0; p.vx = 0; p.vy = 0; p.vz = 0;
@@ -618,18 +814,36 @@
           }
         }
       }
+    } else if (p.state === 'drink') {
+      p.drinkT--;
+      if (!p.drinkApplied && p.drinkT % 6 === 0) spawnBurst(world, p.x, p.y - 16, 'CYAN', 1);
+      if (!p.drinkApplied && p.drinkT <= FLASK_HEAL_AT) {
+        p.drinkApplied = true;
+        p.flasks = Math.max(0, (p.flasks || 0) - 1);
+        const vit = (world.stats && world.stats.vit) ? world.stats.vit : 1;
+        const heal = 65 + (vit - 1) * 10;
+        p.hp = Math.min(p.maxHp, p.hp + heal);
+        spawnBurst(world, p.x, p.y - 18, 'CYAN', 10);
+        spawnFloat(world, p.x, p.y - 46, 'FLASK +' + heal + ' HP', '#88ff98');
+        playSfx(env, 'flaskHeal');
+      }
+      if (p.drinkT <= 0) {
+        p.state = 'idle';
+        p.drinkApplied = false;
+      }
     } else if (p.state === 'hurt') {
       p.x += p.vx; p.vx *= 0.82;
       p.hurtT--;
       if (p.hurtT <= 0) p.state = 'idle';
     } else if (p.state === 'dodge') {
-      p.x += p.vx; p.vx *= 0.88;
+      p.x += p.vx;
+      p.vx *= (p.dodgeT <= 3 ? 0.72 : 0.88);
       if (p.dodgeT % 4 === 0) {
         const fr = f.idleFrame();
         if (fr && fr.rows) world.afterimages.push({ x: p.x, y: p.y, z: p.z, rows: fr.rows, anchor: fr.anchor_x || 16, face: p.face, life: 9 });
       }
       p.dodgeT--;
-      if (p.dodgeT <= 0) { p.state = 'idle'; p.phasing = false; p.vx = 0; }
+      if (p.dodgeT <= 0) { p.state = 'idle'; p.phasing = false; }
     } else if (p.state === 'atk' || p.state === 'air_atk' || p.state === 'skill') {
       const anim = p.anim;
       if (anim && anim.frames && anim.frames.length) {
@@ -697,38 +911,46 @@
         } else if (sp === 'dark_crescent' && active && !p.skillTriggered) {
           p.skillTriggered = true;
           const baseDmg = Math.round((24 + lv * 2.4) * sc);
-          // Lv.1+: Fast straight ground wave (zero enemy-seeking)
+          const mainStr = getPlayerProjectileStrength(world, 'dark_crescent', 1.0);
+          // Lv.1+: Deliberate ground wave (slowed for tactical counter-clashes, zero enemy-seeking)
           world.projectiles.push({
             from: 'player', kind: 'dark_crescent', x: p.x + p.face * 18,
             y: p.y - 8, baseY: p.y - 8, weave: 0, phase: 0,
-            vx: p.face * (4.0 + Math.min(2.0, (lv - 1) * 0.08)), vy: 0,
-            dmg: baseDmg, poiseDmg: Math.round(38 * sc),
-            radius: 13, pal: 'VIOLET', t: 72
+            vx: p.face * (2.7 + Math.min(1.3, (lv - 1) * 0.055)), vy: 0,
+            dmg: baseDmg, baseDmg, poiseDmg: Math.round(38 * sc),
+            strength: mainStr, maxStrength: mainStr,
+            radius: 13, pal: 'VIOLET', t: 105
           });
           // Lv.3+: Sinusoidal weave waves (1 at Lv.3, 2 opposite-phase at Lv.6+)
           if (lv >= 3) {
             const weaveCount = lv >= 6 ? 2 : 1;
+            const weaveStr = getPlayerProjectileStrength(world, 'dark_crescent', 0.8);
             for (let i = 0; i < weaveCount; i++) {
+              const wDmg = Math.round(baseDmg * 0.85);
               world.projectiles.push({
                 from: 'player', kind: 'dark_crescent', x: p.x + p.face * 14,
                 y: p.y - 8, baseY: p.y - 8, weave: Math.min(20, 9 + lv * 0.6), phase: i === 0 ? 0 : Math.PI,
-                vx: p.face * 3.6, vy: 0,
-                dmg: Math.round(baseDmg * 0.85), poiseDmg: Math.round(28 * sc),
-                radius: 12, pal: 'VIOLET', t: 82
+                vx: p.face * 2.45, vy: 0,
+                dmg: wDmg, baseDmg: wDmg, poiseDmg: Math.round(28 * sc),
+                strength: weaveStr, maxStrength: weaveStr,
+                radius: 12, pal: 'VIOLET', t: 118
               });
             }
           }
           // Lv.10+: Outward expanding geometric spiral waves!
           if (lv >= 10) {
             const spiralCount = 2 + Math.min(4, Math.floor((lv - 10) / 4));
+            const spiralStr = getPlayerProjectileStrength(world, 'dark_crescent', 0.75);
             for (let i = 0; i < spiralCount; i++) {
+              const sDmg = Math.round(baseDmg * 0.75);
               world.projectiles.push({
                 from: 'player', kind: 'dark_crescent', x: p.x + p.face * 14, y: p.y - 8,
                 spiral: true, cx: p.x + p.face * 14, cy: p.y - 8,
                 ang: (i / spiralCount) * Math.PI * 2, rad: 12,
                 radSpeed: 1.45 + Math.min(1.1, (lv - 10) * 0.06),
                 vx: p.face * 0.6, vy: 0,
-                dmg: Math.round(baseDmg * 0.75), poiseDmg: Math.round(24 * sc),
+                dmg: sDmg, baseDmg: sDmg, poiseDmg: Math.round(24 * sc),
+                strength: spiralStr, maxStrength: spiralStr,
                 radius: 12, pal: 'GOLD', t: 88
               });
             }
@@ -736,12 +958,15 @@
         } else if (sp === 'hadou_pulse' && active && !p.skillTriggered) {
           p.skillTriggered = true;
           const hitsLeft = 1 + Math.min(5, Math.floor((lv - 1) / 3));
+          const hadouStr = getPlayerProjectileStrength(world, 'hadou_pulse', 1.05);
+          const hDmg = Math.round((24 + lv * 2.4) * sc);
           world.projectiles.push({
             from: 'player', kind: 'hadou', x: p.x + p.face * 20, y: p.y - 18,
-            vx: p.face * (4.4 + Math.min(2.0, (lv - 1) * 0.1)), vy: 0, clash: true,
+            vx: p.face * (2.95 + Math.min(1.3, (lv - 1) * 0.065)), vy: 0,
             hitsLeft, hitCd: 0,
-            dmg: Math.round((24 + lv * 2.4) * sc), poiseDmg: Math.round((40 + lv * 2) * sc),
-            radius: Math.round(15 + Math.min(20, (lv - 1) * 1.2)), pal: 'CYAN', t: 72
+            dmg: hDmg, baseDmg: hDmg, poiseDmg: Math.round((40 + lv * 2) * sc),
+            strength: hadouStr, maxStrength: hadouStr,
+            radius: Math.round(15 + Math.min(20, (lv - 1) * 1.2)), pal: 'CYAN', t: 105
           });
         } else if (sp === 'oni_blaze') {
           const pal = lv >= 12 ? 'CYAN' : (lv >= 8 ? 'GOLD' : (lv >= 4 ? 'CRIMSON' : 'VIOLET'));
@@ -830,7 +1055,9 @@
             if (proj.from === 'enemy' && proj.reflectable) {
               const dx = (proj.x - p.x) * p.face;
               if (dx >= -10 && dx <= baseReach + 10 && Math.abs(proj.y - (p.y - 16)) < 26) {
-                proj.from = 'player'; proj.vx = -proj.vx * 1.45; proj.dmg = 55; proj.poiseDmg = 140; proj.pal = 'GOLD';
+                const refStr = Math.max(300, getPlayerProjectileStrength(world, null, 1.2));
+                proj.from = 'player'; proj.vx = -proj.vx * 1.45; proj.dmg = 55; proj.baseDmg = 55; proj.poiseDmg = 140; proj.pal = 'GOLD';
+                proj.strength = refStr; proj.maxStrength = refStr;
                 spawnImpact(world, proj.x, proj.y, 'break', true);
                 playSfx(env, 'reflect');
                 spawnFloat(world, proj.x, proj.y - 12, 'REFLECT!', '#ffea70'); world.hitstop = 5;
@@ -843,38 +1070,80 @@
       }
       p.x += p.vx; p.vx *= 0.84;
     } else {
-      let mx = 0, my = 0;
+      // Consume buffered dodge / jump / J cleanly on first actionable neutral frame
+      if (p.bufferedDodge > 0 && p.dodgeCd <= 0 && startDodge(world, fighters, env)) {
+        // dodge started
+      } else if (p.bufferedJump > 0 && p.z <= 0) {
+        p.bufferedJump = 0;
+        p.vz = f.jumpVz;
+        playSfx(env, 'jump');
+      } else if (p.bufferedJ > 0 && p.postJ3Pause <= 0 && env.ANIMS) {
+        if (p.bufferedSkill) {
+          const bsk = p.bufferedSkill;
+          p.bufferedSkill = null; p.bufferedJ = 0;
+          startSkillObj(world, bsk, fighters, env.ANIMS, env);
+        } else {
+          startNormalAttack(world, fighters, env.ANIMS, env);
+        }
+      }
+      let mx = 0, rawMy = 0, my = 0;
       if (world.keys['a'] || world.keys['arrowleft']) mx -= 1;
       if (world.keys['d'] || world.keys['arrowright']) mx += 1;
-      if (world.keys['w'] || world.keys['arrowup']) my -= 1;
-      if (world.keys['s'] || world.keys['arrowdown']) my += 1;
+      if (world.keys['w'] || world.keys['arrowup']) rawMy -= 1;
+      if (world.keys['s'] || world.keys['arrowdown']) rawMy += 1;
+      // Vertical lane-hold buffer: 4 frames (~66ms) protects ↓→+J / ↓↑+J taps without sluggish reversals
+      if (rawMy !== 0) {
+        if (rawMy === p.vertHoldDir) p.vertHoldT++;
+        else { p.vertHoldDir = rawMy; p.vertHoldT = (p.vertHoldT >= VERT_MOVE_BUFFER) ? VERT_MOVE_BUFFER : 1; }
+        if (p.vertHoldT >= VERT_MOVE_BUFFER) my = rawMy;
+      } else {
+        p.vertHoldDir = 0;
+        p.vertHoldT = 0;
+      }
       if (mx !== 0) {
         p.face = mx > 0 ? 1 : -1;
-        if (p.sprinting && (mx > 0 ? 'R' : 'L') !== p.lastTapDir) p.sprinting = false;
+        if (p.sprinting && (mx > 0 ? 'R' : 'L') !== p.lastTapDir) { p.sprinting = false; p.sprintT = 0; }
+        if (p.sprinting) p.sprintT = (p.sprintT || 0) + 1;
       } else {
         p.sprinting = false;
+        p.sprintT = 0;
       }
       const spd = p.sprinting ? (f.walkSpd * 1.62) : f.walkSpd;
-      p.x += mx * spd;
+      p.x += mx * spd + p.vx;
+      p.vx *= 0.65;
+      if (Math.abs(p.vx) < 0.08) p.vx = 0;
       p.y += my * (f.walkSpd * 0.68);
       if (p.sprinting && world.tick % 6 === 0) spawnDust(world, p.x, p.y, p.face);
-      p.state = (mx !== 0 || my !== 0) ? 'walk' : 'idle';
+      if (p.state === 'idle' || p.state === 'walk') p.state = (mx !== 0 || my !== 0) ? 'walk' : 'idle';
     }
 
-    if (p.state !== 'fall' && (p.z > 0 || p.vz !== 0)) {
+    if (p.state !== 'fall' && p.state !== 'dead' && (p.z > 0 || p.vz !== 0)) {
       p.z += p.vz; p.vz -= f.grav;
       if (p.z <= 0) { p.z = 0; p.vz = 0; }
     }
-    if (p.state !== 'fall' && env.clampPlayer) env.clampPlayer(p);
+    if (p.state !== 'fall' && p.state !== 'dead' && env.getPitfallAt) {
+      const gap = env.getPitfallAt(p.x, p.y);
+      if (gap && p.z <= 1) {
+        const mid = (gap.x0 + gap.x1) * 0.5;
+        const safeX = p.x < mid ? (gap.x0 - 18) : (gap.x1 + 18);
+        startChasmFall(world, safeX, p.y);
+      }
+    }
+    if (p.state !== 'fall' && p.state !== 'dead' && env.clampPlayer) env.clampPlayer(p);
 
     // 2. Enemies & Separation (delegated 100% to SoulfistEnemyEngine)
     EE.updateAll(world.enemies, p, {
       aiMode: world.aiMode,
       tick: world.tick,
+      stage: env.stage || 1,
+      maxMeleeAtk: env.maxMeleeAtk != null ? env.maxMeleeAtk : null,
+      maxRangedAtk: env.maxRangedAtk != null ? env.maxRangedAtk : null,
       minX, maxX,
       projectiles: world.projectiles,
       pickups: world.pickups,
       lockedDummyPose: env.lockedDummyPose || null,
+      getPitfallAt: env.getPitfallAt || null,
+      stepChasmFall,
       spawnFloat: (x, y, t, c) => spawnFloat(world, x, y, t, c),
       spawnBurst: (x, y, pal, n) => spawnBurst(world, x, y, pal, n),
       spawnImpact: (x, y, st, h) => spawnImpact(world, x, y, st, h),
@@ -890,6 +1159,7 @@
     EE.resolveSeparation(p, world.enemies);
 
     // 3. Projectiles, Echo Cuts, Burn Zones, FX & Pickups
+    // 3a. Advance projectile motion first
     for (const proj of world.projectiles) {
       if (proj.hitCd > 0) proj.hitCd--;
       if (proj.spiral) {
@@ -904,19 +1174,27 @@
         else proj.y += proj.vy;
       }
       proj.t--;
-      if (proj.from === 'player') {
-        if (proj.clash) {
-          for (const ep of world.projectiles) {
-            if (ep.from === 'enemy' && ep.t > 0 && Math.hypot(proj.x - ep.x, proj.y - ep.y) < proj.radius + ep.radius) {
-              ep.t = 0; spawnBurst(world, ep.x, ep.y, 'CYAN', 8);
-              spawnFloat(world, ep.x, ep.y - 24, 'CLASH!', '#60d0ff');
-            }
-          }
+    }
+    // 3b. Unified Strength-Based Projectile-vs-Projectile Clash Pass (order-independent)
+    for (const pA of world.projectiles) {
+      if (pA.from !== 'player' || pA.t <= 0) continue;
+      for (const pB of world.projectiles) {
+        if (pA.t <= 0) break;
+        if (pB.from !== 'enemy' || pB.t <= 0) continue;
+        const rSum = (pA.radius || 10) + (pB.radius || 10);
+        if (Math.abs(pA.x - pB.x) < rSum + 4 && Math.abs(pA.y - pB.y) < Math.max(22, rSum + 4)) {
+          resolveProjectileClash(world, pA, pB, env);
         }
+      }
+    }
+    // 3c. Actor Hit Pass for surviving projectiles
+    for (const proj of world.projectiles) {
+      if (proj.t <= 0) continue;
+      if (proj.from === 'player') {
         if (!(proj.hitCd > 0)) {
           for (const en of world.enemies) {
             if (!en.dead && Math.hypot(proj.x - en.x, proj.y - (en.y - 18)) < proj.radius + en.radius) {
-              hitEnemy(en, proj.dmg, proj.poiseDmg || 35, Math.sign(proj.vx || 1) * 2.5, 0);
+              hitEnemy(en, proj.dmg, proj.poiseDmg || 35, Math.sign(proj.vx || 1) * 2.5, 0, { isSkill: true });
               proj.hitsLeft = (proj.hitsLeft || 1) - 1;
               proj.hitCd = 5;
               if (proj.hitsLeft <= 0) { proj.t = 0; break; }
@@ -924,10 +1202,11 @@
           }
         }
       } else {
-        if (Math.hypot(proj.x - p.x, proj.y - (p.y - 16)) < proj.radius + 11) {
+        if (Math.hypot(proj.x - p.x, proj.y - (p.y - 16 - p.z)) < proj.radius + 11) {
           if (proj.jumpable && p.z > 14) continue;
+          const dodging = (p.state === 'dodge' && p.invuln > 0);
           applyHitToPlayer(world, proj.dmg, Math.sign(proj.vx) * 2.6, env);
-          proj.t = 0;
+          if (!dodging) proj.t = 0;
         }
       }
     }
@@ -946,7 +1225,7 @@
         }
         for (const en of world.enemies) {
           if (!en.dead && Math.abs(en.x - ec.x) <= ec.w && Math.abs(en.y - ec.y) <= 24) {
-            hitEnemy(en, ec.dmg, 24, ec.face * 2.0, ec.style === 'swallow' ? 3.8 : 0);
+            hitEnemy(en, ec.dmg, 24, ec.face * 2.0, ec.style === 'swallow' ? 3.8 : 0, { isSkill: true });
           }
         }
       }
@@ -958,7 +1237,7 @@
       if (bz.cd <= 0) {
         bz.cd = 16;
         for (const en of world.enemies) {
-          if (!en.dead && en.hp > 0 && Math.abs(en.x - bz.x) <= bz.rx && Math.abs(en.y - bz.y) <= 18) hitEnemy(en, bz.dmg, 8, 0, 0);
+          if (!en.dead && en.hp > 0 && Math.abs(en.x - bz.x) <= bz.rx && Math.abs(en.y - bz.y) <= 18) hitEnemy(en, bz.dmg, 8, 0, 0, { isSkill: true });
         }
       }
     }
@@ -972,13 +1251,24 @@
 
     for (const pk of world.pickups) {
       pk.t--;
-      if (Math.hypot(p.x - pk.x, p.y - pk.y) < 18) {
-        p.hp = Math.min(p.maxHp, p.hp + 40);
-        spawnFloat(world, p.x, p.y - 44, '+40 HP RAMEN!', '#88ff98');
+      if (p.state !== 'dead' && Math.hypot(p.x - pk.x, p.y - pk.y) < 18) {
+        p.hp = Math.min(p.maxHp, p.hp + 25);
+        spawnFloat(world, p.x, p.y - 44, '+25 HP RAMEN!', '#88ff98');
+        playSfx(env, 'flaskHeal');
         pk.t = 0;
       }
     }
     world.pickups = world.pickups.filter(pk => pk.t > 0);
+    if (world.bloodstain && world.bloodstain.souls > 0 && p.state !== 'dead' && p.state !== 'fall') {
+      if (Math.hypot(p.x - world.bloodstain.x, p.y - world.bloodstain.y) < 22) {
+        const rec = world.bloodstain.souls;
+        p.souls = (p.souls || 0) + rec;
+        world.bloodstain = null;
+        spawnBurst(world, p.x, p.y - 16, 'CYAN', 12);
+        spawnFloat(world, p.x, p.y - 48, '+' + rec + ' SOULS RECOVERED!', '#7ce8ff');
+        playSfx(env, 'levelUp');
+      }
+    }
     for (const v of world.vfx) { if (v.vx) v.x += v.vx; if (v.vy) { v.y += v.vy; v.vy += 0.12; } v.t--; }
     world.vfx = world.vfx.filter(v => v.t > 0);
     for (const fl of world.floats) { fl.y -= 0.45; fl.t--; }
@@ -995,27 +1285,34 @@
       if (world.keys[k]) return;
       world.keys[k] = true;
       const p = world.player;
-      if (DIR_KEYS[k]) {
-        const dir = DIR_KEYS[k];
-        if ((dir === 'L' || dir === 'R') && p.lastTapDir === dir && (world.tick - p.lastTapT) <= 14 && p.state !== 'hurt' && p.state !== 'fall') {
-          p.sprinting = true;
-          spawnDust(world, p.x, p.y, dir === 'R' ? 1 : -1);
-          playSfx(env, 'dash');
+      if (!world.paused) {
+        if (DIR_KEYS[k]) {
+          const dir = DIR_KEYS[k];
+          if ((dir === 'L' || dir === 'R') && p.lastTapDir === dir && (world.tick - p.lastTapT) <= 14 && p.state !== 'hurt' && p.state !== 'drink' && p.state !== 'fall') {
+            p.sprinting = true;
+            p.sprintT = 0;
+            spawnDust(world, p.x, p.y, dir === 'R' ? 1 : -1);
+            playSfx(env, 'dash');
+          }
+          if (dir === 'L' || dir === 'R') { p.lastTapDir = dir; p.lastTapT = world.tick; }
+          world.dirHistory.push({ dir, t: world.tick });
+          if (world.dirHistory.length > 24) world.dirHistory.shift();
         }
-        if (dir === 'L' || dir === 'R') { p.lastTapDir = dir; p.lastTapT = world.tick; }
-        world.dirHistory.push({ dir, t: world.tick });
-        if (world.dirHistory.length > 24) world.dirHistory.shift();
-      }
-      if (k === 'j') handleJButton(world, fighters, ANIMS, env);
-      if (k === 'shift' || k === 'l') startDodge(world, fighters, env);
-      if (k === 'k' || k === ' ') {
-        if (!world.paused && p.z <= 0 && p.state !== 'hurt' && p.state !== 'fall' && p.state !== 'dodge' && !p.ultMode) {
-          p.vz = fighters[world.curChar].jumpVz;
-          playSfx(env, 'jump');
+        if (k === 'j') handleJButton(world, fighters, ANIMS, env);
+        if (k === 'i') useSoulFlask(world, env);
+        if (k === 'shift' || k === 'l') startDodge(world, fighters, env);
+        if (k === 'k' || k === ' ') {
+          if (p.z <= 0 && p.state !== 'hurt' && p.state !== 'drink' && p.state !== 'fall' && p.state !== 'dead' && p.state !== 'dodge' && p.state !== 'atk' && p.state !== 'skill' && !p.ultMode) {
+            p.vz = fighters[world.curChar].jumpVz;
+            p.bufferedJump = 0;
+            playSfx(env, 'jump');
+          } else if (p.state === 'hurt' || p.state === 'dodge' || p.state === 'atk' || p.state === 'skill') {
+            p.bufferedJump = 6;
+          }
         }
       }
       if (k === 'm' && env.onToggleMute) env.onToggleMute();
-      if (k === 'q' && env.onSwapChar) {
+      if (k === 'q' && !world.paused && env.onSwapChar) {
         const idx = (PLAYABLE_IDS.indexOf(world.curChar) + 1) % PLAYABLE_IDS.length;
         env.onSwapChar(PLAYABLE_IDS[idx]);
       }
@@ -1033,6 +1330,11 @@
     skillScale,
     getStrMult,
     getPoiseMult,
+    FLOW_MAX_LV,
+    getChiRegenPerSec,
+    getPlayerProjectileStrength,
+    resolveProjectileClash,
+    stepChasmFall,
     startChasmFall,
     spawnFloat,
     spawnBurst,
@@ -1043,6 +1345,7 @@
     applyHitToPlayer,
     startNormalAttack,
     startDodge,
+    useSoulFlask,
     startSkillObj,
     handleJButton,
     stepWorld,

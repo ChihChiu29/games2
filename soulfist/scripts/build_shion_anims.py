@@ -139,11 +139,11 @@ def main():
             "dmg": 12,
             "poise": 12,
             "hitstop": 4,
-            "hitbox": {"x": 8, "y": -28, "w": 32, "h": 26},
+            "hitbox": {"x": 8, "y": -32, "w": 36, "h": 30},
             "frames": [
-                make_frame(P["g_0_2"], 2, vx=1.0),
-                make_frame(P["b_1_3"], 7, active=True, vx=1.6),
-                make_frame(P["b_0_0"], 4, cancel=True),
+                make_frame(P["b_1_3"], 3, vx=1.0),
+                make_frame(P["s_0_1"], 7, active=True, vx=1.6),
+                make_frame(P["b_1_3"], 4, cancel=True),
             ],
         },
         # --- SIGNATURE SPECIALS ---

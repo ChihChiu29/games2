@@ -1,6 +1,29 @@
 # Soul Fist — Active Todo & Backlog (`todo.md`)
 
-## Active — Beat-'Em-Up 手感 (Combat Feel) Overhaul (`v0.105` — Done!)
+## Active — Game Flow Self-Reflection Overhaul (`v0.124+` — Critic Loop)
+- [done@2026-12-31 16:22] **Task 1 (S0) — Fix Bonfire Wave-Respawn Softlock, Full State Reset & Arena/Chasm Geometry:**
+  - Fix wave trigger (`p.x >= w.triggerX && p.x <= w.lockMaxX`) so resting at `bf_freight`/`bf_sanctum` never teleports the player back to `w1_alley`.
+  - Fix `loadSegment(0, false)` / `RESET (R)` to reset checkpoint, litBonfires, stats, skills, souls, timers, and ult/combat state cleanly; initialize `player.souls = 0` in `createWorld`.
+  - Widen `level1_map.json` arenas to `>= 320px` (no invisible walls or black void past `WORLD_W - W = 1735`) and widen Skybridge `walk_nodes` (`yTop: 118, yBot: 146`) for lane-dodging.
+  - Fix chasm respawn side (entry-side landing) and non-jumpable projectile Z-check (`proj.y - (p.y - 16 - p.z)`).
+- [done@2026-12-31 16:28] **Task 2 (S0) — Tactical Combat Rebalance (Chi Economy, Fair 2–3 Hit Damage, Perfect Dodge, Poise-Break Riposte & Flask Commitment):**
+  - Lower `DODGE_CHI_COST` (`12→10`), raise melee hit Chi (`+2→+5`), tune passive Chi regen (`54f→36f`), add **Perfect Dodge** (`+18 Chi` refund + golden spark when i-framing an attack/projectile).
+  - Tune enemy damage curve (~25–30% lower so Zone 1 = 3–4 hits, Elites/Boss = 2–3 hits, zero cheap 1-shots), Boss Kazuchi HP/Poise (`~2200 HP / 720 Poise`), and Flask (`+65 + 10*(VIT-1)` HP with grounded 16f drink commitment).
+  - Add **`1.5×` Poise-Break Critical** damage + golden `CRIT!` feedback while `poise === 0`, plus slow out-of-combat partial poise regen (`+1/12f` after `240f`).
+- [done@2026-12-31 16:33] **Task 3 (S0+S1) — Input/Motion Flow Fixes & Missing SFX:**
+  - Resolve `→→` Sprint vs `→→+J` skill collision and make `detectMotion` pick the most recently completed motion (`14f` window) so `df` never hijacks `du` or plain `J`.
+  - Tighten `VERT_MOVE_BUFFER` (`8f→4f`, no reversal double-penalty), add `dodge` (`8f`), `jump` (`6f`), and end-of-pause/dodge `J` buffers, and smooth dodge exit velocity.
+  - Add missing `'guard'`, `'perfectDodge'`, `'waveClear'`, `'windup'`, and `'bonfireLit'` SFX in `sfx_engine.js`.
+- [done@2026-12-31 16:36] **Task 4 (S0+S1) — Bonfire Shrine Honesty/Layout Fixes & Diegetic Tactical HUD/World Cues:**
+  - Fix `drawBonfireShrine` toast/ULT overlap, label/pip overlap, broken `idleAnim`/`hurtFlash` preview, add subtle Shrine control cues & missing `FONT5X7` glyphs (`,`, `?`, `'`, `_`, `&`).
+  - Fix `describeSkillDelta` to match `combat_engine.js` 1:1 (`0.16`/lv, `lv >= 3/6/10` weaves, `5.2` rush) and sync HUD `LV.` to real character level.
+  - Add 10-Chi dodge tick + low-Chi dim on Chi bar, pixel `flask` icon, low-HP crimson vignette, distinct Bonfire brazier + coiled-sword silhouette, off-screen foe arrows, wave foe counter, bloodstain compass, arena barrier sparks, and non-blocking banner queue.
+- [done@2026-12-31 16:40] **Task 5 (S1) — Real Game Macro Loop (Title/Hero-Lock, Save Slots, Boss Intro, Wave-Clear Beat & Victory Screen):**
+  - Add canvas Title / Hero-Lock & multi-slot `localStorage` Save/Continue overlay (lock hero per save slot, disable mid-fight `Q` swap).
+  - Collapse dev cheat/warp controls into a toggleable `[DEV TOOLS]` drawer.
+  - Add Wave-Clear beat, Boss Kazuchi intro roar/lock beat, and Victory summary screen with Play Again / New Run (no `GO>>>` into right wall).
+
+## Completed — Beat-'Em-Up 手感 (Combat Feel) Overhaul (`v0.105`)
 - [x] **1. Arcade Web Audio SFX Engine (`tests/sfx_engine.js`):** Procedural retro arcade synth (`whiffLight`, `whiffHeavy`, `hitLight`, `hitHeavy`, `armorClank`, `poiseBreak`, `ko`, `bounce`, `dash`, `jump`, `playerHurt`, `ultFlash`, `levelUp`) + `M` mute toggle.
 - [x] **2. Combo Cadence, Input Buffer & Turn-Around (`tests/combat_engine.js`):** Prevent `J` from self-canceling mid-swing; add `10f` input buffer firing cleanly on cancel frames; allow `A`/`D` turn-around between `J1→J2→J3`; keep `0f` skill-cancels on hit/active.
 - [x] **3. Tactile Armor Feedback, Tiered Hitstop & Hit-Vibration (`tests/enemy_engine.js`, `tests/render_engine.js`):** Keep poised enemies 100% uninterruptible/immovable while adding `2f` micro-hitstop + visual-only `±1.5px` tremor + metallic contact spark + *CLANK* SFX; tier broken hitstop (`4f`/`7f`/`10f`) with `±2.5px` freeze-frame vibration and directional contact-point starbursts.

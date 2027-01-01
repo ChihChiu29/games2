@@ -160,9 +160,28 @@
         noise(c, 0.11, 0.72, 'bandpass', 950, 240, 1.0);
         osc(c, 'sawtooth', 160, 52, 0.14, 0.68);
         break;
+      case 'playerDeath':
+        // Heavy Soulslike fatal toll + collapse thud
+        osc(c, 'sawtooth', 140, 32, 0.55, 0.85, 0.0);
+        osc(c, 'triangle', 98, 28, 0.75, 0.90, 0.08);
+        noise(c, 0.35, 0.70, 'lowpass', 900, 120, 0.9, 0.0);
+        break;
+      case 'flaskHeal':
+        // Warm ascending restorative chime
+        osc(c, 'sine', 440, 660, 0.14, 0.36, 0.0);
+        osc(c, 'triangle', 660, 880, 0.18, 0.34, 0.07);
+        osc(c, 'sine', 880, 1175, 0.22, 0.28, 0.14);
+        break;
       case 'reflect':
         osc(c, 'square', 660, 1320, 0.10, 0.45);
         osc(c, 'triangle', 990, 1760, 0.12, 0.38, 0.03);
+        break;
+      case 'clash':
+        // Crisp arcade energy-wave collision / cancel burst
+        noise(c, 0.11, 0.72, 'bandpass', 2400, 720, 1.0);
+        osc(c, 'square', 840, 320, 0.09, 0.44, 0.0);
+        osc(c, 'triangle', 1260, 480, 0.11, 0.38, 0.02);
+        osc(c, 'sawtooth', 190, 58, 0.12, 0.48, 0.0);
         break;
       case 'ultFlash':
         osc(c, 'sawtooth', 220, 880, 0.22, 0.55);
@@ -174,6 +193,33 @@
         osc(c, 'triangle', 659, 659, 0.08, 0.42, 0.06);
         osc(c, 'triangle', 784, 784, 0.09, 0.45, 0.12);
         osc(c, 'triangle', 1046, 1046, 0.18, 0.50, 0.18);
+        break;
+      case 'guard':
+        // Dull metallic deny/clink (LOW CHI, unaffordable upgrade, empty flask)
+        osc(c, 'square', 220, 140, 0.08, 0.36, 0.0);
+        osc(c, 'triangle', 310, 195, 0.07, 0.28, 0.02);
+        break;
+      case 'perfectDodge':
+        // Crisp golden twin-harmonic shimmer on reactive i-frame evade
+        osc(c, 'sine', 740, 1480, 0.11, 0.40, 0.0);
+        osc(c, 'triangle', 1110, 2220, 0.14, 0.34, 0.03);
+        break;
+      case 'waveClear':
+        // Short triumphant beat-'em-up wave clear chime
+        osc(c, 'triangle', 587, 587, 0.07, 0.38, 0.0);
+        osc(c, 'triangle', 740, 740, 0.07, 0.40, 0.06);
+        osc(c, 'triangle', 880, 1175, 0.16, 0.46, 0.12);
+        break;
+      case 'windup':
+        // Subtle crisp danger telegraph tick
+        osc(c, 'sawtooth', 420, 620, 0.05, 0.20, 0.0);
+        break;
+      case 'bonfireLit':
+        // Warm resonant bonfire kindling chord
+        osc(c, 'sine', 293, 440, 0.22, 0.34, 0.0);
+        osc(c, 'triangle', 440, 659, 0.26, 0.32, 0.06);
+        osc(c, 'sine', 587, 880, 0.32, 0.28, 0.14);
+        noise(c, 0.18, 0.22, 'bandpass', 1400, 500, 1.2);
         break;
       default:
         return false;

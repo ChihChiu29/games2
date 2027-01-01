@@ -13,17 +13,24 @@
   "screen_h": 200,
   "recommended_length_note": "ONE seamless edge-anchored continuous 16-bit nocturnal panorama (2055x236 world = ~6.4 screens) with slow-scrolling far skyline parallax and zero hard cuts or segment teleports.",
   "walk_nodes": [
-    { "x": 0,    "yTop": 162, "yBot": 224 },
-    { "x": 455,  "yTop": 162, "yBot": 224 },
-    { "x": 475,  "yTop": 158, "yBot": 208 },
-    { "x": 645,  "yTop": 98,  "yBot": 130 },
-    { "x": 815,  "yTop": 98,  "yBot": 130 },
-    { "x": 955,  "yTop": 132, "yBot": 162 },
-    { "x": 1275, "yTop": 126, "yBot": 162 },
-    { "x": 1295, "yTop": 124, "yBot": 150 },
-    { "x": 1600, "yTop": 124, "yBot": 150 },
-    { "x": 1620, "yTop": 112, "yBot": 162 },
-    { "x": 2055, "yTop": 112, "yBot": 162 }
+    { "x": 0,    "yTop": 154, "yBot": 228 },
+    { "x": 458,  "yTop": 154, "yBot": 228 },
+    { "x": 475,  "yTop": 154, "yBot": 218 },
+    { "x": 528,  "yTop": 136, "yBot": 198 },
+    { "x": 642,  "yTop": 98,  "yBot": 128 },
+    { "x": 808,  "yTop": 98,  "yBot": 128 },
+    { "x": 952,  "yTop": 130, "yBot": 154 },
+    { "x": 1030, "yTop": 128, "yBot": 152 },
+    { "x": 1125, "yTop": 122, "yBot": 150 },
+    { "x": 1265, "yTop": 122, "yBot": 150 },
+    { "x": 1290, "yTop": 118, "yBot": 146 },
+    { "x": 1600, "yTop": 118, "yBot": 146 },
+    { "x": 1618, "yTop": 114, "yBot": 142 },
+    { "x": 1660, "yTop": 114, "yBot": 148 },
+    { "x": 1728, "yTop": 114, "yBot": 144 },
+    { "x": 1850, "yTop": 112, "yBot": 154 },
+    { "x": 1960, "yTop": 112, "yBot": 162 },
+    { "x": 2055, "yTop": 112, "yBot": 164 }
   ],
   "zones": [
     { "id": 0, "name": "1. ASHEN ALLEY",           "x0": 0,    "x1": 455,  "desc": "Rain-slicked backstreet entry: wooden shrine, ramen shop, graffiti shutter & cyan vending machine." },
@@ -34,80 +41,115 @@
     { "id": 5, "name": "6. PAGODA SANCTUM (BOSS)", "x0": 1610, "x1": 2055, "desc": "Moonlit rooftop Japanese pagoda stone courtyard flanked by glowing shrine lanterns for Boss Kazuchi." }
   ],
   "hazards": [
-    { "type": "PITFALL_GAP", "x0": 1442, "x1": 1480, "label": "BROKEN SKYBRIDGE CHASM (JUMP!)" }
+    { "type": "PITFALL_GAP", "x0": 1440, "x1": 1484, "label": "BROKEN SKYBRIDGE CHASM (JUMP!)" }
   ],
   "bonfires": [
     { "id": "bf_entry",     "x": 42,   "y": 176, "label": "ENTRY BONFIRE" },
-    { "id": "bf_freight",   "x": 1150, "y": 138, "label": "FREIGHT DECK BONFIRE" },
-    { "id": "bf_sanctum",   "x": 1690, "y": 134, "label": "SANCTUM SHRINE LANTERN" }
+    { "id": "bf_freight",   "x": 985,  "y": 146, "label": "FREIGHT DECK BONFIRE" },
+    { "id": "bf_sanctum",   "x": 1665, "y": 138, "label": "SANCTUM SHRINE LANTERN" }
   ],
   "spawns": [
     {
       "id": "w1_alley",
       "zone": 0,
-      "triggerX": 140,
-      "lockMinX": 0,
-      "lockMaxX": 430,
+      "triggerX": 185,
+      "lockMinX": 120,
+      "lockMaxX": 445,
+      "maxMeleeAtk": 1,
+      "maxRangedAtk": 1,
       "enemies": [
-        { "kind": "EN_VEND_MIMIC",   "x": 270, "y": 184 },
-        { "kind": "EN_NEON_BRUISER", "x": 340, "y": 206 }
+        { "kind": "EN_VEND_MIMIC",   "x": 386, "y": 158, "entrance": "ambush",      "delay": 0 },
+        { "kind": "EN_NEON_BRUISER", "x": 365, "y": 206, "entrance": "enter_right", "delay": 10 },
+        { "kind": "ENEMY_SHINOBI",   "x": 325, "y": 178, "entrance": "drop",        "delay": 24 }
+      ],
+      "reinforcements": [
+        { "kind": "ENEMY_SHINOBI",   "x": 395, "y": 194, "entrance": "enter_right", "delay": 0 }
       ]
     },
     {
       "id": "w2_stairs",
       "zone": 1,
-      "triggerX": 430,
-      "lockMinX": 350,
+      "triggerX": 455,
+      "lockMinX": 380,
       "lockMaxX": 760,
+      "maxMeleeAtk": 1,
+      "maxRangedAtk": 1,
       "enemies": [
-        { "kind": "ENEMY_SHINOBI",   "x": 555, "y": 144 },
-        { "kind": "EN_RAMEN_PYRO",   "x": 630, "y": 118 }
+        { "kind": "ENEMY_SHINOBI",   "x": 575, "y": 144, "entrance": "drop",        "delay": 0 },
+        { "kind": "EN_RAMEN_PYRO",   "x": 650, "y": 118, "entrance": "enter_right", "delay": 12 },
+        { "kind": "EN_NEON_BRUISER", "x": 695, "y": 124, "entrance": "enter_right", "delay": 24 }
+      ],
+      "reinforcements": [
+        { "kind": "ENEMY_SHINOBI",   "x": 470, "y": 176, "entrance": "enter_left",  "delay": 0 },
+        { "kind": "ENEMY_BULWARK",   "x": 715, "y": 114, "entrance": "enter_right", "delay": 14 }
       ]
     },
     {
       "id": "w3_rooftop",
       "zone": 2,
-      "triggerX": 720,
-      "lockMinX": 640,
-      "lockMaxX": 1030,
+      "triggerX": 700,
+      "lockMinX": 625,
+      "lockMaxX": 950,
+      "maxMeleeAtk": 2,
+      "maxRangedAtk": 1,
       "enemies": [
-        { "kind": "EN_DUMPSTER_HULK", "x": 850, "y": 122 },
-        { "kind": "EN_NEON_BRUISER",  "x": 920, "y": 144 },
-        { "kind": "ENEMY_SHINOBI",    "x": 965, "y": 152 }
+        { "kind": "EN_DUMPSTER_HULK", "x": 810, "y": 118, "entrance": "drop",        "delay": 0 },
+        { "kind": "EN_NEON_BRUISER",  "x": 835, "y": 124, "entrance": "enter_right", "delay": 12 },
+        { "kind": "ENEMY_SHINOBI",    "x": 775, "y": 114, "entrance": "drop",        "delay": 22 }
+      ],
+      "reinforcements": [
+        { "kind": "EN_RAMEN_PYRO",    "x": 830, "y": 112, "entrance": "enter_right", "delay": 0 },
+        { "kind": "ENEMY_SHINOBI",    "x": 710, "y": 116, "entrance": "drop",        "delay": 14 },
+        { "kind": "ENEMY_BULWARK",    "x": 845, "y": 122, "entrance": "enter_right", "delay": 24 }
       ]
     },
     {
       "id": "w4_freight_elite",
       "zone": 3,
-      "triggerX": 1030,
-      "lockMinX": 960,
-      "lockMaxX": 1320,
+      "triggerX": 1120,
+      "lockMinX": 1030,
+      "lockMaxX": 1355,
+      "maxMeleeAtk": 2,
+      "maxRangedAtk": 1,
       "enemies": [
-        { "kind": "ELITE_IRON_GIRDER", "x": 1190, "y": 144 },
-        { "kind": "ENEMY_BULWARK",     "x": 1130, "y": 152 },
-        { "kind": "EN_VEND_MIMIC",     "x": 1245, "y": 140 }
+        { "kind": "ELITE_IRON_GIRDER", "x": 1245, "y": 142, "entrance": "drop",        "delay": 8 },
+        { "kind": "ENEMY_BULWARK",     "x": 1195, "y": 144, "entrance": "enter_right", "delay": 0 },
+        { "kind": "EN_VEND_MIMIC",     "x": 1218, "y": 126, "entrance": "ambush",      "delay": 0 }
+      ],
+      "reinforcements": [
+        { "kind": "EN_NEON_BRUISER",   "x": 1270, "y": 138, "entrance": "enter_right", "delay": 0 },
+        { "kind": "ENEMY_SHINOBI",     "x": 1150, "y": 136, "entrance": "drop",        "delay": 14 },
+        { "kind": "ENEMY_SHINOBI",     "x": 1310, "y": 132, "entrance": "drop",        "delay": 24 }
       ]
     },
     {
       "id": "w5_skybridge",
       "zone": 4,
-      "triggerX": 1330,
+      "triggerX": 1345,
       "lockMinX": 1280,
-      "lockMaxX": 1620,
+      "lockMaxX": 1605,
+      "maxMeleeAtk": 2,
+      "maxRangedAtk": 1,
       "enemies": [
-        { "kind": "ELITE_ONI",        "x": 1545, "y": 138 },
-        { "kind": "EN_RAMEN_PYRO",    "x": 1585, "y": 144 }
+        { "kind": "ELITE_ONI",        "x": 1505, "y": 132, "entrance": "drop",        "delay": 6 },
+        { "kind": "EN_RAMEN_PYRO",    "x": 1525, "y": 136, "entrance": "enter_right", "delay": 16 },
+        { "kind": "ENEMY_SHINOBI",    "x": 1410, "y": 132, "entrance": "drop",        "delay": 24 }
+      ],
+      "reinforcements": [
+        { "kind": "EN_DUMPSTER_HULK", "x": 1515, "y": 132, "entrance": "drop",        "delay": 0 },
+        { "kind": "EN_NEON_BRUISER",  "x": 1528, "y": 136, "entrance": "enter_right", "delay": 14 },
+        { "kind": "ENEMY_SHINOBI",    "x": 1385, "y": 130, "entrance": "enter_left",  "delay": 22 }
       ]
     },
     {
       "id": "w6_boss_kazuchi",
       "zone": 5,
-      "triggerX": 1700,
-      "lockMinX": 1620,
+      "triggerX": 1810,
+      "lockMinX": 1735,
       "lockMaxX": 2055,
       "boss_wave": true,
       "enemies": [
-        { "kind": "BOSS_KAZUCHI",     "x": 1930, "y": 144 }
+        { "kind": "BOSS_KAZUCHI",     "x": 1950, "y": 144, "entrance": "drop",        "delay": 10 }
       ]
     }
   ]

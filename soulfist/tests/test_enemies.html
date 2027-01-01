@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>SOUL FIST v0.107 — Enemy Roster &amp; Combat Lab</title>
+<title>SOUL FIST v0.134 — Enemy Roster &amp; Combat Lab</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -72,7 +72,7 @@
     <a href="test_maps.html">MAP VIEWER</a> &nbsp;|&nbsp;
     <a href="test_anim.html">ANIM LAB</a>
   </div>
-  <div class="title">SOUL FIST v0.107 — ENEMY ROSTER &amp; COMBAT LAB</div>
+  <div class="title">SOUL FIST v0.134 — ENEMY ROSTER &amp; COMBAT LAB</div>
   <div id="status-txt" style="color:#88c170;">Loading enemy lab...</div>
 </div>
 
@@ -85,6 +85,7 @@
   <button class="btn active" id="btn-lv1">LV.1</button>
   <button class="btn" id="btn-lv5">LV.5</button>
   <button class="btn" id="btn-lv12">LV.12</button>
+  <button class="btn" id="btn-lv20">LV.20</button>
   <button class="btn" id="btn-ult">FILL ULT</button>
   <span class="lbl">AI:</span>
   <button class="btn toggle-on" id="btn-ai-active">ACTIVE</button>
@@ -131,10 +132,11 @@
     <kbd>WASD</kbd> Move (<kbd>&rarr;&rarr;</kbd> Sprint) &nbsp;
     <kbd>K</kbd>/<kbd>Space</kbd> Jump &nbsp;
     <kbd>J</kbd> 3-Hit / Dash-J / Air-J &nbsp;
-    <kbd>Shift</kbd>/<kbd>L</kbd> Dodge &nbsp;
+    <kbd>L</kbd>/<kbd>Shift</kbd> Dodge (10 Chi) &nbsp;
     <kbd>&darr;&rarr;+J</kbd> / <kbd>&darr;&uarr;+J</kbd> / <kbd>&rarr;&rarr;+J</kbd> Skills &nbsp;
     <kbd>&darr;&rarr;&darr;&rarr;+J</kbd> ULT &nbsp;
     <kbd>Q</kbd> Swap &nbsp;
+    <kbd>I</kbd> Flask &nbsp;
     <kbd>M</kbd> SFX &nbsp;
     <kbd>R</kbd> Respawn
   </div>
@@ -150,10 +152,10 @@
   <div class="pose-grid" id="pose-grid"></div>
 </div>
 
-<script src="sfx_engine.js?v=0.112"></script>
-<script src="render_engine.js?v=0.112"></script>
-<script src="enemy_engine.js?v=0.112"></script>
-<script src="combat_engine.js?v=0.112"></script>
+<script src="sfx_engine.js?v=0.134"></script>
+<script src="render_engine.js?v=0.134"></script>
+<script src="enemy_engine.js?v=0.134"></script>
+<script src="combat_engine.js?v=0.134"></script>
 <script>
 (async function() {
   const R = window.SoulfistRenderer;
@@ -355,6 +357,7 @@
       document.getElementById('btn-lv1').classList.toggle('active', world.skillLv === 1);
       document.getElementById('btn-lv5').classList.toggle('active', world.skillLv === 5);
       document.getElementById('btn-lv12').classList.toggle('active', world.skillLv === 12);
+      document.getElementById('btn-lv20').classList.toggle('active', world.skillLv === 20);
     }
     document.querySelectorAll('[data-char]').forEach(b => blurClick(b, () => selectChar(b.dataset.char)));
     document.querySelectorAll('.en-btn').forEach(b => blurClick(b, () => spawnDuel(b.dataset.enemy)));
@@ -363,6 +366,7 @@
     blurClick(document.getElementById('btn-lv1'), () => { C.setAllSkillLevels(world, 1); updateLvBtns(); });
     blurClick(document.getElementById('btn-lv5'), () => { C.setAllSkillLevels(world, 5); updateLvBtns(); });
     blurClick(document.getElementById('btn-lv12'), () => { C.setAllSkillLevels(world, 12); updateLvBtns(); });
+    blurClick(document.getElementById('btn-lv20'), () => { C.setAllSkillLevels(world, 20); updateLvBtns(); });
     blurClick(document.getElementById('btn-ult'), () => { world.player.ult = world.player.maxUlt; world.player.chi = world.player.maxChi; });
     blurClick(document.getElementById('btn-reset'), () => spawnDuel(curEnemyKind));
     blurClick(document.getElementById('btn-ai-active'), () => setAiMode('active'));

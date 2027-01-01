@@ -33,8 +33,9 @@ function kvKey(roomId: string): string {
 
 // Reactive per-room in-memory cache backed by PlatformBridge.kv
 const outboxByRoom = new Map<string, PendingChatMessage[]>();
-const hydrationPromises = new Map<string, Promise<PendingChatMessage[]>>();
+const hydrationPromises = new Map<string, Promise<void>>();
 const flushingRooms = new Map<string, number>();
+const pendingFlushAfterLock = new Set<string>();
 const FLUSH_LOCK_STALE_MS = 45_000;
 const missingCardRetryState = new Map<string, { attempts: number; lastTryMs: number }>();
 const listeners = new Set<() => void>();
@@ -57,13 +58,13 @@ async function persistRoom(roomId: string, items: PendingChatMessage[]): Promise
   }
 }
 
-function hydrateRoom(roomId: string): Promise<PendingChatMessage[]> {
+function hydrateRoom(roomId: string): Promise<void> {
   const cleanRoom = normalizeRoomId(roomId);
-  if (!cleanRoom) return Promise.resolve([]);
+  if (!cleanRoom) return Promise.resolve();
   const existingPromise = hydrationPromises.get(cleanRoom);
   if (existingPromise) return existingPromise;
 
-  const p = (async (): Promise<PendingChatMessage[]> => {
+  const p = (async (): Promise<void> => {
     try {
       const raw = await PlatformBridge.kv.get(kvKey(cleanRoom));
       if (raw) {
@@ -100,13 +101,11 @@ function hydrateRoom(roomId: string): Promise<PendingChatMessage[]> {
           );
           outboxByRoom.set(cleanRoom, merged);
           notifyListeners();
-          return merged;
         }
       }
     } catch {
       // ignore corrupted KV entry
     }
-    return outboxByRoom.get(cleanRoom) ?? [];
   })();
 
   hydrationPromises.set(cleanRoom, p);
@@ -215,7 +214,12 @@ export const ChatOutbox = {
       return 0;
     }
     const existingLock = flushingRooms.get(cleanRoom);
-    if (existingLock && Date.now() - existingLock <= FLUSH_LOCK_STALE_MS) return 0;
+    if (existingLock && Date.now() - existingLock <= FLUSH_LOCK_STALE_MS) {
+      // Never drop a flush triggered right after enqueue while an earlier flush is finishing
+      pendingFlushAfterLock.add(cleanRoom);
+      return 0;
+    }
+    pendingFlushAfterLock.delete(cleanRoom);
     const lockToken = Date.now();
     flushingRooms.set(cleanRoom, lockToken);
 
@@ -223,8 +227,8 @@ export const ChatOutbox = {
     let bouncedFirestoreThisFlush = false;
     const consumedCardIdsThisFlush = new Set<string>();
     try {
-      const initial = await hydrateRoom(cleanRoom);
-      if (initial.length === 0) return 0;
+      await hydrateRoom(cleanRoom);
+      if ((outboxByRoom.get(cleanRoom) ?? []).length === 0) return 0;
 
       // Process FIFO one-by-one, re-reading live state before each item
       while (true) {
@@ -253,27 +257,7 @@ export const ChatOutbox = {
         const attachedCard: PostcardData | null =
           liveCard ?? (nextItem.attachedPostcardId && !cardAlreadyConsumed ? nextItem.attachedCardSnapshot ?? null : null);
 
-        // Never silently strip an attached postcard just because `loadPostcards()` hasn't emitted yet!
-        // Wait up to 3 `loadPostcards()` retries (spaced >= 2s apart) for JS hydration; if still absent
-        // in JS state, keep `effectiveAttachedId` so `ChatService.postBulletin` delegates to native
-        // `PawPartyBridge.postBulletin` which reads directly from native localPostcards storage.
-        let effectiveAttachedId = cardAlreadyConsumed ? null : nextItem.attachedPostcardId;
-        if (effectiveAttachedId && !attachedCard) {
-          const retry = missingCardRetryState.get(nextItem.localId) ?? { attempts: 0, lastTryMs: 0 };
-          const nowMs = Date.now();
-          if (retry.attempts < 3) {
-            if (nowMs - retry.lastTryMs >= 2000) {
-              missingCardRetryState.set(nextItem.localId, {
-                attempts: retry.attempts + 1,
-                lastTryMs: nowMs,
-              });
-              PawPartyBridge.loadPostcards();
-            }
-            break;
-          }
-        } else {
-          missingCardRetryState.delete(nextItem.localId);
-        }
+        const effectiveAttachedId = cardAlreadyConsumed ? null : nextItem.attachedPostcardId;
 
         if (!nextItem.text.trim() && !effectiveAttachedId) {
           const pruned = (outboxByRoom.get(cleanRoom) ?? []).filter(
@@ -295,6 +279,8 @@ export const ChatOutbox = {
         notifyListeners();
 
         try {
+          // Try sending immediately even if `attachedCard` hasn't echoed into JS state yet
+          // (native `createMomentPostcard` already has it in `vm.uiState.value.receivedPostcards`).
           const ok = await ChatService.postBulletin(
             curState,
             nextItem.text,
@@ -303,9 +289,25 @@ export const ChatOutbox = {
             effectiveAttachedId,
           );
           if (!ok) {
-            // If online and the attached postcard is absent from live state (e.g. manually deleted on disk),
-            // do NOT deadlock the FIFO outbox forever: prune card-only items or strip the deleted attachment.
             if (effectiveAttachedId && !liveCard && (await probeReachability(2000))) {
+              // Cold-start race: native `receivedPostcards` may not be loaded yet.
+              // Retry `loadPostcards()` up to 2 times before treating the card as deleted on disk.
+              const retry = missingCardRetryState.get(nextItem.localId) ?? { attempts: 0, lastTryMs: 0 };
+              const nowMs = Date.now();
+              if (retry.attempts < 2) {
+                missingCardRetryState.set(nextItem.localId, {
+                  attempts: retry.attempts + 1,
+                  lastTryMs: nowMs,
+                });
+                const reverted = (outboxByRoom.get(cleanRoom) ?? []).map(m =>
+                  m.localId === nextItem.localId ? { ...m, status: 'pending' as const } : m,
+                );
+                outboxByRoom.set(cleanRoom, reverted);
+                notifyListeners();
+                await persistRoom(cleanRoom, reverted);
+                PawPartyBridge.loadPostcards();
+                break;
+              }
               missingCardRetryState.delete(nextItem.localId);
               if (!nextItem.text.trim()) {
                 const pruned = (outboxByRoom.get(cleanRoom) ?? []).filter(
@@ -373,6 +375,9 @@ export const ChatOutbox = {
     } finally {
       if (flushingRooms.get(cleanRoom) === lockToken) {
         flushingRooms.delete(cleanRoom);
+      }
+      if (pendingFlushAfterLock.delete(cleanRoom)) {
+        ChatOutbox.flush(stateOrGetter, onSentCount).catch(() => {});
       }
     }
   },

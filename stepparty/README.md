@@ -27,6 +27,10 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.140 (Fix Permanent "準備發送中" Outbox Stall + Instant Postcard Posting):**
+  - **Fixed stale `hydrateRoom` cache stall (`chatOutbox.ts`):** `hydrationPromises` previously cached a `Promise<PendingChatMessage[]>` that resolved to `[]` on boot; `flush()` checked `if (initial.length === 0) return 0` against that stale boot-time array, leaving every message sent during the session stuck in `"⏳ 準備發送中..."` forever. Changed `hydrateRoom` to `Promise<void>` and read live `outboxByRoom.get(cleanRoom)`.
+  - **Immediate native-hydration attempt & re-flush guard (`chatOutbox.ts`):** Removed the 3-cycle pre-send `break` stall when posting a freshly-created postcard before `loadPostcards()` echoed into JS (native `createMomentPostcard` already has it in memory); added `pendingFlushAfterLock` so a `flush()` triggered right after `enqueue()` while another flush is finishing never drops and waits for the 5s poll.
+  - **Non-blocking notification fan-out (`chatService.ts`):** Moved post-commit `@mention` and `chat_photo` `socialEvents`/push fan-out to background fire-and-forget so `postBulletin` returns immediately once `bulletin/${postId}` is written, and removed the redundant 2.5s `HEAD` probe when already online.
 - **APK v4.45 (QA Hardening for Minimize→Reopen Duplicate Activity Fix):**
   - Short-circuited `MainActivity.onDestroy()` when `finishedAsDuplicate` is set so an early-return duplicate launcher Activity never lazily instantiates `StepPartyViewModel`.
 - **APK v4.44 (Fix Minimize→Reopen Duplicate Activity Reload):**

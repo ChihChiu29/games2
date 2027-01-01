@@ -73,11 +73,6 @@ export const ChatService = {
       if (ConnectivityService.isOffline(state)) {
         throw new Error('Offline');
       }
-      // Verify real reachability before calling native postBulletin (which has no offline timeout)
-      const online = await isNetworkReachable(2500);
-      if (!online) {
-        throw new Error('Offline');
-      }
       let nativeTimer: ReturnType<typeof setTimeout> | null = null;
       try {
         return await Promise.race([
@@ -159,85 +154,91 @@ export const ChatService = {
       }
     }
 
-    // Notify explicitly @mentioned users (only push targets whose socialEvent write succeeded)
-    if (cleanMentions.length > 0) {
-      const preview = trimmed.slice(0, 60) || (attachedCard ? '📷 Postcard' : '');
-      const mentionTargets: { uid: string; eventId: string }[] = [];
-      await Promise.allSettled(
-        cleanMentions.map(async targetUid => {
-          const evId = `mention_${nowMs}_${targetUid.slice(0, 6)}`;
-          await PlatformBridge.fs.setDoc(`rooms/${roomId}/socialEvents/${evId}`, {
-            id: evId,
-            type: 'mention',
-            fromUserId: selfUid,
-            fromDisplayName: senderName,
-            toUserId: targetUid,
-            heartBonus: 0.0,
-            mentionPreview: preview,
-            createdAtMs: nowMs,
-            expireAt: PlatformBridge.fs.timestampMs(nowMs + TRANSIT_TTL_MS),
-          });
-          mentionTargets.push({ uid: targetUid, eventId: evId });
-        }),
-      );
-      if (mentionTargets.length > 0) {
-        PlatformBridge.push
-          .send({
-            roomId,
-            targets: mentionTargets,
-            type: 'mention',
-            fromName: senderName,
-            preview,
-            openTarget: 'social',
-          })
-          .catch(() => {});
-      }
-    }
-
-    // If a postcard/photo was attached, notify remaining room members (chat_photo)
-    if (attachedCard) {
-      const mentionSet = new Set(cleanMentions);
-      const otherMembers = Array.from(
-        new Set(
-          (state.roomCurrent?.players ?? [])
-            .map(p => p.userId)
-            .filter(uid => Boolean(uid) && uid !== selfUid && !mentionSet.has(uid)),
-        ),
-      ).slice(0, 20);
-      if (otherMembers.length > 0) {
-        const preview = trimmed.slice(0, 60);
-        const photoTargets: { uid: string; eventId: string }[] = [];
-        await Promise.allSettled(
-          otherMembers.map(async targetUid => {
-            const evId = `photo_${nowMs}_${targetUid.slice(0, 6)}`;
-            await PlatformBridge.fs.setDoc(`rooms/${roomId}/socialEvents/${evId}`, {
-              id: evId,
-              type: 'chat_photo',
-              fromUserId: selfUid,
-              fromDisplayName: senderName,
-              toUserId: targetUid,
-              heartBonus: 0.0,
-              mentionPreview: preview || null,
-              createdAtMs: nowMs,
-              expireAt: PlatformBridge.fs.timestampMs(nowMs + TRANSIT_TTL_MS),
-            });
-            photoTargets.push({ uid: targetUid, eventId: evId });
-          }),
-        );
-        if (photoTargets.length > 0) {
-          PlatformBridge.push
-            .send({
-              roomId,
-              targets: photoTargets,
-              type: 'chat_photo',
-              fromName: senderName,
-              preview,
-              openTarget: 'social',
-            })
-            .catch(() => {});
+    // Fan out @mention & chat_photo notifications in background (never block postBulletin return
+    // once the bulletin document itself is committed in Firestore!).
+    void (async () => {
+      try {
+        if (cleanMentions.length > 0) {
+          const preview = trimmed.slice(0, 60) || (attachedCard ? '📷 Postcard' : '');
+          const mentionTargets: { uid: string; eventId: string }[] = [];
+          await Promise.allSettled(
+            cleanMentions.map(async targetUid => {
+              const evId = `mention_${nowMs}_${targetUid.slice(0, 6)}`;
+              await PlatformBridge.fs.setDoc(`rooms/${roomId}/socialEvents/${evId}`, {
+                id: evId,
+                type: 'mention',
+                fromUserId: selfUid,
+                fromDisplayName: senderName,
+                toUserId: targetUid,
+                heartBonus: 0.0,
+                mentionPreview: preview,
+                createdAtMs: nowMs,
+                expireAt: PlatformBridge.fs.timestampMs(nowMs + TRANSIT_TTL_MS),
+              });
+              mentionTargets.push({ uid: targetUid, eventId: evId });
+            }),
+          );
+          if (mentionTargets.length > 0) {
+            PlatformBridge.push
+              .send({
+                roomId,
+                targets: mentionTargets,
+                type: 'mention',
+                fromName: senderName,
+                preview,
+                openTarget: 'social',
+              })
+              .catch(() => {});
+          }
         }
+
+        if (attachedCard) {
+          const mentionSet = new Set(cleanMentions);
+          const otherMembers = Array.from(
+            new Set(
+              (state.roomCurrent?.players ?? [])
+                .map(p => p.userId)
+                .filter(uid => Boolean(uid) && uid !== selfUid && !mentionSet.has(uid)),
+            ),
+          ).slice(0, 20);
+          if (otherMembers.length > 0) {
+            const preview = trimmed.slice(0, 60);
+            const photoTargets: { uid: string; eventId: string }[] = [];
+            await Promise.allSettled(
+              otherMembers.map(async targetUid => {
+                const evId = `photo_${nowMs}_${targetUid.slice(0, 6)}`;
+                await PlatformBridge.fs.setDoc(`rooms/${roomId}/socialEvents/${evId}`, {
+                  id: evId,
+                  type: 'chat_photo',
+                  fromUserId: selfUid,
+                  fromDisplayName: senderName,
+                  toUserId: targetUid,
+                  heartBonus: 0.0,
+                  mentionPreview: preview || null,
+                  createdAtMs: nowMs,
+                  expireAt: PlatformBridge.fs.timestampMs(nowMs + TRANSIT_TTL_MS),
+                });
+                photoTargets.push({ uid: targetUid, eventId: evId });
+              }),
+            );
+            if (photoTargets.length > 0) {
+              PlatformBridge.push
+                .send({
+                  roomId,
+                  targets: photoTargets,
+                  type: 'chat_photo',
+                  fromName: senderName,
+                  preview,
+                  openTarget: 'social',
+                })
+                .catch(() => {});
+            }
+          }
+        }
+      } catch {
+        // non-fatal background notification fan-out
       }
-    }
+    })();
 
     return true;
   },

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PlatformBridge } from '../platformBridge';
 import type { BulletinPost, PawPartyState } from '../types';
-import { ChatService, isNetworkReachable } from './chatService';
+import { ChatService } from './chatService';
+import { ConnectivityService, probeReachability } from './connectivityService';
 import { SocialService, useOtaCheeredIds } from './socialService';
 
 export type OptimisticAction =
@@ -700,7 +701,7 @@ export const OptimisticSync = {
       !initial ||
       !cleanRoom ||
       !initial.profile.userId ||
-      (!options?.ignoreIsOfflineFlag && initial.isOffline)
+      (!options?.ignoreIsOfflineFlag && ConnectivityService.isOffline(initial))
     ) {
       return 0;
     }
@@ -715,7 +716,7 @@ export const OptimisticSync = {
       if (hydrated.length === 0) return 0;
 
       if (options?.ignoreIsOfflineFlag) {
-        const online = await isNetworkReachable(2500);
+        const online = await probeReachability(2000);
         if (!online) return 0;
       }
 
@@ -723,7 +724,7 @@ export const OptimisticSync = {
         const curState = readState();
         if (
           !curState ||
-          (!options?.ignoreIsOfflineFlag && curState.isOffline) ||
+          (!options?.ignoreIsOfflineFlag && ConnectivityService.isOffline(curState)) ||
           !curState.profile.userId ||
           normalizeRoomId(curState.profile.roomId || '') !== cleanRoom
         ) {

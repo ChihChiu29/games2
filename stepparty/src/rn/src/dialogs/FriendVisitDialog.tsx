@@ -7,6 +7,7 @@ import { useSafeAsyncAction } from '../hooks/useSafeAsyncAction';
 import { useTapAnimationQueue } from '../hooks/useTapAnimationQueue';
 import { t3 } from '../i18n';
 import { useNotify } from '../notifications/NotificationCenter';
+import { ConnectivityService } from '../services/connectivityService';
 import { OptimisticSync, useCheeredTodayIds } from '../services/optimisticSync';
 import { SocialService } from '../services/socialService';
 import { COLORS, fmtNum, styles } from '../theme';
@@ -165,7 +166,7 @@ export function FriendVisitDialog({ friend, state, onClose }: FriendVisitDialogP
             stopCheerAnimation();
             OptimisticSync.enqueueCheer(state, friend.userId, friend.displayName);
             notify.toast(
-              state.isOffline
+              ConnectivityService.isOffline(state)
                 ? t3(lang, '🎉 Cheered! Will sync +0.1♥ when online 💖', '🎉 已加油！恢復連線後自動送出 +0.1♥ 💖', '🎉 응원 저장됨! 온라인 시 +0.1♥ 전송 💖')
                 : t3(lang, '🎉 Cheered! Sent +0.1♥ 💖', '🎉 加油完成！送出 +0.1♥ 💖', '🎉 응원 완료! +0.1♥ 전송 💖'),
               'success',

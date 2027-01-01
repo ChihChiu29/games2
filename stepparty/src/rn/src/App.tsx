@@ -59,10 +59,14 @@ import {
   seedInitialIfNeeded,
   useChatSeenVersion,
 } from './services/chatSeenStore';
-import { isNetworkReachable } from './services/chatService';
+import {
+  ConnectivityService,
+  type ConnectivityCallbacks,
+  useIsOffline,
+} from './services/connectivityService';
 import { CoopGoalService, FIXED_ROOM_COOP_TARGET } from './services/coopGoalService';
 import { OptimisticSync, useHasPendingOptimistic } from './services/optimisticSync';
-import { flushDirtyPetHearts } from './services/petCareStore';
+import { flushDirtyPetHearts, hasDirtyPetCare, usePetCareVersion } from './services/petCareStore';
 import { PostcardService } from './services/postcardService';
 import { mergeStructuralState } from './state/mergeState';
 import { useChannels } from './state/useChannels';
@@ -113,26 +117,34 @@ const FrozenTabPane = React.memo(
   (prev, next) => !prev.isActive && !next.isActive,
 );
 
-const OutboxRetryManager = React.memo(function OutboxRetryManager({
+/**
+ * Single unified foreground connectivity monitor (replaces all ad-hoc offline/outbox timers).
+ * Active ONLY while offline OR while any outbox/pet-care sync is pending, and ONLY in foreground:
+ * polls every 5s via cheap HEAD 204 probe + probes immediately (300ms) on app resume.
+ */
+const ConnectivityMonitor = React.memo(function ConnectivityMonitor({
   roomId,
   enabled,
-  onTick,
+  state,
+  callbacksRef,
 }: {
   roomId: string;
   enabled: boolean;
-  onTick: () => void;
+  state: PawPartyState | null;
+  callbacksRef: React.MutableRefObject<ConnectivityCallbacks>;
 }) {
+  const isOffline = useIsOffline(state);
   const pendingOutbox = usePendingChatMessages(roomId);
   const hasPendingOptimistic = useHasPendingOptimistic(roomId);
-  const hasPendingSync = pendingOutbox.length > 0 || hasPendingOptimistic;
-  const onTickRef = useRef(onTick);
-  onTickRef.current = onTick;
+  usePetCareVersion();
+  const hasPendingSync =
+    pendingOutbox.length > 0 || hasPendingOptimistic || hasDirtyPetCare();
+  const shouldMonitor = enabled && (isOffline || hasPendingSync);
 
   useEffect(() => {
-    if (!hasPendingSync || !enabled) return;
-    const timer = setInterval(() => onTickRef.current(), 15_000);
-    return () => clearInterval(timer);
-  }, [hasPendingSync, enabled]);
+    if (!shouldMonitor) return;
+    return ConnectivityService.startForegroundMonitor(callbacksRef.current, true);
+  }, [shouldMonitor, callbacksRef]);
 
   return null;
 });
@@ -192,6 +204,7 @@ function PawPartyShell({
   const dialog = useDialog();
   const notify = useNotify();
   const { local, gacha, postcards, room, updates } = useChannels(state);
+  const isOffline = useIsOffline(state);
   const { activeAvailableTickets } = useActiveGachaSummary(state);
   const lang = local.language;
   const isZh = lang === 'zh';
@@ -202,12 +215,20 @@ function PawPartyShell({
     PawPartyBridge.getState().then(initial => {
       if (initial) {
         OptimisticSync.reconcileWithState(initial);
+        ConnectivityService.syncNativeState(initial);
         setState(prev => mergeStructuralState(prev, initial));
       }
     });
     return PawPartyBridge.subscribeState(next => {
       OptimisticSync.reconcileWithState(next);
+      latestStateRef.current = next;
       setState(prev => mergeStructuralState(prev, next));
+      ConnectivityService.syncNativeState(next, () => {
+        // Native just transitioned offline -> online (e.g. Party tab recovered on reopen):
+        // immediately flush Social outboxes & reload Postcards/Gacha without tearing down
+        // the freshly-recovered Firestore gRPC stream.
+        ConnectivityService.onNativeReconnected().catch(() => {});
+      });
     });
   }, []);
 
@@ -303,11 +324,58 @@ function PawPartyShell({
     PawPartyBridge.consumePendingOpenTarget();
   }, [local.pendingOpenTarget, local.initialized, local.profile?.setupComplete]);
 
-  const recoveryInFlightRef = useRef(false);
+  const latestStateRef = useRef<PawPartyState | null>(null);
+  latestStateRef.current = state;
 
-  // Explicit native channel offline banner (zero string-sniffing per design_principle.md §1)
+  // Single unified ConnectivityCallbacks shared by banner Retry, Social ↻, 5s poll, and native reconnect
+  const connectivityCallbacksRef = useRef<ConnectivityCallbacks>({
+    getState: () => latestStateRef.current,
+    hasPendingWork: () => {
+      const cur = latestStateRef.current;
+      const roomId = cur?.profile.roomId || '';
+      return (
+        ChatOutbox.getPendingCount(roomId) > 0 ||
+        OptimisticSync.getPendingCount(roomId) > 0 ||
+        hasDirtyPetCare()
+      );
+    },
+    flushAllOutboxes: async ({ forceOnline }) => {
+      const cur = latestStateRef.current;
+      if (!cur || !cur.initialized || !cur.profile.setupComplete) return { chatSent: 0 };
+      const [chatSent] = await Promise.all([
+        ChatOutbox.flush(() => latestStateRef.current, undefined, {
+          ignoreIsOfflineFlag: forceOnline,
+        }).catch(() => 0),
+        OptimisticSync.flush(() => latestStateRef.current, {
+          ignoreIsOfflineFlag: forceOnline,
+        }).catch(() => 0),
+        cur.profile.userId ? flushDirtyPetHearts(cur.profile.userId).catch(() => false) : Promise.resolve(false),
+      ]);
+      return { chatSent };
+    },
+    onChatSent: count => {
+      const latest = latestStateRef.current;
+      const l = latest?.language ?? 'en';
+      notify.toast(
+        t3(
+          l,
+          `✅ Sent ${count} queued message${count > 1 ? 's' : ''}!`,
+          `✅ 已自動發送 ${count} 則待傳訊息！`,
+          `✅ 대기 중이던 메시지 ${count}개를 자동 전송했어요!`,
+        ),
+        'success',
+      );
+    },
+  });
+
   useEffect(() => {
-    if (local.isOffline) {
+    ConnectivityService.registerCallbacks(connectivityCallbacksRef.current);
+    return () => ConnectivityService.registerCallbacks(null);
+  }, []);
+
+  // Unified global offline banner (exact same isOffline truth used by Party, Social, Pets, and Dialogs)
+  useEffect(() => {
+    if (isOffline) {
       notify.setBanner({
         id: 'offline_mode',
         tone: 'warning',
@@ -319,158 +387,31 @@ function PawPartyShell({
           '📡 오프라인 — 기기 Health Connect 걸음 수 표시 중',
         ),
         actionLabel: t3(lang, 'Retry', '重試', '재시도'),
-        onAction: async () => {
-          if (recoveryInFlightRef.current) return;
-          recoveryInFlightRef.current = true;
-          try {
-            if (PlatformBridge.hasRpc()) {
-              try {
-                await PlatformBridge.auth.getIdToken(true);
-                await PlatformBridge.call('fs.enableNetwork');
-              } catch {
-                // ignore and still trigger syncSteps
-              }
-            }
-            PawPartyBridge.syncSteps();
-          } finally {
-            recoveryInFlightRef.current = false;
-          }
+        onAction: () => {
+          ConnectivityService.retryNow().catch(() => {});
         },
         dismissible: false,
       });
     } else {
       notify.dismissBanner('offline_mode');
     }
-  }, [local.isOffline, lang]);
+  }, [isOffline, lang]);
 
-  const latestStateRef = useRef<PawPartyState | null>(null);
-  latestStateRef.current = state;
-
-  // Automatic offline recovery with bounded exponential backoff (10s -> 20s -> 30s -> 60s),
-  // active ONLY while `local.isOffline === true` and app is in foreground (zero cost when online or backgrounded).
+  // Flush outboxes whenever online state or newly loaded postcards allow pending items to send
   useEffect(() => {
-    if (!local.isOffline || !local.initialized || !local.profile?.setupComplete) return;
-    const BACKOFF_MS = [10_000, 20_000, 30_000, 60_000];
-    let attempt = 0;
-    let generation = 0;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let isForeground = Platform.OS === 'web' || AppState.currentState === 'active';
-
-    const clearTimer = () => {
-      generation += 1;
-      if (timer) {
-        clearTimeout(timer);
-        timer = null;
-      }
-    };
-
-    const scheduleNext = (delayMs?: number) => {
-      clearTimer();
-      if (cancelled || !isForeground) return;
-      const myGen = generation;
-      const wait = delayMs ?? BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)];
-      timer = setTimeout(async () => {
-        timer = null;
-        if (cancelled || !isForeground || myGen !== generation) return;
-        const cur = latestStateRef.current;
-        if (!cur || !cur.isOffline) return;
-        const online = await isNetworkReachable(2500);
-        if (cancelled || !isForeground || myGen !== generation) return;
-        const after = latestStateRef.current;
-        if (!after || !after.isOffline) return;
-        if (online && !after.isSyncing && !recoveryInFlightRef.current) {
-          recoveryInFlightRef.current = true;
-          try {
-            if (PlatformBridge.hasRpc()) {
-              try {
-                await PlatformBridge.auth.getIdToken(true);
-                await PlatformBridge.call('fs.disableNetwork');
-                await new Promise(r => setTimeout(r, 150));
-                await PlatformBridge.call('fs.enableNetwork');
-              } catch {
-                // ignore and still trigger syncSteps
-              }
-            }
-            if (cancelled || !isForeground || myGen !== generation) return;
-            PawPartyBridge.syncSteps();
-            setTimeout(() => {
-              if (!cancelled && isForeground) tryFlushOutbox.current(true);
-            }, 1500);
-          } finally {
-            recoveryInFlightRef.current = false;
-          }
-        }
-        attempt += 1;
-        scheduleNext();
-      }, wait);
-    };
-
-    scheduleNext();
-    const sub = AppState?.addEventListener?.('change', next => {
-      isForeground = next === 'active';
-      if (isForeground) {
-        attempt = 0;
-        scheduleNext(1500);
-      } else {
-        clearTimer();
-      }
-    });
-
-    return () => {
-      cancelled = true;
-      clearTimer();
-      sub?.remove?.();
-    };
-  }, [local.isOffline, local.initialized, local.profile?.setupComplete]);
-
-  // Auto-flush offline queued chat messages & optimistic actions (reactions, replies, deletes, cheers)
-  const tryFlushOutbox = useRef<(probeWhenOffline?: boolean) => void>(() => {});
-  tryFlushOutbox.current = (probeWhenOffline = false) => {
-    const cur = latestStateRef.current;
-    if (!cur || !cur.initialized || !cur.profile.setupComplete) return;
-    if (!probeWhenOffline && cur.isOffline) return;
-    ChatOutbox.flush(
-      () => latestStateRef.current,
-      count => {
-        const latest = latestStateRef.current;
-        if (latest?.isOffline) PawPartyBridge.syncSteps();
-        const l = latest?.language ?? cur.language;
-        notify.toast(
-          t3(
-            l,
-            `✅ Sent ${count} queued message${count > 1 ? 's' : ''}!`,
-            `✅ 已自動發送 ${count} 則待傳訊息！`,
-            `✅ 대기 중이던 메시지 ${count}개를 자동 전송했어요!`,
-          ),
-          'success',
-        );
-      },
-      { ignoreIsOfflineFlag: probeWhenOffline },
-    ).catch(() => {});
-    OptimisticSync.flush(() => latestStateRef.current, {
-      ignoreIsOfflineFlag: probeWhenOffline,
-    }).catch(() => {});
-    if (cur.profile.userId) {
-      flushDirtyPetHearts(cur.profile.userId).catch(() => {});
+    if (local.initialized && local.profile?.setupComplete && !isOffline) {
+      connectivityCallbacksRef.current
+        .flushAllOutboxes({ forceOnline: false })
+        .then(({ chatSent }) => {
+          if (chatSent > 0) connectivityCallbacksRef.current.onChatSent?.(chatSent);
+        })
+        .catch(() => {});
     }
-  };
-
-  useEffect(() => {
-    if (local.initialized && local.profile?.setupComplete && !local.isOffline) {
-      tryFlushOutbox.current(false);
-    }
-    const sub = AppState?.addEventListener?.('change', next => {
-      if (next === 'active') tryFlushOutbox.current(true);
-    });
-    return () => {
-      sub?.remove?.();
-    };
   }, [
     local.initialized,
     local.profile?.setupComplete,
     local.profile?.roomId,
-    local.isOffline,
+    isOffline,
     postcards.combinedPostcards.length,
   ]);
 
@@ -489,7 +430,7 @@ function PawPartyShell({
       !cur ||
       !cur.initialized ||
       !cur.profile.setupComplete ||
-      cur.isOffline ||
+      ConnectivityService.isOffline(cur) ||
       isSyncingNow ||
       foodCatalogLen === 0 ||
       !coopWeekStart ||
@@ -502,7 +443,7 @@ function PawPartyShell({
     const timer = setTimeout(() => {
       if (cancelled) return;
       const latest = latestStateRef.current;
-      if (!latest || latest.isOffline || latest.isSyncing) return;
+      if (!latest || ConnectivityService.isOffline(latest) || latest.isSyncing) return;
       CoopGoalService.checkAndClaimIfReached(latest)
         .then(awarded => {
           if (cancelled || !awarded || awarded.length === 0) return;
@@ -528,7 +469,7 @@ function PawPartyShell({
   }, [
     local.initialized,
     local.profile?.setupComplete,
-    local.isOffline,
+    isOffline,
     isSyncingNow,
     foodCatalogLen,
     spentStepsVal,
@@ -1033,10 +974,11 @@ function PawPartyShell({
         )}
       </View>
 
-      <OutboxRetryManager
+      <ConnectivityMonitor
         roomId={local.profile?.roomId || ''}
         enabled={!!(local.initialized && local.profile?.setupComplete)}
-        onTick={() => tryFlushOutbox.current(true)}
+        state={state}
+        callbacksRef={connectivityCallbacksRef}
       />
       <View
         style={[

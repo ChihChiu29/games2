@@ -29,6 +29,7 @@ import {
   markPostCardSeen,
   useChatSeenVersion,
 } from '../../services/chatSeenStore';
+import { ConnectivityService, useIsOffline } from '../../services/connectivityService';
 import { recordInteractions, sortByInteractionFreq, useInteractionFreq } from '../../services/interactionFreq';
 import { OptimisticSync, useOptimisticOverlay, usePostReactionOverrides } from '../../services/optimisticSync';
 import { COLORS, formatRelativeTime, getUiTheme, REACTION_EMOJIS, styles } from '../../theme';
@@ -584,6 +585,7 @@ export function GroupChatPane({
   const isZh = lang === 'zh';
   const dialog = useDialog();
   const notify = useNotify();
+  const isOffline = useIsOffline(state);
 
   const [chatDraft, setChatDraft] = useState('');
   const [attachedPostcardId, setAttachedPostcardId] = useState<string | null>(null);
@@ -813,7 +815,7 @@ export function GroupChatPane({
       chatListRef.current?.scrollToOffset({ offset: 0, animated: true });
     }, 60);
 
-    const wasOffline = state.isOffline;
+    const wasOffline = isOffline;
     ChatOutbox.enqueue({
       roomId,
       text,
@@ -1118,12 +1120,19 @@ export function GroupChatPane({
                     <Text style={[styles.rawStepsText, { color: '#C86D3B', fontWeight: '700' }]}>
                       {pm.status === 'sending'
                         ? t3(lang, '⏳ Sending...', '⏳ 發送中...', '⏳ 전송 중...')
-                        : t3(
-                            lang,
-                            '⏳ Pending — will send when online',
-                            '⏳ 等待連線中，恢復網路後自動發送',
-                            '⏳ 전송 대기 중 — 온라인 시 자동 전송',
-                          )}
+                        : isOffline
+                          ? t3(
+                              lang,
+                              '⏳ Pending — will send when online',
+                              '⏳ 等待連線中，恢復網路後自動發送',
+                              '⏳ 전송 대기 중 — 온라인 시 자동 전송',
+                            )
+                          : t3(
+                              lang,
+                              '⏳ Retrying delivery...',
+                              '⏳ 準備發送中...',
+                              '⏳ 전송 준비 중...',
+                            )}
                     </Text>
                   </View>
                 </View>
@@ -1132,34 +1141,16 @@ export function GroupChatPane({
                     <TouchableOpacity
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       onPress={() => {
-                        const roomId = latestStateRef.current.profile.roomId || '';
-                        const alreadyFlushing = ChatOutbox.isFlushing(roomId);
-                        ChatOutbox.flush(
-                          () => latestStateRef.current,
-                          count => {
-                            const latest = latestStateRef.current;
-                            if (latest.isOffline) PawPartyBridge.syncSteps();
-                            notify.toast(
-                              t3(
-                                latest.language,
-                                `✅ Sent ${count} queued message${count > 1 ? 's' : ''}!`,
-                                `✅ 已發送 ${count} 則待傳訊息！`,
-                                `✅ 대기 중이던 메시지 ${count}개를 전송했어요!`,
-                              ),
-                              'success',
-                            );
-                          },
-                          { ignoreIsOfflineFlag: true },
-                        )
-                          .then(sent => {
-                            if (sent === 0 && !alreadyFlushing) {
+                        ConnectivityService.retryNow()
+                          .then(recovered => {
+                            if (!recovered) {
                               const l = latestStateRef.current.language;
                               notify.toast(
                                 t3(
                                   l,
-                                  '📡 Still offline — will retry automatically',
-                                  '📡 仍處於離線狀態，恢復網路後將自動重試',
-                                  '📡 아직 오프라인이에요 — 온라인 시 자동 재시도합니다',
+                                  '📡 Still offline — checking every 5s',
+                                  '📡 仍處於離線狀態，每 5 秒自動重試',
+                                  '📡 아직 오프라인이에요 — 5초마다 자동 재시도합니다',
                                 ),
                                 'info',
                               );
@@ -1192,7 +1183,7 @@ export function GroupChatPane({
         })}
       </View>
     ),
-    [lang, isZh, chatMessages.length, pendingMessages, combinedPostcards, state.receivedPostcards, state.profile, notify],
+    [lang, isZh, isOffline, chatMessages.length, pendingMessages, combinedPostcards, state.receivedPostcards, state.profile, notify],
   );
 
   const listEmpty = useMemo(

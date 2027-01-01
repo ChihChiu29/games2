@@ -6,6 +6,7 @@ import { foodDisplayName, petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { PlatformBridge } from '../platformBridge';
+import { ConnectivityService } from '../services/connectivityService';
 import { getEffectiveFoodCount, getEffectivePetHeart, usePetCareVersion } from '../services/petCareStore';
 import { COLORS, fmtNum, rankBadgeBg, RARITY_THEME, styles } from '../theme';
 import type { GachaSkin, PawPartyState } from '../types';
@@ -49,7 +50,7 @@ export function GiftSnackDialog({
             key={f.userId}
             style={[styles.primaryBtn, { width: '100%', marginTop: 8 }]}
             onPress={() => {
-              if (state.isOffline) {
+              if (ConnectivityService.isOffline(state)) {
                 notify.toast(
                   t3(
                     lang,

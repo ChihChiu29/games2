@@ -1,6 +1,7 @@
 import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { BulletinComment, BulletinPost, PawPartyState, PostcardData } from '../types';
+import { ConnectivityService, probeReachability } from './connectivityService';
 import { readLocalFileAsBase64 } from './postcardService';
 
 const MAX_POST_LENGTH = 280;
@@ -10,40 +11,8 @@ const MAX_COMMENTS_PER_POST = 20;
 const TRANSIT_TTL_MS = 14 * 86_400_000;
 const PLAYER_TTL_MS = 180 * 86_400_000;
 
-/**
- * Fast 2.5s connectivity probe so sending a local-disk picture message right after losing signal
- * (before native `state.isOffline` flips) never hangs inside native `PawPartyBridge.postBulletin`.
- */
-export async function isNetworkReachable(timeoutMs = 2500): Promise<boolean> {
-  if (typeof fetch !== 'function') return true;
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  try {
-    const fetchPromise = fetch('https://clients3.google.com/generate_204', {
-      method: 'HEAD',
-      cache: 'no-store',
-      ...(controller ? { signal: controller.signal } : {}),
-    });
-    // Prevent unhandled promise rejection if timeoutPromise wins and aborts fetchPromise
-    fetchPromise.catch(() => {});
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        try {
-          controller?.abort();
-        } catch {
-          // ignore
-        }
-        reject(new Error('Connectivity probe timeout'));
-      }, timeoutMs);
-    });
-    const resp = await Promise.race([fetchPromise, timeoutPromise]);
-    return Boolean(resp && resp.status === 204);
-  } catch {
-    return false;
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
+/** Re-exported from unified `ConnectivityService` for backwards compatibility. */
+export const isNetworkReachable = probeReachability;
 
 function normalizeRoomId(raw: string): string {
   return raw.trim().toUpperCase().replace(/[/\\]/g, '').slice(0, 32);
@@ -104,7 +73,7 @@ export const ChatService = {
         (attachedCard && !hydratedPhotoBase64 && attachedCard.localPhotoPath),
     );
     if (!PlatformBridge.isAvailable() || needsNativeHydration) {
-      if (state.isOffline) {
+      if (ConnectivityService.isOffline(state)) {
         throw new Error('Offline');
       }
       // Verify real reachability before calling native postBulletin (which has no offline timeout)
@@ -124,7 +93,7 @@ export const ChatService = {
         if (nativeTimer) clearTimeout(nativeTimer);
       }
     }
-    if (state.isOffline) {
+    if (ConnectivityService.isOffline(state)) {
       throw new Error('Offline');
     }
 
@@ -286,7 +255,7 @@ export const ChatService = {
       PawPartyBridge.addBulletinComment(post.id, trimmed);
       return;
     }
-    if (state.isOffline) {
+    if (ConnectivityService.isOffline(state)) {
       throw new Error('Offline');
     }
 
@@ -368,7 +337,7 @@ export const ChatService = {
       PawPartyBridge.deleteBulletinComment(postId, commentId);
       return;
     }
-    if (state.isOffline) {
+    if (ConnectivityService.isOffline(state)) {
       throw new Error('Offline');
     }
 
@@ -392,7 +361,7 @@ export const ChatService = {
       PawPartyBridge.toggleBulletinReaction(postId, emoji);
       return;
     }
-    if (state.isOffline) {
+    if (ConnectivityService.isOffline(state)) {
       throw new Error('Offline');
     }
 
@@ -420,7 +389,7 @@ export const ChatService = {
       // Native ViewModel emits infoMessage toast; return false so UI does not double-toast
       return false;
     }
-    if (state.isOffline) {
+    if (ConnectivityService.isOffline(state)) {
       throw new Error('Offline');
     }
 

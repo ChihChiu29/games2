@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { PawPartyState } from '../types';
+import { ConnectivityService } from './connectivityService';
 
 const TRANSIT_TTL_MS = 14 * 86_400_000;
 const KICK_COOLDOWN_MS = 7 * 86_400_000;
@@ -122,7 +123,7 @@ export const SocialService = {
       PawPartyBridge.cheerFriend(targetUserId, targetDisplayName);
       return true;
     }
-    if (state.isOffline) {
+    if (ConnectivityService.isOffline(state)) {
       throw new Error('Offline');
     }
 
@@ -184,7 +185,7 @@ export const SocialService = {
       // Native ViewModel emits its own infoMessage toast; mark skipped to avoid false (0/3) or double toast
       return { voted: false, kicked: false, voteCount: 0, skipped: true };
     }
-    if (state.isOffline) {
+    if (ConnectivityService.isOffline(state)) {
       throw new Error('Offline');
     }
 

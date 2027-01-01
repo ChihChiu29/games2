@@ -172,6 +172,16 @@ function scheduleCoalescedSync(): void {
   }, SYNC_DEBOUNCE_MS);
 }
 
+export function hasDirtyPetCare(): boolean {
+  for (const ov of Object.values(overlay.pets)) {
+    if (ov?.dirty) return true;
+  }
+  for (const fp of Object.values(overlay.foods)) {
+    if ((fp?.unsyncedDelta ?? 0) > 0) return true;
+  }
+  return false;
+}
+
 /**
  * Compatibility helper called on dialog unmount to immediately fire a single
  * coalesced sync without blocking UI or replaying N bridge calls.

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { PawPartyState, PostcardData } from '../types';
-import { isNetworkReachable } from './chatService';
+import { ConnectivityService, probeReachability } from './connectivityService';
 
 const TRANSIT_TTL_MS = 14 * 86_400_000;
 
@@ -193,7 +193,7 @@ export const PostcardService = {
     if (!id) return false;
     const isSouvenir = typeof cardOrId === 'string' ? false : !!cardOrId.isSouvenir;
     if (isSouvenir) {
-      if (state.isOffline || !PlatformBridge.isAvailable() || !state.profile.userId) {
+      if (ConnectivityService.isOffline(state) || !PlatformBridge.isAvailable() || !state.profile.userId) {
         return false;
       }
       try {
@@ -233,7 +233,7 @@ export const PostcardService = {
     if (!PlatformBridge.isAvailable()) {
       return { ok: false, error: 'no_bridge' };
     }
-    if (state.isOffline || !(await isNetworkReachable(2500))) {
+    if (ConnectivityService.isOffline(state) || !(await probeReachability(2000))) {
       return { ok: false, error: 'offline' };
     }
 

@@ -27,6 +27,14 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.137 (QA Hardening for Unified `ConnectivityService`):**
+  - **Strict `transitionedOnline` guard (`connectivityService.ts`):** Only reset `jsProbeOnline = false` on a genuine native `offline → online` transition (never on unrelated local native snapshots like step increments or pet pokes).
+  - **Non-bouncing native reconnect (`App.tsx`, `connectivityService.ts`):** Update `latestStateRef` + `setState` first and call `ConnectivityService.onNativeReconnected()` (flushes outboxes & reloads Postcards/Gacha without tearing down the freshly-recovered Firestore gRPC stream).
+  - **Resilient 5s foreground poll & channel hygiene (`connectivityService.ts`, `useChannels.ts`):** Kept the 5s foreground loop alive until `ConnectivityMonitor`'s `useEffect` cleanup cancels it; removed stray `local.isOffline` from `useChannels.ts`.
+- **Content v1.136 (Unified `ConnectivityService` + 5-Second Foreground Offline Poll):**
+  - **Single source of truth (`connectivityService.ts`):** Unified all online/offline state, reachability probing (`HEAD https://clients3.google.com/generate_204`), Firestore gRPC channel bounce, and reconnect recovery across Party, Social, Pets, Postcards, Chat, Outboxes, and Dialogs (`App.tsx`, `GroupChatPane.tsx`, `chatService.ts`, `chatOutbox.ts`, `optimisticSync.ts`, `postcardService.ts`, `socialService.ts`, `bannerOverrideService.ts`, `coopGoalService.ts`, `useUpdateOrchestrator.tsx`, `EventDialogs.tsx`, `FriendVisitDialog.tsx`).
+  - **Lockstep recovery across tabs:** Native `offline → online` transitions now immediately trigger unified recovery (Firestore channel recovery + `ChatOutbox` / `OptimisticSync` / `petCareStore` flush + `loadPostcards()` / `loadGachaData()`), and Social pending bubbles reflect the exact same `useIsOffline` state as Party tab.
+  - **Cheap 5-second foreground poll:** Replaced the 10s→60s backoff loop and 15s `OutboxRetryManager` with a single 5-second foreground poll (300ms immediate probe on app reopen/resume; 0 network/timer cost when online & clean or backgrounded).
 - **Content v1.135 (QA Hardening for 3-Phase Data vs. UI/Animation Refactor):**
   - **Copy-on-write cheer cache (`socialService.ts`):** Replaced in-place `Set.add` with copy-on-write so `useCheeredTodayIds` always recomputes on cold-start KV hydration.
   - **Reaction & reply echo convergence (`optimisticSync.ts`):** Coalesced settled holds per `(postId, emoji)` to prevent rapid ON→OFF reverts, removed stray `notifyCheerOnlyListeners()` calls from reply/delete-reply, and tracked baseline matching comment count so duplicate identical replies never false-prune.

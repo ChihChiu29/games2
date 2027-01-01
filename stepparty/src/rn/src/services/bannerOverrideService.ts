@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { PawPartyBridge, waitForNativeGachaSettle } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { GachaSeason, GachaSkin, PawPartyState } from '../types';
+import { ConnectivityService, useIsOffline } from './connectivityService';
 
 type GachaRollData = NonNullable<PawPartyState['lastGachaRoll']>;
 
@@ -116,7 +117,7 @@ export async function fetchBannerOverrideForUser(
   const uid = (state.profile.userId || '').trim();
   const displayName = (state.profile.displayName || '').trim().toLowerCase();
   const roomId = (state.profile.roomId || '').trim().toUpperCase();
-  if (!uid || state.isOffline || !PlatformBridge.isAvailable()) return null;
+  if (!uid || ConnectivityService.isOffline(state) || !PlatformBridge.isAvailable()) return null;
 
   const key = `${uid}|${displayName}|${roomId}`;
   if (key === cachedKey && Date.now() - cachedAtMs < 60_000) {
@@ -177,7 +178,7 @@ export function useBannerOverride(state: PawPartyState | null): OverrideGachaSea
   const uid = (state?.profile.userId || '').trim();
   const displayName = (state?.profile.displayName || '').trim().toLowerCase();
   const roomId = (state?.profile.roomId || '').trim().toUpperCase();
-  const isOffline = !!state?.isOffline;
+  const isOffline = useIsOffline(state);
   const globalSeasonId = state?.gachaSeason.seasonId || '';
 
   const [overrideSeason, setOverrideSeason] = useState<OverrideGachaSeason | null>(() => {
@@ -314,7 +315,7 @@ export async function drawFromBanner(
   if (!uid || !PlatformBridge.isAvailable()) {
     return { ok: false, error: 'Bridge unavailable', fallbackNative: true };
   }
-  if (state.isOffline) {
+  if (ConnectivityService.isOffline(state)) {
     return { ok: false, error: 'Offline' };
   }
   if (state.isSyncing) {

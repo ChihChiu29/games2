@@ -10,6 +10,7 @@ import {
   type FallbackApkRelease,
 } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
+import { ConnectivityService } from '../services/connectivityService';
 import type { OtaCheckResult, PawPartyState } from '../types';
 
 export interface UpdatesChannelSlice {
@@ -64,7 +65,7 @@ export function useUpdateOrchestrator(state: PawPartyState | null, updates: Upda
       if (cancelled || autoUpdatingRef.current) return;
       if (AppState.currentState !== 'active') return;
       const cur = latestStateRef.current;
-      if (!cur || !cur.initialized || cur.isOffline) return;
+      if (!cur || !cur.initialized || ConnectivityService.isOffline(cur)) return;
 
       lastCheckMs = Date.now();
       const res = await PawPartyBridge.checkOtaAvailable(

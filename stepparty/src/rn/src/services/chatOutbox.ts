@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { PawPartyBridge } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { PawPartyState, PostcardData } from '../types';
-import { ChatService, isNetworkReachable } from './chatService';
+import { ChatService } from './chatService';
+import { ConnectivityService, probeReachability } from './connectivityService';
 import { PostcardService } from './postcardService';
 
 export interface PendingChatMessage {
@@ -128,6 +129,11 @@ export function usePendingChatMessages(roomId: string): PendingChatMessage[] {
  * and automatically flushes them in FIFO order once connectivity returns.
  */
 export const ChatOutbox = {
+  getPendingCount(roomId: string): number {
+    const clean = normalizeRoomId(roomId || '');
+    return clean ? (outboxByRoom.get(clean)?.length ?? 0) : 0;
+  },
+
   async enqueue(params: {
     roomId: string;
     text: string;
@@ -193,7 +199,7 @@ export const ChatOutbox = {
     if (
       !initialState ||
       !cleanRoom ||
-      (!options?.ignoreIsOfflineFlag && initialState.isOffline) ||
+      (!options?.ignoreIsOfflineFlag && ConnectivityService.isOffline(initialState)) ||
       !initialState.profile.userId
     ) {
       return 0;
@@ -213,7 +219,7 @@ export const ChatOutbox = {
       // If caller asked to ignore stale isOffline flag (e.g. periodic retry or manual Retry tap),
       // confirm real network reachability first so we fail fast if still offline.
       if (options?.ignoreIsOfflineFlag) {
-        const online = await isNetworkReachable(2500);
+        const online = await probeReachability(2000);
         if (!online) return 0;
       }
 
@@ -222,7 +228,7 @@ export const ChatOutbox = {
         const curState = readState();
         if (
           !curState ||
-          (!options?.ignoreIsOfflineFlag && curState.isOffline) ||
+          (!options?.ignoreIsOfflineFlag && ConnectivityService.isOffline(curState)) ||
           !curState.profile.userId ||
           normalizeRoomId(curState.profile.roomId || '') !== cleanRoom
         ) {
@@ -317,7 +323,7 @@ export const ChatOutbox = {
           // If the device actually has internet but Firestore's gRPC channel is stuck in UNAVAILABLE
           // after an offline->online transition, bounce disableNetwork -> enableNetwork once and retry.
           if (!bouncedFirestoreThisFlush && PlatformBridge.hasRpc()) {
-            const stillOnline = await isNetworkReachable(2500);
+            const stillOnline = await probeReachability(2000);
             if (stillOnline) {
               bouncedFirestoreThisFlush = true;
               try {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { PawPartyBridge, waitForNativeGachaSettle } from '../nativeBridge';
 import { PlatformBridge } from '../platformBridge';
 import type { FoodItem, PawPartyState } from '../types';
+import { ConnectivityService } from './connectivityService';
 
 export const FIXED_ROOM_COOP_TARGET = 150_000;
 const COOP_BONUS_TICKETS = 1;
@@ -71,7 +72,7 @@ export const CoopGoalService = {
       !room ||
       !room.weekStart ||
       !uid ||
-      state.isOffline ||
+      ConnectivityService.isOffline(state) ||
       state.isSyncing ||
       !state.foodCatalog ||
       state.foodCatalog.length === 0 ||

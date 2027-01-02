@@ -27,6 +27,8 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.149 (Official Website Link in Settings & Room Share):**
+  - Added single-owner `OFFICIAL_WEBSITE_URL` (`https://pawparty-en9.pages.dev/`) in `src/rn/src/utils/domain.ts`, wired into `SettingsTab.tsx` for both the Versions & Updates card ("🌐 Official Website") and the room-code invite share text (EN/ZH/KO).
 - **Content v1.148 (Client Version Reporting to Firestore):**
   - Added single-owner `services/clientVersionReporter.ts` (`useClientVersionReporter`) wired into `App.tsx` that writes `{ appVersionName, appVersionCode, otaBundleVersion, isUsingOta, versionUpdatedAtMs }` to `users/${uid}` once whenever the client's native or OTA version changes (persisted via local KV `last_reported_client_version_v1:${uid}`; 0 Firestore writes on normal launches, auto-retries on reconnect if offline).
 - **Content v1.147 (DialogHost Dynamic Dismissibility for Gift Box):**

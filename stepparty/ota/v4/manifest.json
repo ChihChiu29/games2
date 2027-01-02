@@ -1,9 +1,9 @@
 {
-  "bundleVersion": "1.148",
+  "bundleVersion": "1.149",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "5ba69a91a664c5c37898232dfaa162f0c0b78c24ab274a8f0ba4625f6f11d4c1",
-  "sizeBytes": 1694134,
-  "changelogEn": "",
-  "changelogZh": ""
+  "sha256": "5fde2ad66d14a2039405e2d6a218607597f998cf2780b8df55b3644b15974d6d",
+  "sizeBytes": 1695688,
+  "changelogEn": "Added Official Website link in Settings & room-code invite messages",
+  "changelogZh": "在設定頁面與房間代碼分享訊息中加入官方網站連結"
 }

@@ -1,6 +1,9 @@
 /**
- * Shared domain normalization & Taiwan calendar helpers (Single Source of Truth).
+ * Shared domain normalization, public URLs & Taiwan calendar helpers (Single Source of Truth).
  */
+
+/** Public promotional website URL (update here when switching to a custom domain). */
+export const OFFICIAL_WEBSITE_URL = 'https://pawparty-en9.pages.dev/';
 
 /** Normalizes a room code: trimmed, uppercase, path-safe, max 32 chars. */
 export function normalizeRoomId(raw: string): string {

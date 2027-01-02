@@ -13,6 +13,7 @@ import { PawPartyBridge, type FallbackApkRelease } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { PlatformBridge } from '../platformBridge';
 import { onAppResume } from '../utils/appLifecycle';
+import { OFFICIAL_WEBSITE_URL } from '../utils/domain';
 import {
   applyUiTheme,
   COLORS,
@@ -156,9 +157,9 @@ export function SettingsTab({
       await Share.share({
         message: t3(
           lang,
-          `Join my PawParty room! Room ID: ${code} 🐾`,
-          `快來加入我的爪步派對房間！房間代碼：${code} 🐾`,
-          `내 포파티 방에 함께 걸어요! 방 코드: ${code} 🐾`,
+          `Join my PawParty room! Room ID: ${code} 🐾\nDownload & preview pets: ${OFFICIAL_WEBSITE_URL}`,
+          `快來加入我的爪步派對房間！房間代碼：${code} 🐾\n下載與預覽寵物：${OFFICIAL_WEBSITE_URL}`,
+          `내 포파티 방에 함께 걸어요! 방 코드: ${code} 🐾\n다운로드 & 펫 미리보기: ${OFFICIAL_WEBSITE_URL}`,
         ),
       });
     } catch {
@@ -660,6 +661,31 @@ export function SettingsTab({
               </Text>
             </TouchableOpacity>
           )}
+        </View>
+
+        {/* Row 3: Official Website */}
+        <View style={[styles.versionRow, { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: COLORS.border }]}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.versionLabel}>🌐 {t3(lang, 'Official Website', '官方網站', '공식 웹사이트')}</Text>
+          </View>
+          <Text style={styles.mutedText}>
+            {t3(
+              lang,
+              'Seasonal pet previews, game guide & latest APK download link.',
+              '當季寵物預覽、玩法介紹與最新版 APK 下載頁。',
+              '시즌 펫 미리보기, 게임 가이드 및 최신 APK 다운로드 페이지.',
+            )}
+          </Text>
+          <TouchableOpacity
+            style={[styles.outlineBtn, { marginTop: 8 }]}
+            onPress={() => {
+              Linking.openURL(OFFICIAL_WEBSITE_URL).catch(() => {});
+            }}
+          >
+            <Text style={styles.outlineBtnText}>
+              🌐 {t3(lang, 'Open PawParty Website', '開啟 PawParty 官方網站', 'PawParty 웹사이트 열기')}
+            </Text>
+          </TouchableOpacity>
         </View>
       </SurfaceCard>
     </ScrollView>

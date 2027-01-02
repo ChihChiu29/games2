@@ -180,6 +180,10 @@ function LayoutEditorRootDev({
   // Dev-only: Alt+E (Option+E on macOS) keyboard shortcut to toggle edit mode on any screen
   useEffect(() => {
     const onKeyDown = (e) => {
+      const tag = e.target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) {
+        return;
+      }
       if (
         e.altKey &&
         !e.ctrlKey &&

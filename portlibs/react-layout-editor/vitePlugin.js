@@ -30,7 +30,7 @@ function sanitizeEntry(raw) {
  */
 export function viteLayoutSavePlugin({ layout, layouts = {}, projectRoot = process.cwd() } = {}) {
   const merged = { ...(layout ? { layout } : {}), ...layouts };
-  const resolvedLayouts = {};
+  const resolvedLayouts = Object.create(null);
   for (const [name, relPath] of Object.entries(merged)) {
     resolvedLayouts[name] = path.isAbsolute(relPath)
       ? relPath
@@ -60,6 +60,7 @@ export function viteLayoutSavePlugin({ layout, layouts = {}, projectRoot = proce
         const cleaned = {};
         if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
           for (const [id, entry] of Object.entries(raw)) {
+            if (!id || typeof id !== 'string') continue;
             const s = sanitizeEntry(entry);
             if (s.x === 0 && s.y === 0 && s.scale === 1 && s.rotate === 0) continue;
             cleaned[id] = s;
@@ -136,7 +137,7 @@ export function viteLayoutSavePlugin({ layout, layouts = {}, projectRoot = proce
           try {
             const parsed = JSON.parse(body || '{}');
             const name = String(parsed.name || '');
-            const targetPath = resolvedLayouts[name];
+            const targetPath = Object.hasOwn(resolvedLayouts, name) ? resolvedLayouts[name] : null;
 
             if (!targetPath) {
               res.statusCode = 404;
@@ -159,6 +160,7 @@ export function viteLayoutSavePlugin({ layout, layouts = {}, projectRoot = proce
 
             const cleaned = {};
             for (const [id, entry] of Object.entries(parsed.layout)) {
+              if (!id || typeof id !== 'string') continue;
               const s = sanitizeEntry(entry);
               if (s.x === 0 && s.y === 0 && s.scale === 1 && s.rotate === 0) continue;
               cleaned[id] = s;

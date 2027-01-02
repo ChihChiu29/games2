@@ -29,37 +29,50 @@ function safeQuery(selector) {
   }
 }
 
-function getAncestorScale(el) {
-  let scaleX = 1;
-  let scaleY = 1;
-  if (!el || typeof window === 'undefined') return { scaleX, scaleY };
+function getAncestorMatrix(el) {
+  let mat = new DOMMatrix();
+  if (!el || typeof window === 'undefined' || typeof DOMMatrix === 'undefined') {
+    return { mat, inv: mat };
+  }
+  const ancestors = [];
   let cur = el.parentElement;
   while (cur && cur !== document.documentElement) {
-    const style = window.getComputedStyle(cur);
-    const t = style.transform;
-    if (t && t !== 'none') {
+    ancestors.push(cur);
+    cur = cur.parentElement;
+  }
+  for (let i = ancestors.length - 1; i >= 0; i--) {
+    const style = window.getComputedStyle(ancestors[i]);
+    if (style.rotate && style.rotate !== 'none') {
       try {
-        const m = new DOMMatrixReadOnly(t);
-        const sx = Math.hypot(m.a, m.b);
-        const sy = Math.hypot(m.c, m.d);
-        if (sx > 0) scaleX *= sx;
-        if (sy > 0) scaleY *= sy;
+        mat = mat.multiply(new DOMMatrixReadOnly(`rotate(${style.rotate})`));
       } catch {
-        // ignore unparseable transform
+        // ignore unparseable rotate
       }
     }
     if (style.scale && style.scale !== 'none') {
       const parts = style.scale.trim().split(/\s+/).map(Number);
-      if (Number.isFinite(parts[0]) && parts[0] > 0) scaleX *= parts[0];
-      const sy = parts.length > 1 ? parts[1] : parts[0];
-      if (Number.isFinite(sy) && sy > 0) scaleY *= sy;
+      const sx = Number.isFinite(parts[0]) && parts[0] !== 0 ? parts[0] : 1;
+      const sy = parts.length > 1 && Number.isFinite(parts[1]) && parts[1] !== 0 ? parts[1] : sx;
+      mat = mat.scale(sx, sy);
     }
-    cur = cur.parentElement;
+    if (style.transform && style.transform !== 'none') {
+      try {
+        const tm = new DOMMatrixReadOnly(style.transform);
+        // Strip translation so we only accumulate the 2D linear transform (scale/rotate/skew)
+        mat = mat.multiply(new DOMMatrixReadOnly([tm.a, tm.b, tm.c, tm.d, 0, 0]));
+      } catch {
+        // ignore unparseable transform
+      }
+    }
   }
-  return {
-    scaleX: Math.max(0.05, scaleX),
-    scaleY: Math.max(0.05, scaleY),
-  };
+  // Keep only the 2D linear components
+  const linear = new DOMMatrix([mat.a, mat.b, mat.c, mat.d, 0, 0]);
+  const det = linear.a * linear.d - linear.b * linear.c;
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-4) {
+    const id = new DOMMatrix();
+    return { mat: id, inv: id };
+  }
+  return { mat: linear, inv: linear.inverse() };
 }
 
 function findMatchingSavedSelector(el, layout) {
@@ -358,9 +371,11 @@ export function LayoutEditorOverlay() {
   useEffect(() => {
     const onKeyDown = (e) => {
       const tag = e.target?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) {
+        return;
+      }
 
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         undo();
         return;
@@ -409,7 +424,7 @@ export function LayoutEditorOverlay() {
       setHoverRect(null);
 
       const startT = getItemTransform(selector);
-      const { scaleX, scaleY } = getAncestorScale(safeQuery(selector));
+      const { mat: ancestorMat, inv: ancestorInv } = getAncestorMatrix(safeQuery(selector));
       const centerX = rect.left + rect.width / 2;
       const centerY = rect.top + rect.height / 2;
       const startDist = Math.max(12, Math.hypot(e.clientX - centerX, e.clientY - centerY));
@@ -428,12 +443,13 @@ export function LayoutEditorOverlay() {
         startClientX: e.clientX,
         startClientY: e.clientY,
         startT,
-        scaleX,
-        scaleY,
+        ancestorMat,
+        ancestorInv,
         centerX,
         centerY,
         startDist,
-        startAngle,
+        prevAngle: startAngle,
+        accumAngle: 0,
         snapshotBefore,
         moved: false,
       };
@@ -441,6 +457,10 @@ export function LayoutEditorOverlay() {
       const onPointerMove = (ev) => {
         const d = dragRef.current;
         if (!d || ev.pointerId !== d.pointerId) return;
+        if (ev.pointerType === 'mouse' && ev.buttons === 0) {
+          onPointerUp(ev);
+          return;
+        }
 
         if (!d.moved) {
           const distMoved = Math.hypot(ev.clientX - d.startClientX, ev.clientY - d.startClientY);
@@ -449,8 +469,10 @@ export function LayoutEditorOverlay() {
         }
 
         if (d.mode === 'move') {
-          let dx = (ev.clientX - d.startClientX) / d.scaleX;
-          let dy = (ev.clientY - d.startClientY) / d.scaleY;
+          const vpDx = ev.clientX - d.startClientX;
+          const vpDy = ev.clientY - d.startClientY;
+          let dx = d.ancestorInv.a * vpDx + d.ancestorInv.c * vpDy;
+          let dy = d.ancestorInv.b * vpDx + d.ancestorInv.d * vpDy;
           if (ev.shiftKey) {
             if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
             else dx = 0;
@@ -460,7 +482,7 @@ export function LayoutEditorOverlay() {
 
           if (Math.abs(nextX) <= SNAP_CENTER_THRESHOLD) {
             nextX = 0;
-            setSnapGuideX(d.centerX - d.startT.x);
+            setSnapGuideX(d.centerX - d.ancestorMat.a * d.startT.x);
           } else {
             setSnapGuideX(null);
           }
@@ -479,7 +501,12 @@ export function LayoutEditorOverlay() {
         } else if (d.mode === 'rotate') {
           const curAngle =
             Math.atan2(ev.clientY - d.centerY, ev.clientX - d.centerX) * (180 / Math.PI);
-          let nextRot = round1(d.startT.rotate + (curAngle - d.startAngle));
+          let delta = curAngle - d.prevAngle;
+          if (delta > 180) delta -= 360;
+          else if (delta < -180) delta += 360;
+          d.accumAngle += delta;
+          d.prevAngle = curAngle;
+          let nextRot = round1(d.startT.rotate + d.accumAngle);
           if (ev.shiftKey) {
             nextRot = Math.round(nextRot / 5) * 5;
           }
@@ -492,12 +519,13 @@ export function LayoutEditorOverlay() {
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('pointerup', onPointerUp);
         window.removeEventListener('pointercancel', onPointerUp);
+        window.removeEventListener('blur', onPointerUp);
         dragRef.current = null;
       };
 
       const onPointerUp = (ev) => {
         const d = dragRef.current;
-        if (ev && d && ev.pointerId !== d.pointerId) return;
+        if (ev && d && ev.pointerId != null && ev.pointerId !== d.pointerId) return;
         cleanupListeners();
         dragCleanupRef.current = null;
         setSnapGuideX(null);
@@ -511,6 +539,7 @@ export function LayoutEditorOverlay() {
       window.addEventListener('pointermove', onPointerMove);
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointercancel', onPointerUp);
+      window.addEventListener('blur', onPointerUp);
     },
     [getItemTransform, setSelectedSelector, updateItem, commitHistorySnapshot]
   );

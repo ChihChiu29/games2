@@ -906,6 +906,7 @@ html[data-theme="sketch"] .card-surface {
 }
 
 .pet-sprite-stage {
+  position: relative;
   width: 96px;
   height: 96px;
   display: flex;
@@ -982,6 +983,60 @@ html[data-theme="celestial"] .badge-rare {
   font-weight: 800;
   color: var(--accent);
   opacity: 0.88;
+}
+
+.pet-card.is-silhouette {
+  cursor: default;
+  border-style: dashed;
+  opacity: 0.92;
+}
+
+.pet-card.is-silhouette:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
+}
+
+.silhouette-img {
+  animation: none;
+  user-select: none;
+  pointer-events: none;
+  filter: brightness(0) saturate(0) opacity(0.32) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.08));
+}
+
+html[data-theme="darkglass"] .silhouette-img,
+html[data-theme="celestial"] .silhouette-img {
+  filter: brightness(0) invert(1) opacity(0.24) drop-shadow(0 0 10px rgba(210, 225, 255, 0.22));
+}
+
+.silhouette-q {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82rem;
+  font-weight: 900;
+  background: var(--pill-bg);
+  color: var(--muted);
+  border: 1px solid var(--surface-border);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+}
+
+.pet-name.mystery-name {
+  color: var(--muted);
+  letter-spacing: 0.14em;
+}
+
+.pet-mystery-hint {
+  margin-top: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+  opacity: 0.85;
 }
 
 /* Themes Picker */

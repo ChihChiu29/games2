@@ -71,13 +71,15 @@ const I18N = {
     bannerEyebrow: 'LIVE SEASONAL COLLECTION',
     bannerSectionTitle: 'Monthly Pet Banners & Postcards',
     bannerSectionSub:
-      'Click any pet to preview its collectible 5♥ souvenir postcard. New seasonal banners arrive automatically via instant OTA updates.',
+      'Up to 3 featured pets are revealed per season — the rest stay as mystery silhouettes to discover in-game. Tap revealed pets for their 5♥ souvenir postcard!',
     filterAll: 'All',
     rarityLegend: 'Legend',
     rarityEpic: 'Epic',
     rarityRare: 'Rare',
     rarityCommon: 'Common',
     postcardHint: 'Tap for 5♥ postcard 💌',
+    mysteryName: '???',
+    mysteryHint: 'Discover in-game 🔒',
     statusLive: 'CURRENT SEASON',
     statusArchive: 'PAST / FEATURED',
     bannerRules: '{steps} steps / pull · Guaranteed Rare+ every {pity} pulls',
@@ -153,13 +155,15 @@ const I18N = {
     step3Desc: '每走 10,000 步就能抽一次寵，每 3 抽保底稀有以上！重複抽到會提升星級覺醒（★1→★5 MAX），滿 5♥ 解鎖專屬紀念明信片。',
     bannerEyebrow: '季節限定圖鑑',
     bannerSectionTitle: '當季寵物卡池與 5♥ 明信片',
-    bannerSectionSub: '點擊任意寵物即可預覽專屬 5♥ 紀念明信片。全新主題卡池會透過 OTA 自動推送，免重裝 App。',
+    bannerSectionSub: '每季公開 3 隻主打寵物，其餘保留神秘輪廓等你進遊戲親自抽卡揭曉！點擊已公開寵物可預覽 5♥ 紀念明信片。',
     filterAll: '全部',
     rarityLegend: '傳說',
     rarityEpic: '史詩',
     rarityRare: '稀有',
     rarityCommon: '普通',
     postcardHint: '點擊看 5♥ 明信片 💌',
+    mysteryName: '？？？',
+    mysteryHint: '進遊戲抽卡解鎖 🔒',
     statusLive: '當季開放中',
     statusArchive: '精選 / 歷史卡池',
     bannerRules: '每 {steps} 步抽 1 次 · 每 {pity} 抽保底稀有以上',
@@ -226,13 +230,15 @@ const I18N = {
     step3Desc: '10,000보마다 1회 뽑기, 3회마다 레어 이상 확정! 중복 펫은 별 각성(★1→★5 MAX)되며, 5♥ 달성 시 기념 엽서를 드립니다.',
     bannerEyebrow: '시즌 컬렉션',
     bannerSectionTitle: '이달의 펫 배너 & 5♥ 엽서',
-    bannerSectionSub: '펫을 클릭해 5♥ 기념 엽서를 미리 보세요. 새 시즌 배너는 OTA로 자동 업데이트됩니다.',
+    bannerSectionSub: '시즌별 대표 펫 3종만 공개되며, 나머지는 게임에서 직접 뽑아 확인하는 실루엣으로 숨겨져 있어요. 공개된 펫을 눌러 5♥ 엽서를 미리 보세요!',
     filterAll: '전체',
     rarityLegend: '전설',
     rarityEpic: '에픽',
     rarityRare: '레어',
     rarityCommon: '일반',
     postcardHint: '5♥ 엽서 보기 💌',
+    mysteryName: '???',
+    mysteryHint: '게임에서 뽑아 공개 🔒',
     statusLive: '진행 중 시즌',
     statusArchive: '추천 / 지난 배너',
     bannerRules: '{steps}보당 1회 뽑기 · {pity}회마다 레어+ 확정',
@@ -540,29 +546,65 @@ function renderActiveBanner() {
 
   // Sort legend -> epic -> rare -> common for visual punch
   const order = { legend: 0, epic: 1, rare: 2, common: 3 };
-  const sorted = [...filtered].sort((a, b) => (order[a.rarity] ?? 9) - (order[b.rarity] ?? 9));
+  const allSorted = [...allSkins].sort((a, b) => (order[a.rarity] ?? 9) - (order[b.rarity] ?? 9));
+
+  // Reveal up to 3 featured pets per banner (1 legend, 1 epic, 1 rare; fill from top if needed)
+  const MAX_REVEALED = 3;
+  const revealedIds = new Set();
+  for (const tier of ['legend', 'epic', 'rare']) {
+    const pick = allSorted.find((s) => s.rarity === tier && !revealedIds.has(s.id));
+    if (pick && revealedIds.size < MAX_REVEALED) revealedIds.add(pick.id);
+  }
+  for (const s of allSorted) {
+    if (revealedIds.size >= MAX_REVEALED) break;
+    revealedIds.add(s.id);
+  }
+
+  const sorted = [...filtered].sort((a, b) => {
+    const ra = revealedIds.has(a.id) ? 0 : 1;
+    const rb = revealedIds.has(b.id) ? 0 : 1;
+    if (ra !== rb) return ra - rb;
+    return (order[a.rarity] ?? 9) - (order[b.rarity] ?? 9);
+  });
 
   sorted.forEach((skin) => {
     const f1 = localizeAssetUrl(skin.frame1Url);
     const f2 = localizeAssetUrl(skin.frame2Url || skin.frame1Url);
     const pc = localizeAssetUrl(skin.souvenirPostcardUrl);
     const pct = (((Number(skin.weight) || 1) / totalWeight) * 100).toFixed(1);
-    const petName = pickLocal(skin, 'name');
+    const isRevealed = revealedIds.has(skin.id);
 
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = `pet-card rarity-${skin.rarity || 'common'}`;
-    card.innerHTML = `
-      <div class="pet-sprite-stage">
-        <img class="pet-sprite-img anim-sprite" loading="lazy" data-f1="${f1}" data-f2="${f2}" src="${spriteFrame === 0 ? f1 : f2}" alt="${petName}" />
-      </div>
-      <span class="rarity-badge badge-${skin.rarity || 'common'}">${rarityLabel(skin.rarity)}</span>
-      <div class="pet-name">${petName}</div>
-      <div class="pet-sub">${pct}%</div>
-      ${pc ? `<div class="pet-postcard-hint">${t('postcardHint')}</div>` : ''}
-    `;
-    card.addEventListener('click', () => openPostcardModal(skin, f1, pc));
-    grid.appendChild(card);
+    if (isRevealed) {
+      const petName = pickLocal(skin, 'name');
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `pet-card rarity-${skin.rarity || 'common'}`;
+      card.innerHTML = `
+        <div class="pet-sprite-stage">
+          <img class="pet-sprite-img anim-sprite" loading="lazy" data-f1="${f1}" data-f2="${f2}" src="${spriteFrame === 0 ? f1 : f2}" alt="${petName}" />
+        </div>
+        <span class="rarity-badge badge-${skin.rarity || 'common'}">${rarityLabel(skin.rarity)}</span>
+        <div class="pet-name">${petName}</div>
+        <div class="pet-sub">${pct}%</div>
+        ${pc ? `<div class="pet-postcard-hint">${t('postcardHint')}</div>` : ''}
+      `;
+      card.addEventListener('click', () => openPostcardModal(skin, f1, pc));
+      grid.appendChild(card);
+    } else {
+      const card = document.createElement('div');
+      card.className = `pet-card is-silhouette rarity-${skin.rarity || 'common'}`;
+      card.innerHTML = `
+        <div class="pet-sprite-stage">
+          <img class="pet-sprite-img silhouette-img" loading="lazy" draggable="false" src="${f1}" alt="${t('mysteryName')}" />
+          <span class="silhouette-q" aria-hidden="true">?</span>
+        </div>
+        <span class="rarity-badge badge-${skin.rarity || 'common'}">${rarityLabel(skin.rarity)}</span>
+        <div class="pet-name mystery-name">${t('mysteryName')}</div>
+        <div class="pet-sub">${pct}%</div>
+        <div class="pet-mystery-hint">${t('mysteryHint')}</div>
+      `;
+      grid.appendChild(card);
+    }
   });
 }
 

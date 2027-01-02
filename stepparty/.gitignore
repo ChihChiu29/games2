@@ -12,6 +12,7 @@ src/android/local.properties
 src/android/app/google-services.json
 firebase/service-account.json
 firebase/github_token.txt
+firebase/cloudflare_token.txt
 *firebase-adminsdk*.json
 games2-release.txt
 release/*.apk

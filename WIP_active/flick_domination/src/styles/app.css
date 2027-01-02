@@ -1,10 +1,9 @@
 :root {
-  --bg: #141923;
-  --surface: #1e2636;
-  --border: #2e3a52;
-  --text: #eef2f8;
-  --muted: #9aa7bd;
-  --accent: #e05a3f;
+  --walnut-dark: #241811;
+  --walnut-mid: #472d1b;
+  --brass-light: #e5c67a;
+  --brass-dark: #9c7938;
+  --parchment: #f3e6c8;
 }
 
 * {
@@ -20,49 +19,58 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--bg);
-  color: var(--text);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--walnut-dark);
+  color: var(--parchment);
+  font-family: Georgia, 'Times New Roman', serif;
   user-select: none;
   touch-action: none;
 }
 
-.app-shell {
+.battle-root {
+  position: relative;
   width: 100%;
   height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  gap: 16px;
+  overflow: hidden;
+  background: var(--walnut-dark);
 }
 
-.title-block {
-  text-align: center;
+.battle-canvas-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
-.title-heading {
-  margin: 0;
-  font-size: clamp(2rem, 6vw, 3.2rem);
+.brass-reset-btn {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--brass-light);
+  background: radial-gradient(circle at 35% 30%, #634128, var(--walnut-mid) 70%, #2c1b10);
+  color: var(--parchment);
+  font-size: 22px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 236, 188, 0.35);
+  z-index: 10;
+}
+
+.brass-reset-btn:active {
+  transform: scale(0.93);
+}
+
+.version-stamp {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(8px, env(safe-area-inset-bottom));
+  font-size: 11px;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.title-version {
-  margin: 6px 0 0;
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-.stage-placeholder {
-  width: min(520px, 100%);
-  padding: 20px;
-  border-radius: 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  text-align: center;
-  color: var(--muted);
-  font-size: 0.95rem;
-  line-height: 1.5;
+  color: rgba(243, 230, 200, 0.52);
+  pointer-events: none;
+  z-index: 10;
 }

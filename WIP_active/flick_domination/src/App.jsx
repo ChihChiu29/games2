@@ -1,17 +1,37 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { PhaserBattleHost } from './runtime/phaser_host.js';
 
 export default function App() {
-  const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.1.0';
+  const stageRef = useRef(null);
+  const hostRef = useRef(null);
+  const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.2.0';
+
+  useEffect(() => {
+    if (!stageRef.current) return undefined;
+    const host = new PhaserBattleHost(stageRef.current);
+    hostRef.current = host;
+    return () => {
+      host.destroy();
+      hostRef.current = null;
+    };
+  }, []);
 
   return (
-    <main className="app-shell">
-      <header className="title-block" data-layout-id="title-block">
-        <h1 className="title-heading">Flick Domination</h1>
-        <p className="title-version">v{version}</p>
-      </header>
-      <section className="stage-placeholder" data-layout-id="stage-placeholder">
-        Grand strategy map &amp; turn-based flick battle scaffold ready.
-      </section>
+    <main className="battle-root">
+      <div ref={stageRef} className="battle-canvas-host" />
+      <button
+        type="button"
+        className="brass-reset-btn"
+        data-layout-id="brass-reset-btn"
+        aria-label="Reset Units"
+        title="Reset Units"
+        onClick={() => hostRef.current?.resetBoard()}
+      >
+        ↻
+      </button>
+      <span className="version-stamp" data-layout-id="version-stamp">
+        v{version}
+      </span>
     </main>
   );
 }

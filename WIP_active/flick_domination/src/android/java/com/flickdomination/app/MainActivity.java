@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
         vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
 
         webView = new WebView(this);
-        webView.setBackgroundColor(0xFF141923);
+        webView.setBackgroundColor(0xFF241811);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         WebSettings settings = webView.getSettings();

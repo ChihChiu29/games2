@@ -32,17 +32,38 @@ function normalizeLayoutMap(map) {
   return out;
 }
 
-function hasEditQueryParam() {
+const RLE_STORAGE_KEY = 'rle:enabled';
+
+function resolveEditEnabled() {
   if (typeof window === 'undefined') return false;
   try {
     const params = new URLSearchParams(window.location.search);
     for (const [k, v] of params.entries()) {
       if (k.toLowerCase() === 'edit') {
         const norm = v.toLowerCase();
-        if (norm === '1' || norm === 'true') return true;
+        if (norm === '1' || norm === 'true') {
+          try {
+            window.localStorage.setItem(RLE_STORAGE_KEY, '1');
+          } catch {
+            // ignore storage errors
+          }
+          return true;
+        }
+        if (norm === '0' || norm === 'false') {
+          try {
+            window.localStorage.removeItem(RLE_STORAGE_KEY);
+          } catch {
+            // ignore storage errors
+          }
+          return false;
+        }
       }
     }
-    return false;
+    try {
+      return window.localStorage.getItem(RLE_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
   } catch {
     return false;
   }
@@ -60,7 +81,7 @@ export function LayoutProvider({
   }));
   const layout = doc.layout;
   const history = doc.history;
-  const [editParamEnabled] = useState(() => (import.meta.env.DEV ? hasEditQueryParam() : false));
+  const [editParamEnabled] = useState(() => (import.meta.env.DEV ? resolveEditEnabled() : false));
   const [editMode, setEditMode] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [OverlayComponent, setOverlayComponent] = useState(null);

@@ -1,9 +1,9 @@
 {
-  "bundleVersion": "1.144",
+  "bundleVersion": "1.148",
   "minNativeVersionCode": 74,
   "bundleUrl": "https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty/ota/v4/index.android.bundle",
-  "sha256": "b8d00b48bf8d79fab9904eb92433af1f73d3a9d7d64cdfd3c43fbb904a98b788",
-  "sizeBytes": 1678584,
-  "changelogEn": "Duplicate Pet Star Awakening (★1→★5 MAX): duplicate pulls upgrade your pet's stars, grant +0.50♥ instant affection (or bonus snack at 5♥/★5), and boost petting & snack rewards!",
-  "changelogZh": "重複寵物星級覺醒（★1→★5 MAX）：抽到重複寵物自動升星、立刻贈送 +0.50♥ 親密度（滿心/滿星改贈稀有零食），並提升摸摸上限與零食加成！"
+  "sha256": "5ba69a91a664c5c37898232dfaa162f0c0b78c24ab274a8f0ba4625f6f11d4c1",
+  "sizeBytes": 1694134,
+  "changelogEn": "",
+  "changelogZh": ""
 }

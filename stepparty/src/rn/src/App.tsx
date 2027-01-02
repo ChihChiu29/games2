@@ -40,8 +40,10 @@ import {
 } from './dialogs/PermissionSetupDialog';
 import { PostcardDeliveryDialog } from './dialogs/PostcardDialogs';
 import { useRotatingTips } from './hooks/useRotatingTips';
+import { usePendingGiftBox } from './hooks/usePendingGiftBox';
 import { useSystemAnnouncement } from './hooks/useSystemAnnouncement';
 import { useUpdateOrchestrator } from './hooks/useUpdateOrchestrator';
+import { useClientVersionReporter } from './services/clientVersionReporter';
 import { foodDisplayName, t3 } from './i18n';
 import { PawPartyBridge } from './nativeBridge';
 import { PlatformBridge } from './platformBridge';
@@ -273,6 +275,12 @@ function PawPartyShell({
 
   // Server-driven in-app system announcements (Firestore `appConfig/announcement`)
   useSystemAnnouncement(state, setTab);
+
+  // Per-user interactive Gift Box (Firestore `users/${uid}/gacha/pendingGift`)
+  usePendingGiftBox(state, setTab);
+
+  // Report installed native + OTA version to `users/${uid}` once per update
+  useClientVersionReporter(state);
 
   // Rotating low-priority gameplay tips banner
   useRotatingTips(Boolean(local.initialized && local.profile?.setupComplete), lang);

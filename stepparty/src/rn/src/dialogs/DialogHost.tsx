@@ -5,9 +5,15 @@ import type { PawPartyState } from '../types';
 
 export interface DialogEntry {
   id: string;
-  dismissible?: boolean;
+  dismissible?: boolean | (() => boolean);
   onDismiss?: () => void;
   render: (close: () => void, liveState: PawPartyState | null) => React.ReactNode;
+}
+
+function isEntryDismissible(entry: DialogEntry | undefined): boolean {
+  if (!entry) return false;
+  if (typeof entry.dismissible === 'function') return entry.dismissible();
+  return entry.dismissible !== false;
 }
 
 interface DialogContextValue {
@@ -73,7 +79,7 @@ export function DialogProvider({
     if (Platform.OS !== 'android' || stack.length === 0) return;
     const sub = BackHandler?.addEventListener?.('hardwareBackPress', () => {
       const top = stackRef.current[stackRef.current.length - 1];
-      if (top && top.dismissible !== false) {
+      if (top && isEntryDismissible(top)) {
         closeDialog(top.id);
       }
       return true;
@@ -96,7 +102,7 @@ export function DialogProvider({
         animationType="fade"
         onRequestClose={() => {
           const top = stackRef.current[stackRef.current.length - 1];
-          if (top && top.dismissible !== false) {
+          if (top && isEntryDismissible(top)) {
             closeDialog(top.id);
           }
         }}

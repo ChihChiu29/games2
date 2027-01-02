@@ -27,6 +27,15 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.148 (Client Version Reporting to Firestore):**
+  - Added single-owner `services/clientVersionReporter.ts` (`useClientVersionReporter`) wired into `App.tsx` that writes `{ appVersionName, appVersionCode, otaBundleVersion, isUsingOta, versionUpdatedAtMs }` to `users/${uid}` once whenever the client's native or OTA version changes (persisted via local KV `last_reported_client_version_v1:${uid}`; 0 Firestore writes on normal launches, auto-retries on reconnect if offline).
+- **Content v1.147 (DialogHost Dynamic Dismissibility for Gift Box):**
+  - Added `dismissible?: boolean | (() => boolean)` support in `DialogHost.tsx` (single owner for Modal `onRequestClose` and Android hardware Back) so the Gift Box dialog can be dismissed freely via Back when idle and stays locked while claiming.
+- **Content v1.146 (QA Hardening for Interactive Gift Box):**
+  - Stored `dialog` in a ref with monotonic fetch generation tracking (eliminating missed boot popups and per-dialog Firestore reads), gated on `initialized && setupComplete`, locked hardware Back while claiming, closed any open gift dialog on sign-out/uid-switch, rendered gifted snack pills, and added `claimedGiftIds` idempotency on `gacha/state`.
+- **Content v1.145 (Per-User Interactive Gift Box):**
+  - Added single-owner `services/giftBoxService.ts` + `hooks/usePendingGiftBox.tsx` backed by `users/${uid}/gacha/pendingGift` (already permitted by `firestore.rules`).
+  - Users with a pending gift see a celebratory themed Gift Box dialog displaying the message, each gifted pet's animated 2-frame sprite, name, and rarity badge, with an **Accept Gift 🎁** button that atomically unlocks the pets into `users/${uid}/gacha/state` and jumps to the Pets tab.
 - **Content v1.144 (QA Hardening for Duplicate Pet Star Awakening):**
   - Bumped `CONTENT_VERSION` to `1.144` and preserved `sizeBytes` in `ota/v4/manifest.json`.
   - Added `PetAwakeningStore.reset()` & single-entry `syncForUser()` to clear state on sign-out and eliminate duplicate Firestore reads on boot/uid-switch.

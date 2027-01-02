@@ -43,6 +43,89 @@ function findMatchingSavedSelector(el, layout) {
   return null;
 }
 
+function NumericField({ label, value, min = -Infinity, max = Infinity, round, onPreview, onCommit }) {
+  const [draft, setDraft] = useState(() => String(value));
+  const [focused, setFocused] = useState(false);
+  const changedRef = useRef(false);
+  const committedRef = useRef(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setDraft(String(value));
+    }
+  }, [value, focused]);
+
+  const parseComplete = (raw) => {
+    const trimmed = raw.trim();
+    if (!/^-?\d+(\.\d+)?$/.test(trimmed)) return null;
+    const n = Number(trimmed);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  const commitValue = (raw) => {
+    const parsed = parseComplete(raw);
+    if (parsed === null) {
+      setDraft(String(value));
+      if (changedRef.current) {
+        onCommit(value, true);
+      }
+      changedRef.current = false;
+      committedRef.current = true;
+      return;
+    }
+    const clamped = round(Math.max(min, Math.min(max, parsed)));
+    setDraft(String(clamped));
+    onCommit(clamped, changedRef.current || clamped !== value);
+    changedRef.current = false;
+    committedRef.current = true;
+  };
+
+  return (
+    <label className="rle-field">
+      <span>{label}</span>
+      <input
+        type="text"
+        inputMode="decimal"
+        value={draft}
+        onFocus={() => {
+          setFocused(true);
+          changedRef.current = false;
+          committedRef.current = false;
+          onPreview(null, true);
+        }}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setDraft(raw);
+          const parsed = parseComplete(raw);
+          if (parsed !== null) {
+            if (min > 0 && parsed < min) return;
+            const clamped = round(Math.max(min, Math.min(max, parsed)));
+            changedRef.current = true;
+            onPreview(clamped, false);
+          }
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          if (!committedRef.current) {
+            commitValue(e.target.value);
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commitValue(e.currentTarget.value);
+            e.currentTarget.blur();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.blur();
+          }
+        }}
+      />
+    </label>
+  );
+}
+
 export function LayoutEditorOverlay() {
   const ctx = useLayoutEditor();
   const {
@@ -71,6 +154,8 @@ export function LayoutEditorOverlay() {
 
   const statusTimerRef = useRef(null);
   const dragRef = useRef(null);
+  const dragCleanupRef = useRef(null);
+  const fieldSnapshotRef = useRef(null);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   const nativeRafRef = useRef(null);
@@ -83,7 +168,8 @@ export function LayoutEditorOverlay() {
     const origCancelRAF = window.cancelAnimationFrame.bind(window);
     nativeRafRef.current = { raf: origRAF, cancel: origCancelRAF };
 
-    let nextFakeId = 1;
+    // Use a high sentinel range so fake IDs never collide with native browser rAF IDs (1, 2, 3...)
+    let nextFakeId = 0x40000000;
     const queued = new Map();
 
     window.requestAnimationFrame = (cb) => {
@@ -104,13 +190,16 @@ export function LayoutEditorOverlay() {
     window.dispatchEvent(new CustomEvent('rle:editmode', { detail: { active: true } }));
 
     return () => {
-      window.requestAnimationFrame = origRAF;
-      window.cancelAnimationFrame = origCancelRAF;
-      nativeRafRef.current = null;
-
       document.documentElement.classList.remove('rle-paused');
       delete document.documentElement.dataset.rleEditing;
+
+      // Restore rAF before dispatching so listeners can schedule real frames,
+      // while keeping cancelAnimationFrame aware of queued IDs during the event.
+      window.requestAnimationFrame = origRAF;
       window.dispatchEvent(new CustomEvent('rle:editmode', { detail: { active: false } }));
+
+      window.cancelAnimationFrame = origCancelRAF;
+      nativeRafRef.current = null;
 
       for (const cb of queued.values()) {
         origRAF(cb);
@@ -128,6 +217,10 @@ export function LayoutEditorOverlay() {
   useEffect(() => {
     return () => {
       if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+      if (dragCleanupRef.current) {
+        dragCleanupRef.current();
+        dragCleanupRef.current = null;
+      }
     };
   }, []);
 
@@ -234,6 +327,10 @@ export function LayoutEditorOverlay() {
     (e, selector, mode, rect) => {
       e.preventDefault();
       e.stopPropagation();
+      if (dragCleanupRef.current) {
+        dragCleanupRef.current();
+        dragCleanupRef.current = null;
+      }
       setSelectedSelector(selector);
       setHoverRect(null);
 
@@ -313,19 +410,25 @@ export function LayoutEditorOverlay() {
         }
       };
 
+      const cleanupListeners = () => {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointercancel', onPointerUp);
+        dragRef.current = null;
+      };
+
       const onPointerUp = () => {
         const d = dragRef.current;
-        dragRef.current = null;
+        cleanupListeners();
+        dragCleanupRef.current = null;
         setSnapGuideX(null);
         setLiveBadge(null);
         if (d && d.moved) {
           commitHistorySnapshot(d.snapshotBefore);
         }
-        window.removeEventListener('pointermove', onPointerMove);
-        window.removeEventListener('pointerup', onPointerUp);
-        window.removeEventListener('pointercancel', onPointerUp);
       };
 
+      dragCleanupRef.current = cleanupListeners;
       window.addEventListener('pointermove', onPointerMove);
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointercancel', onPointerUp);
@@ -452,19 +555,27 @@ export function LayoutEditorOverlay() {
       {/* Interactive bounding boxes & gizmos for saved + selected elements */}
       {rects.map((rect) => {
         const isSelected = rect.selector === selectedSelector;
+        const flipHandles = rect.top < 46;
         return (
           <div
             key={rect.selector}
-            className={`rle-box ${isSelected ? 'rle-box-selected' : ''}`}
+            className={`rle-box ${isSelected ? 'rle-box-selected' : ''} ${
+              flipHandles ? 'rle-box-flip-handles' : ''
+            }`}
             style={{
               left: `${rect.left}px`,
               top: `${rect.top}px`,
               width: `${rect.width}px`,
               height: `${rect.height}px`,
             }}
-            onPointerDown={(e) => startDrag(e, rect.selector, 'move', rect)}
           >
-            <span className="rle-box-label">{rect.label}</span>
+            <span
+              className="rle-box-label"
+              title="Drag label to move this element"
+              onPointerDown={(e) => startDrag(e, rect.selector, 'move', rect)}
+            >
+              {rect.label}
+            </span>
 
             {isSelected && (
               <>
@@ -586,56 +697,96 @@ export function LayoutEditorOverlay() {
 
             {selectedSelector && selectedTransform && (
               <div className="rle-fields">
-                <label className="rle-field">
-                  <span>X</span>
-                  <input
-                    type="number"
-                    step="1"
-                    value={selectedTransform.x}
-                    onChange={(e) =>
-                      updateItem(selectedSelector, { x: round1(parseFloat(e.target.value) || 0) })
+                <NumericField
+                  key={`${selectedSelector}:x`}
+                  label="X"
+                  value={selectedTransform.x}
+                  round={round1}
+                  onPreview={(val, isFocus) => {
+                    if (isFocus) {
+                      const snap = {};
+                      for (const [k, v] of Object.entries(layoutRef.current)) snap[k] = { ...v };
+                      fieldSnapshotRef.current = snap;
+                      return;
                     }
-                  />
-                </label>
-                <label className="rle-field">
-                  <span>Y</span>
-                  <input
-                    type="number"
-                    step="1"
-                    value={selectedTransform.y}
-                    onChange={(e) =>
-                      updateItem(selectedSelector, { y: round1(parseFloat(e.target.value) || 0) })
+                    updateItem(selectedSelector, { x: val }, { recordHistory: false });
+                  }}
+                  onCommit={(val, didChange) => {
+                    updateItem(selectedSelector, { x: val }, { recordHistory: false });
+                    if (didChange && fieldSnapshotRef.current) {
+                      commitHistorySnapshot(fieldSnapshotRef.current);
                     }
-                  />
-                </label>
-                <label className="rle-field">
-                  <span>Scale</span>
-                  <input
-                    type="number"
-                    step="0.02"
-                    min="0.1"
-                    max="5"
-                    value={selectedTransform.scale}
-                    onChange={(e) =>
-                      updateItem(selectedSelector, {
-                        scale: round2(Math.max(0.1, parseFloat(e.target.value) || 1)),
-                      })
+                    fieldSnapshotRef.current = null;
+                  }}
+                />
+                <NumericField
+                  key={`${selectedSelector}:y`}
+                  label="Y"
+                  value={selectedTransform.y}
+                  round={round1}
+                  onPreview={(val, isFocus) => {
+                    if (isFocus) {
+                      const snap = {};
+                      for (const [k, v] of Object.entries(layoutRef.current)) snap[k] = { ...v };
+                      fieldSnapshotRef.current = snap;
+                      return;
                     }
-                  />
-                </label>
-                <label className="rle-field">
-                  <span>Rot°</span>
-                  <input
-                    type="number"
-                    step="1"
-                    value={selectedTransform.rotate}
-                    onChange={(e) =>
-                      updateItem(selectedSelector, {
-                        rotate: round1(parseFloat(e.target.value) || 0),
-                      })
+                    updateItem(selectedSelector, { y: val }, { recordHistory: false });
+                  }}
+                  onCommit={(val, didChange) => {
+                    updateItem(selectedSelector, { y: val }, { recordHistory: false });
+                    if (didChange && fieldSnapshotRef.current) {
+                      commitHistorySnapshot(fieldSnapshotRef.current);
                     }
-                  />
-                </label>
+                    fieldSnapshotRef.current = null;
+                  }}
+                />
+                <NumericField
+                  key={`${selectedSelector}:scale`}
+                  label="Scale"
+                  value={selectedTransform.scale}
+                  min={0.1}
+                  max={5}
+                  round={round2}
+                  onPreview={(val, isFocus) => {
+                    if (isFocus) {
+                      const snap = {};
+                      for (const [k, v] of Object.entries(layoutRef.current)) snap[k] = { ...v };
+                      fieldSnapshotRef.current = snap;
+                      return;
+                    }
+                    updateItem(selectedSelector, { scale: val }, { recordHistory: false });
+                  }}
+                  onCommit={(val, didChange) => {
+                    updateItem(selectedSelector, { scale: val }, { recordHistory: false });
+                    if (didChange && fieldSnapshotRef.current) {
+                      commitHistorySnapshot(fieldSnapshotRef.current);
+                    }
+                    fieldSnapshotRef.current = null;
+                  }}
+                />
+                <NumericField
+                  key={`${selectedSelector}:rotate`}
+                  label="Rot°"
+                  value={selectedTransform.rotate}
+                  round={round1}
+                  onPreview={(val, isFocus) => {
+                    if (isFocus) {
+                      const snap = {};
+                      for (const [k, v] of Object.entries(layoutRef.current)) snap[k] = { ...v };
+                      fieldSnapshotRef.current = snap;
+                      return;
+                    }
+                    updateItem(selectedSelector, { rotate: val }, { recordHistory: false });
+                  }}
+                  onCommit={(val, didChange) => {
+                    updateItem(selectedSelector, { rotate: val }, { recordHistory: false });
+                    if (didChange && fieldSnapshotRef.current) {
+                      commitHistorySnapshot(fieldSnapshotRef.current);
+                    }
+                    fieldSnapshotRef.current = null;
+                  }}
+                />
               </div>
             )}
 

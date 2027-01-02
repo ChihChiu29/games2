@@ -105,7 +105,23 @@ function resolveEditEnabled() {
  * - In dev: adds a persistent top-right `✎ Edit` button (when `?edit=1`) and `Alt+E` shortcut
  *   to click, drag, scale, rotate, and save ANY DOM element on any screen.
  */
-export function LayoutEditorRoot({
+export function LayoutEditorRoot(props) {
+  if (!import.meta.env.DEV) {
+    const cssText = useMemo(
+      () => buildCssText(normalizeLayoutMap(props.initialLayout)),
+      [props.initialLayout]
+    );
+    return (
+      <>
+        {cssText ? <style data-rle-styles="">{cssText}</style> : null}
+        {props.children ?? null}
+      </>
+    );
+  }
+  return <LayoutEditorRootDev {...props} />;
+}
+
+function LayoutEditorRootDev({
   name = 'layout',
   initialLayout = {},
   saveEndpoint = '/__layout-editor/save',
@@ -118,13 +134,15 @@ export function LayoutEditorRoot({
   const layout = doc.layout;
   const history = doc.history;
 
-  const [editParamEnabled] = useState(() => (import.meta.env.DEV ? resolveEditEnabled() : false));
+  const [editParamEnabled] = useState(() => resolveEditEnabled());
   const [editMode, setEditMode] = useState(false);
   const [selectedSelector, setSelectedSelector] = useState(null);
   const [OverlayComponent, setOverlayComponent] = useState(null);
 
   // Sync with Vite HMR updates to initialLayout (and in-place custom HMR broadcasts)
   const initialJsonRef = useRef(JSON.stringify(normalizeLayoutMap(initialLayout)));
+  const pendingSaveJsonRef = useRef(null);
+
   useEffect(() => {
     const nextNorm = normalizeLayoutMap(initialLayout);
     const nextJson = JSON.stringify(nextNorm);
@@ -135,15 +153,17 @@ export function LayoutEditorRoot({
   }, [initialLayout]);
 
   useEffect(() => {
-    if (import.meta.env.DEV && import.meta.hot) {
+    if (import.meta.hot) {
       const onLayoutUpdated = (payload) => {
         if (!payload || payload.name !== name) return;
         const nextNorm = normalizeLayoutMap(payload.layout);
         const nextJson = JSON.stringify(nextNorm);
-        if (nextJson !== initialJsonRef.current) {
+        if (nextJson === initialJsonRef.current || nextJson === pendingSaveJsonRef.current) {
           initialJsonRef.current = nextJson;
-          setDoc((prev) => ({ layout: nextNorm, history: prev.history }));
+          return;
         }
+        initialJsonRef.current = nextJson;
+        setDoc((prev) => ({ layout: nextNorm, history: prev.history }));
       };
       import.meta.hot.on('rle:layout-updated', onLayoutUpdated);
       return () => {
@@ -155,7 +175,6 @@ export function LayoutEditorRoot({
 
   // Dev-only: Alt+E keyboard shortcut to toggle edit mode on any screen
   useEffect(() => {
-    if (!import.meta.env.DEV) return undefined;
     const onKeyDown = (e) => {
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'e') {
         e.preventDefault();
@@ -166,21 +185,18 @@ export function LayoutEditorRoot({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Dev-only lazy load of LayoutEditorOverlay (completely tree-shaken in production builds)
+  // Dev-only lazy load of LayoutEditorOverlay
   useEffect(() => {
-    if (import.meta.env.DEV) {
-      if (!editMode || OverlayComponent) return undefined;
-      let alive = true;
-      import('./LayoutEditorOverlay.jsx').then((mod) => {
-        if (alive && mod?.LayoutEditorOverlay) {
-          setOverlayComponent(() => mod.LayoutEditorOverlay);
-        }
-      });
-      return () => {
-        alive = false;
-      };
-    }
-    return undefined;
+    if (!editMode || OverlayComponent) return undefined;
+    let alive = true;
+    import('./LayoutEditorOverlay.jsx').then((mod) => {
+      if (alive && mod?.LayoutEditorOverlay) {
+        setOverlayComponent(() => mod.LayoutEditorOverlay);
+      }
+    });
+    return () => {
+      alive = false;
+    };
   }, [editMode, OverlayComponent]);
 
   const getItemTransform = useCallback(
@@ -227,6 +243,7 @@ export function LayoutEditorRoot({
   const resetItem = useCallback((selector) => {
     if (!selector) return;
     setDoc((prev) => {
+      if (!(selector in prev.layout)) return prev;
       const nextLayout = { ...prev.layout };
       delete nextLayout[selector];
       return {
@@ -237,10 +254,13 @@ export function LayoutEditorRoot({
   }, []);
 
   const resetAll = useCallback(() => {
-    setDoc((prev) => ({
-      layout: {},
-      history: appendHistory(prev.history, prev.layout),
-    }));
+    setDoc((prev) => {
+      if (Object.keys(prev.layout).length === 0) return prev;
+      return {
+        layout: {},
+        history: appendHistory(prev.history, prev.layout),
+      };
+    });
   }, []);
 
   const undo = useCallback(() => {
@@ -270,17 +290,23 @@ export function LayoutEditorRoot({
       name,
       layout: exportLayout(),
     };
-    const resp = await fetch(saveEndpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const data = await resp.json().catch(() => ({ ok: false, error: 'Invalid server response' }));
-    if (!resp.ok || !data.ok) {
-      throw new Error(data.error || `HTTP ${resp.status}`);
+    const payloadJson = JSON.stringify(payload.layout);
+    pendingSaveJsonRef.current = payloadJson;
+    try {
+      const resp = await fetch(saveEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await resp.json().catch(() => null);
+      if (!resp.ok || !data?.ok) {
+        throw new Error(data?.error || (resp.ok ? 'Invalid server response' : `HTTP ${resp.status}`));
+      }
+      initialJsonRef.current = payloadJson;
+      return data;
+    } finally {
+      pendingSaveJsonRef.current = null;
     }
-    initialJsonRef.current = JSON.stringify(payload.layout);
-    return data;
   }, [exportLayout, name, saveEndpoint]);
 
   const cssText = useMemo(() => buildCssText(layout), [layout]);
@@ -289,7 +315,7 @@ export function LayoutEditorRoot({
     () => ({
       name,
       layout,
-      editMode: import.meta.env.DEV && editMode,
+      editMode,
       setEditMode,
       selectedSelector,
       setSelectedSelector,
@@ -321,7 +347,7 @@ export function LayoutEditorRoot({
   );
 
   const pinnedToggle =
-    import.meta.env.DEV && editParamEnabled && typeof document !== 'undefined'
+    editParamEnabled && typeof document !== 'undefined'
       ? createPortal(
           <button
             type="button"
@@ -362,7 +388,7 @@ export function LayoutEditorRoot({
     <LayoutEditorContext.Provider value={value}>
       {cssText ? <style data-rle-styles="">{cssText}</style> : null}
       {children}
-      {import.meta.env.DEV && editMode && OverlayComponent ? <OverlayComponent /> : null}
+      {editMode && OverlayComponent ? <OverlayComponent /> : null}
       {pinnedToggle}
     </LayoutEditorContext.Provider>
   );

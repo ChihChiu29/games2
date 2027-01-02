@@ -48,14 +48,8 @@
   box-sizing: border-box;
   border: 1.5px dashed rgba(56, 189, 248, 0.85);
   background: rgba(56, 189, 248, 0.06);
-  cursor: move;
-  pointer-events: auto;
+  pointer-events: none;
   transition: border-color 0.08s ease;
-}
-
-.rle-box:hover {
-  border-color: #38bdf8;
-  background: rgba(56, 189, 248, 0.12);
 }
 
 .rle-box-selected {
@@ -76,7 +70,24 @@
   border-radius: 4px 4px 0 0;
   background: rgba(15, 23, 42, 0.88);
   color: #e2e8f0;
-  pointer-events: none;
+  cursor: move;
+  pointer-events: auto;
+}
+
+.rle-box-flip-handles > .rle-box-label {
+  top: 2px;
+  left: 2px;
+  border-radius: 4px;
+}
+
+.rle-box-flip-handles > .rle-rot-stem {
+  top: auto;
+  bottom: -28px;
+}
+
+.rle-box-flip-handles > .rle-rot-handle {
+  top: auto;
+  bottom: -38px;
 }
 
 .rle-box-selected > .rle-box-label {

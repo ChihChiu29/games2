@@ -41,15 +41,22 @@ export function viteLayoutSavePlugin({ layout, layouts = {}, projectRoot = proce
   for (const [name, absPath] of Object.entries(resolvedLayouts)) {
     pathToName.set(path.resolve(absPath), name);
   }
+  const lastSelfWrite = new Map();
 
   return {
     name: 'vite-react-layout-editor',
 
     handleHotUpdate({ file, server }) {
-      const name = pathToName.get(path.resolve(file));
+      const absFile = path.resolve(file);
+      const name = pathToName.get(absFile);
       if (!name) return undefined;
       try {
-        const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+        const text = fs.readFileSync(file, 'utf8');
+        const recent = lastSelfWrite.get(absFile);
+        if (recent && recent.text === text && Date.now() - recent.ts < 2000) {
+          return [];
+        }
+        const raw = JSON.parse(text);
         const cleaned = {};
         if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
           for (const [id, entry] of Object.entries(raw)) {
@@ -109,16 +116,23 @@ export function viteLayoutSavePlugin({ layout, layouts = {}, projectRoot = proce
         }
 
         let body = '';
+        let aborted = false;
         req.on('data', (chunk) => {
+          if (aborted) return;
           body += chunk;
           if (body.length > 2 * 1024 * 1024) {
-            res.statusCode = 413;
-            res.end(JSON.stringify({ ok: false, error: 'Payload too large' }));
+            aborted = true;
+            if (!res.writableEnded) {
+              res.statusCode = 413;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ ok: false, error: 'Payload too large' }));
+            }
             req.destroy();
           }
         });
 
         req.on('end', () => {
+          if (aborted || res.writableEnded) return;
           try {
             const parsed = JSON.parse(body || '{}');
             const name = String(parsed.name || '');
@@ -151,7 +165,9 @@ export function viteLayoutSavePlugin({ layout, layouts = {}, projectRoot = proce
             }
 
             fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-            fs.writeFileSync(targetPath, JSON.stringify(cleaned, null, 2) + '\n', 'utf8');
+            const serialized = JSON.stringify(cleaned, null, 2) + '\n';
+            lastSelfWrite.set(path.resolve(targetPath), { text: serialized, ts: Date.now() });
+            fs.writeFileSync(targetPath, serialized, 'utf8');
 
             server.ws.send({
               type: 'custom',

@@ -6,8 +6,14 @@
 const IGNORED_CLASS_RE =
   /^(rle-|active$|hover$|focus$|focused$|open$|closed$|locked$|unlocked$|selected$|disabled$|dragging$|pressed$|visible$|hidden$|show$|hide$|is-|has-)/i;
 
+const UTILITY_CLASS_RE =
+  /^(size-|variant-|btn-|col-|row-|flex$|grid$|gap-|p-|px-|py-|m-|mx-|my-|w-|h-|text-|bg-|border-|rounded|shadow)/i;
+
 const SCREEN_CLASS_RE =
-  /(screen|page|view|home|menu|modal|dialog|overlay|cover|hub|panel|stage|scene)/i;
+  /(screen|page|view|home|menu|modal|dialog|cover|hub|chapter|minigame|scene)/i;
+
+const SLOT_CLASS_RE =
+  /(^|-)(stage|slot|top|bottom|left|right|hud|bar|wrap|wrapper|inner|outer|content|container|viewport|frame)$/i;
 
 function cssEscape(value) {
   if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
@@ -54,11 +60,15 @@ function isRootContainer(el) {
 }
 
 /**
- * Find the nearest screen-level ancestor container to scope selectors
- * so shared class names (e.g. `.hub-banner-wrap`) never collide across screens.
+ * Find the outermost screen-level ancestor container to scope selectors
+ * so shared class names / HUD slots never collide across screens.
+ * If no ancestor carries a screen class (e.g. shared HUD slots mounted as
+ * siblings of the active screen inside a stage container), falls back to
+ * scoping the nearest stage ancestor via CSS `:has(<sibling-screen>)`.
  */
 function findScreenScope(el) {
   let cur = el.parentElement;
+  let best = null;
   while (cur && !isRootContainer(cur)) {
     if (cur.dataset?.layoutScope) {
       const sel = `[data-layout-scope="${cssEscape(cur.dataset.layoutScope)}"]`;
@@ -66,13 +76,68 @@ function findScreenScope(el) {
     }
     const classes = getStableClasses(cur);
     for (const cls of classes) {
-      if (SCREEN_CLASS_RE.test(cls)) {
+      if (SCREEN_CLASS_RE.test(cls) && !SLOT_CLASS_RE.test(cls)) {
         const sel = `.${cssEscape(cls)}`;
-        if (isUniqueSelector(sel)) return { el: cur, selector: sel };
+        if (isUniqueSelector(sel)) {
+          best = { el: cur, selector: sel };
+          break;
+        }
       }
     }
     cur = cur.parentElement;
   }
+  if (best) return best;
+
+  // Fallback for shared HUD slots mounted alongside a sibling screen view:
+  // scope the ancestor container with `:has(.active-screen)`
+  const findScreenClassOn = (node) => {
+    if (!node || node.nodeType !== 1 || isEditorNode(node)) return null;
+    if (node.dataset?.layoutScope) {
+      const sel = `[data-layout-scope="${cssEscape(node.dataset.layoutScope)}"]`;
+      if (isUniqueSelector(sel)) return sel;
+    }
+    for (const cls of getStableClasses(node)) {
+      if (SCREEN_CLASS_RE.test(cls) && !SLOT_CLASS_RE.test(cls)) {
+        const sel = `.${cssEscape(cls)}`;
+        if (isUniqueSelector(sel)) return sel;
+      }
+    }
+    return null;
+  };
+
+  let childBranch = el;
+  cur = el.parentElement;
+  while (cur && !isRootContainer(cur)) {
+    const curClasses = getStableClasses(cur);
+    const curPart =
+      cur.id && cur.id !== 'root' && cur.id !== 'app'
+        ? `#${cssEscape(cur.id)}`
+        : curClasses.length > 0
+          ? `.${cssEscape(curClasses[curClasses.length - 1])}`
+          : null;
+
+    if (curPart && isUniqueSelector(curPart)) {
+      for (const sibling of cur.children) {
+        if (sibling === childBranch || isEditorNode(sibling)) continue;
+        let siblingScreenSel = findScreenClassOn(sibling);
+        if (!siblingScreenSel) {
+          for (const grandChild of sibling.children) {
+            siblingScreenSel = findScreenClassOn(grandChild);
+            if (siblingScreenSel) break;
+          }
+        }
+        if (siblingScreenSel) {
+          const scopeSel = `${curPart}:has(${siblingScreenSel})`;
+          if (isUniqueSelector(scopeSel)) {
+            return { el: cur, selector: scopeSel };
+          }
+        }
+      }
+    }
+    childBranch = cur;
+    cur = cur.parentElement;
+  }
+
   return null;
 }
 
@@ -86,11 +151,18 @@ function buildLocalPart(el) {
 
   const tag = el.tagName.toLowerCase();
   const classes = getStableClasses(el);
+  const semanticClasses = classes.filter((c) => !UTILITY_CLASS_RE.test(c));
+  const preferredClasses = semanticClasses.length > 0 ? semanticClasses : classes;
 
-  // Prefer the most specific class (often the last semantic class like `hub-story` or `ch-card-1`)
-  for (let i = classes.length - 1; i >= 0; i--) {
-    const sel = `.${cssEscape(classes[i])}`;
+  // Prefer the most specific semantic class first
+  for (let i = preferredClasses.length - 1; i >= 0; i--) {
+    const sel = `.${cssEscape(preferredClasses[i])}`;
     if (isUniqueSelector(sel)) return sel;
+  }
+
+  if (preferredClasses.length >= 2) {
+    const combined = preferredClasses.slice(0, 2).map((c) => `.${cssEscape(c)}`).join('');
+    if (isUniqueSelector(combined)) return combined;
   }
 
   if (classes.length >= 2) {
@@ -98,14 +170,17 @@ function buildLocalPart(el) {
     if (isUniqueSelector(combined)) return combined;
   }
 
-  // Fallback with nth-of-type among siblings
-  const base = classes.length > 0 ? `.${cssEscape(classes[classes.length - 1])}` : tag;
+  // Fallback with nth-of-type among siblings, preserving semantic class when available
+  const base =
+    preferredClasses.length > 0
+      ? `.${cssEscape(preferredClasses[preferredClasses.length - 1])}`
+      : tag;
   const parent = el.parentElement;
   if (!parent) return base;
   const sameTag = Array.from(parent.children).filter((c) => c.tagName === el.tagName);
   if (sameTag.length > 1) {
     const idx = sameTag.indexOf(el) + 1;
-    return `${tag}:nth-of-type(${idx})`;
+    return base === tag ? `${tag}:nth-of-type(${idx})` : `${tag}${base}:nth-of-type(${idx})`;
   }
   return base;
 }
@@ -137,20 +212,29 @@ export function generateSelector(el) {
     if (isUniqueSelector(scoped)) return scoped;
   }
 
-  // 4. Try unscoped local if unique
-  if (isUniqueSelector(local)) return local;
-
-  // 5. Walk up parent chain until unique
+  // 4. Walk up parent chain within scope (or globally) until unique
   const parts = [local];
   let cur = el.parentElement;
   while (cur && !isRootContainer(cur) && parts.length < 6) {
+    if (scope && scope.el === cur) {
+      parts.unshift(scope.selector);
+      const candidate = parts.join(' > ');
+      if (isUniqueSelector(candidate)) return candidate;
+      break;
+    }
     const parentPart = buildLocalPart(cur);
     parts.unshift(parentPart);
-    const candidate = parts.join(' > ');
-    if (isUniqueSelector(candidate)) return candidate;
-    if (scope && scope.el === cur) break;
+    const chain = parts.join(' > ');
+    if (scope && scope.el !== el) {
+      const scopedChain = `${scope.selector} ${chain}`;
+      if (isUniqueSelector(scopedChain)) return scopedChain;
+    }
+    if (isUniqueSelector(chain)) return chain;
     cur = cur.parentElement;
   }
+
+  // 5. Try unscoped local if unique
+  if (isUniqueSelector(local)) return local;
 
   // 6. Final fallback: full nth-child path from nearest root
   const fullParts = [];
@@ -189,14 +273,19 @@ export function resolveEditableElement(rawEl) {
 
   // If inside a button or link (e.g. clicking an icon or label inside a card button),
   // prefer the button/link itself unless an inner element explicitly has data-layout-id.
+  const interactive = el.closest('button, a');
+  const validInteractive =
+    interactive && !isEditorNode(interactive) && !isRootContainer(interactive) ? interactive : null;
+
   const explicit = el.closest('[data-layout-id]');
   if (explicit && !isEditorNode(explicit) && !isRootContainer(explicit)) {
-    return explicit;
+    if (!validInteractive || validInteractive.contains(explicit)) {
+      return explicit;
+    }
   }
 
-  const interactive = el.closest('button, a');
-  if (interactive && !isEditorNode(interactive) && !isRootContainer(interactive)) {
-    return interactive;
+  if (validInteractive) {
+    return validInteractive;
   }
 
   // Step out of decorative aria-hidden="true" children (e.g. banner bg img / svg)

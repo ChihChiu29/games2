@@ -1,23 +1,28 @@
 // Made in Cato Microgame #2 — CRACK IT!
-// Style #1 Tactile Papercraft Safe Dial:
-// Fatty (back view) grips the safe dial. Twist to crack 1–3 locks (alternating CW/CCW at higher levels),
-// then watch the safe door swing open to reveal a random papercraft snack (Pizza, Burger, or Cake)!
+// Style #1 Tactile Papercraft Bank Safe:
+// Fatty (back view) stands on the heist room floor gripping the combination dial.
+// Twist to crack 1–3 locks (alternating CW/CCW at higher levels), then watch the
+// armored safe door swing open on its brass hinges to reveal a hidden papercraft snack!
 
-import {
-  PAPER_PALETTE,
-  applyPaperGrain,
-  createPaperTexture,
-  drawBrassBradCtx,
-  drawPaperCutout,
-  drawRadialProgressArc,
-} from '../../../core/paper_kit.js';
+import { PAPER_PALETTE, drawRadialProgressArc } from '../../../core/paper_kit.js';
 import { createHoldZone } from '../../../core/microgame_helpers.js';
 import fattyBackUrl from '../../../assets/sprites/fatty_back.png';
 import treatPizzaUrl from '../../../assets/sprites/treat_pizza.png';
 import treatBurgerUrl from '../../../assets/sprites/treat_burger.png';
 import treatCakeUrl from '../../../assets/sprites/treat_cake.png';
+import safeBodyUrl from '../../../assets/sprites/ci_safe_body.png';
+import safeDoorUrl from '../../../assets/sprites/ci_safe_door.png';
+import safeDialUrl from '../../../assets/sprites/ci_safe_dial.png';
+import targetNotchUrl from '../../../assets/sprites/ci_target_notch.png';
+import vaultFloorUrl from '../../../assets/sprites/ci_vault_floor.png';
 
 const FATTY_BACK_KEY = 'ci_fatty_back';
+const SAFE_BODY_KEY = 'ci_safe_body';
+const SAFE_DOOR_KEY = 'ci_safe_door';
+const SAFE_DIAL_KEY = 'ci_safe_dial';
+const TARGET_NOTCH_KEY = 'ci_target_notch';
+const VAULT_FLOOR_KEY = 'ci_vault_floor';
+
 const TREAT_KEYS = [
   { key: 'ci_treat_pizza', url: treatPizzaUrl },
   { key: 'ci_treat_burger', url: treatBurgerUrl },
@@ -31,7 +36,7 @@ export default {
   control: 'twist',
   durationSec: 4.6,
   winOnTimeout: false,
-  showHills: true,
+  showHills: false,
   usesMatter: false,
   iconShapes: [
     { tag: 'rect', x: 8, y: 8, width: 48, height: 48, rx: 10, fill: '#55a59f' },
@@ -41,8 +46,18 @@ export default {
   ],
 
   preload(scene) {
-    if (!scene.textures.exists(FATTY_BACK_KEY)) {
-      scene.load.image(FATTY_BACK_KEY, fattyBackUrl);
+    const sprites = [
+      [FATTY_BACK_KEY, fattyBackUrl],
+      [SAFE_BODY_KEY, safeBodyUrl],
+      [SAFE_DOOR_KEY, safeDoorUrl],
+      [SAFE_DIAL_KEY, safeDialUrl],
+      [TARGET_NOTCH_KEY, targetNotchUrl],
+      [VAULT_FLOOR_KEY, vaultFloorUrl],
+    ];
+    for (const [key, url] of sprites) {
+      if (!scene.textures.exists(key)) {
+        scene.load.image(key, url);
+      }
     }
     for (const t of TREAT_KEYS) {
       if (!scene.textures.exists(t.key)) {
@@ -78,11 +93,18 @@ export default {
   },
 
   createLogic(scene, sdk) {
-    const { width, height } = scene.scale;
-    const cx = width / 2 + 12;
-    const cy = height * 0.44;
-    const safeSize = 256;
-    const dialR = 84;
+    const { width } = scene.scale;
+    const safeX = width / 2 + 16;
+    const safeY = 314;
+    const bodyW = 278;
+    const bodyH = 286;
+    // Cavity & door center (accounts for left barrel hinges & bottom stubby feet on ci_safe_body)
+    const cx = safeX + 7;
+    const cy = safeY - 8;
+    const dialOffsetX = -5; // Centered inside the door panel to the left of the right-side brass handle
+    const dialX = cx + dialOffsetX;
+    const dialY = cy;
+    const targetOrbitR = 78;
     const diff = this.getDifficulty(sdk.level || 1);
 
     // Generate sequential alternating CW/CCW lock targets
@@ -97,96 +119,91 @@ export default {
     }
     let currentLockIdx = 0;
 
-    // 1. Safe Interior Cavity (revealed when the hinged door swings open on win!)
-    createPaperTexture(scene, 'ci_safe_cavity', safeSize, safeSize, (ctx, w, h) => {
-      const pad = 14;
-      const s = w - pad * 2;
-      drawPaperCutout(ctx, PAPER_PALETTE.tealDarkCss, () => {
-        ctx.roundRect(pad, pad, s, s, 18);
-      }, { elevation: 'high' });
+    // 1. Cozy Indoor Heist Floor & Woven Rug (grounds both the heavy safe and Fatty!)
+    scene.add
+      .image(width / 2, 526, VAULT_FLOOR_KEY)
+      .setDisplaySize(width, 228)
+      .setDepth(4);
 
-      // Deep cozy dark-teal inner vault
-      ctx.fillStyle = '#2b5856';
-      ctx.beginPath();
-      ctx.roundRect(pad + 16, pad + 16, s - 32, s - 32, 12);
-      ctx.fill();
+    // Soft cast contact shadow under the safe's stubby feet
+    scene.add
+      .ellipse(safeX + 3, safeY + 142, 236, 26, 0x2e1f14, 0.28)
+      .setDepth(8);
 
-      // Warm golden radial snack spotlight inside the vault
-      const glow = ctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, s * 0.44);
-      glow.addColorStop(0, 'rgba(255, 236, 168, 0.58)');
-      glow.addColorStop(1, 'rgba(255, 236, 168, 0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(w / 2, h / 2, s * 0.44, 0, Math.PI * 2);
-      ctx.fill();
+    // 2. Heavy Vintage Papercraft Bank Safe Cabinet (outer shell, rivets, left hinges, feet, open cavity)
+    scene.add
+      .image(safeX, safeY, SAFE_BODY_KEY)
+      .setDisplaySize(bodyW, bodyH)
+      .setDepth(10);
 
-      applyPaperGrain(ctx, w, h, 51);
-    });
-    scene.add.image(cx, cy, 'ci_safe_cavity').setDisplaySize(safeSize, safeSize).setDepth(10);
+    // Warm golden vault spotlight & radiating treasure rays inside the recessed cavity
+    const vaultGlow = scene.add
+      .circle(cx, cy + 4, 82, 0xffeaa0, 0)
+      .setDepth(12);
+    const vaultRays = scene.add.graphics({ x: cx, y: cy + 6 }).setAlpha(0).setDepth(12);
+    vaultRays.fillStyle(0xfff3c2, 0.34);
+    for (let i = 0; i < 10; i++) {
+      const a0 = (i * Math.PI * 2) / 10;
+      const a1 = a0 + 0.17;
+      vaultRays.beginPath();
+      vaultRays.moveTo(0, 0);
+      vaultRays.lineTo(Math.cos(a0) * 92, Math.sin(a0) * 92);
+      vaultRays.lineTo(Math.cos(a1) * 92, Math.sin(a1) * 92);
+      vaultRays.closePath();
+      vaultRays.fillPath();
+    }
 
-    // Random hidden papercraft snack inside the safe (Pizza, Burger, or Cake)
+    // Soft shadow under the snack on the inner vault floor
+    const treatShadow = scene.add
+      .ellipse(cx, cy + 46, 108, 18, 0x162b2c, 0.45)
+      .setVisible(false)
+      .setDepth(13);
+
+    // Random hidden papercraft snack sitting inside the vault (Pizza, Burger, or Cake)
     const chosenTreat = TREAT_KEYS[Math.floor(Math.random() * TREAT_KEYS.length)];
     const treatSprite = scene.add
-      .image(cx, cy + 4, chosenTreat.key)
+      .image(cx, cy + 20, chosenTreat.key)
       .setVisible(false)
       .setDepth(14);
-    const treatBaseScale = 144 / Math.max(treatSprite.width, treatSprite.height);
+    const treatBaseScale = 132 / Math.max(treatSprite.width, treatSprite.height);
     treatSprite.setScale(treatBaseScale * 0.28);
 
-    // 2. Hinged Safe Door Container (pivots from left edge so it swings open cleanly!)
-    const doorHalf = (safeSize - 28) / 2;
-    const doorPivotX = cx - doorHalf;
+    // 3. Hinged Armored Safe Door Container (pivots from the left brass hinge line!)
+    const doorW = 216;
+    const doorH = 210;
+    const doorPivotX = cx - 104;
+    const doorCenterLocalX = cx - doorPivotX;
+    const dialLocalX = dialX - doorPivotX;
     const doorContainer = scene.add.container(doorPivotX, cy).setDepth(20);
 
-    createPaperTexture(scene, 'ci_safe_door_v2', safeSize, safeSize, (ctx, w, h) => {
-      const pad = 14;
-      const s = w - pad * 2;
-      drawPaperCutout(ctx, PAPER_PALETTE.tealCss, () => {
-        ctx.roundRect(pad, pad, s, s, 18);
-      }, { elevation: 'high' });
-
-      ctx.fillStyle = PAPER_PALETTE.tealDarkCss;
-      ctx.beginPath();
-      ctx.roundRect(pad + 16, pad + 16, s - 32, s - 32, 12);
-      ctx.fill();
-
-      applyPaperGrain(ctx, w, h, 53);
-
-      for (const [bx, by] of [
-        [pad + 24, pad + 24],
-        [w - pad - 24, pad + 24],
-        [pad + 24, h - pad - 24],
-        [w - pad - 24, h - pad - 24],
-      ]) {
-        drawBrassBradCtx(ctx, bx, by, 6.5);
-      }
-    });
-    const doorImg = scene.add.image(doorHalf, 0, 'ci_safe_door_v2').setDisplaySize(safeSize, safeSize);
+    const doorImg = scene.add
+      .image(doorCenterLocalX + 2, 0, SAFE_DOOR_KEY)
+      .setDisplaySize(doorW, doorH);
     doorContainer.add(doorImg);
 
-    // 3. Coral cut-paper target notch mounted on the safe rim (repositions for each lock!)
-    createPaperTexture(scene, 'ci_target', 42, 42, (ctx, w, h) => {
-      drawPaperCutout(ctx, PAPER_PALETTE.coralCss, () => {
-        ctx.arc(w / 2, h / 2, 14, 0, Math.PI * 2);
-      });
-      ctx.fillStyle = PAPER_PALETTE.creamLightCss;
-      ctx.beginPath();
-      ctx.arc(w / 2, h / 2, 5, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    const targetImg = scene.add.image(doorHalf, 0, 'ci_target').setDisplaySize(42, 42);
+    // 4. Classic Brushed-Brass & Cream Combination Dial (centered on true geometric circle center)
+    const dial = scene.add
+      .image(dialLocalX, 0, SAFE_DIAL_KEY)
+      .setDisplaySize(148, 148);
+    doorContainer.add(dial);
+
+    // 5. Coral & Brass Target Marker Badge mounted on the dial rim (points inward toward dial!)
+    const targetImg = scene.add
+      .image(dialLocalX, 0, TARGET_NOTCH_KEY)
+      .setDisplaySize(24, 32);
     doorContainer.add(targetImg);
 
     const placeTargetNotch = (deg) => {
       const rad = ((deg - 90) * Math.PI) / 180;
       targetImg.setPosition(
-        doorHalf + Math.cos(rad) * (dialR + 14),
-        Math.sin(rad) * (dialR + 14)
+        dialLocalX + Math.cos(rad) * targetOrbitR,
+        Math.sin(rad) * targetOrbitR
       );
+      targetImg.setRotation((deg * Math.PI) / 180);
       scene.tweens.add({
         targets: targetImg,
-        scaleX: 1.24,
-        scaleY: 1.24,
+        scaleX: targetImg.scaleX * 1.26,
+        scaleY: targetImg.scaleY * 1.26,
         duration: 140,
         yoyo: true,
         ease: 'Back.easeOut',
@@ -194,63 +211,18 @@ export default {
     };
     placeTargetNotch(targets[0]);
 
-    // 4. Multi-layered matte cream paper safe dial
-    const dialTex = (dialR + 18) * 2;
-    createPaperTexture(scene, 'ci_dial_v2', dialTex, dialTex, (ctx, w, h) => {
-      const m = w / 2;
-      drawPaperCutout(ctx, PAPER_PALETTE.creamLightCss, () => {
-        ctx.arc(m, m, dialR, 0, Math.PI * 2);
-      }, { elevation: 'high' });
-
-      drawPaperCutout(ctx, PAPER_PALETTE.creamDarkCss, () => {
-        ctx.arc(m, m, dialR - 19, 0, Math.PI * 2);
-      }, { elevation: 'low' });
-
-      for (let i = 0; i < 24; i++) {
-        const a = (i * 15 * Math.PI) / 180;
-        const major = i % 3 === 0;
-        const r1 = dialR - (major ? 16 : 10);
-        const r2 = dialR - 4;
-        ctx.strokeStyle = major ? 'rgba(92, 66, 40, 0.55)' : 'rgba(92, 66, 40, 0.25)';
-        ctx.lineWidth = major ? 2.4 : 1.3;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(m + Math.cos(a) * r1, m + Math.sin(a) * r1);
-        ctx.lineTo(m + Math.cos(a) * r2, m + Math.sin(a) * r2);
-        ctx.stroke();
-      }
-
-      drawPaperCutout(ctx, PAPER_PALETTE.mustardCss, () => {
-        ctx.moveTo(m, m - dialR + 4);
-        ctx.lineTo(m - 13, m - dialR + 28);
-        ctx.lineTo(m + 13, m - dialR + 28);
-        ctx.closePath();
-      }, { elevation: 'low' });
-
-      applyPaperGrain(ctx, w, h, 59);
-    });
-    const dial = scene.add.image(doorHalf, 0, 'ci_dial_v2').setDisplaySize(dialTex, dialTex);
-    doorContainer.add(dial);
-
-    // Center 3D metallic brass brad hub
-    createPaperTexture(scene, 'ci_center_brad', 44, 44, (ctx, w, h) => {
-      drawBrassBradCtx(ctx, w / 2, h / 2, 14);
-    });
-    const centerBrad = scene.add.image(doorHalf, 0, 'ci_center_brad').setDisplaySize(44, 44);
-    doorContainer.add(centerBrad);
-
-    // Progress glow ring around center brad
+    // Progress glow ring hugging the outer edge of the brass center hub
     const ringGfx = scene.add.graphics().setDepth(32);
 
-    // 5. Tumbler Lock Pips above the safe (shows 1, 2, or 3 locks to crack!)
+    // 6. Tumbler Lock Pips above the safe (shows 1, 2, or 3 locks to crack!)
     const pipPills = [];
     if (diff.lockCount > 1) {
       const pipSpacing = 28;
       const startX = cx - ((diff.lockCount - 1) * pipSpacing) / 2;
-      const pipY = cy - safeSize / 2 - 12;
+      const pipY = safeY - bodyH / 2 - 16;
       for (let i = 0; i < diff.lockCount; i++) {
         const bg = scene.add
-          .circle(startX + i * pipSpacing, pipY, 9, PAPER_PALETTE.creamDark)
+          .circle(startX + i * pipSpacing, pipY, 9.5, PAPER_PALETTE.creamDark)
           .setDepth(36);
         const fill = scene.add
           .circle(startX + i * pipSpacing, pipY, 6.5, PAPER_PALETTE.mustard)
@@ -260,9 +232,9 @@ export default {
       }
     }
 
-    // 6. Fatty Back-View (背影) standing in front-left with raised right paw gripping the safe dial!
-    const fattyBaseX = cx - 78;
-    const fattyBaseY = cy + 148;
+    // 7. Fatty Back-View standing on the heist floor, raised right paw gripping the safe dial!
+    const fattyBaseX = safeX - 92;
+    const fattyBaseY = 468;
     const fattyShadow = scene.add
       .image(fattyBaseX + 4, fattyBaseY + 6, FATTY_BACK_KEY)
       .setDisplaySize(148, 196)
@@ -298,7 +270,7 @@ export default {
         fattyShadow.setRotation(swayRad);
 
         const state = holdZone.step(dialDeg, dt);
-        drawRadialProgressArc(ringGfx, cx, cy, 28, state.progress);
+        drawRadialProgressArc(ringGfx, dialX, dialY, 31, state.progress);
 
         if (state.completed) {
           sdk.sfx.play('unlock');
@@ -320,7 +292,7 @@ export default {
           if (currentLockIdx < targets.length) {
             // Advance to next lock in sequence!
             sdk.juice.pop(dial, { scaleMult: 1.07, duration: 120 });
-            sdk.juice.confetti(cx, cy - safeSize / 2 - 12, { count: 6 });
+            sdk.juice.confetti(cx, safeY - bodyH / 2 - 14, { count: 6 });
             placeTargetNotch(targets[currentLockIdx]);
             holdZone = createHoldZone({
               targetDeg: targets[currentLockIdx],
@@ -342,63 +314,96 @@ export default {
         ringGfx.clear();
         if (!won) return;
 
-        // Hide tumbler pips so the celebratory OPEN! banner sits cleanly above the safe
+        // Hide tumbler pips for a clean celebratory reveal
         for (const p of pipPills) {
           p.bg.setVisible(false);
           p.fill.setVisible(false);
         }
 
-        // 1. Swing the hinged papercraft safe door wide open!
+        // 1. Swing the heavy armored safe door wide open on its left brass hinges
         scene.tweens.add({
           targets: doorContainer,
           scaleX: 0.06,
-          duration: 280,
+          duration: 260,
           ease: 'Cubic.easeInOut',
         });
 
-        // 2. Reveal the random papercraft snack (Pizza, Burger, or Cake) cleanly inside the safe cavity!
+        // 2. Golden treasure glow + rotating papercraft light rays bursting from the vault
+        scene.tweens.add({
+          targets: vaultGlow,
+          alpha: 0.34,
+          scaleX: 1.12,
+          scaleY: 1.12,
+          duration: 300,
+          delay: 90,
+          ease: 'Quad.easeOut',
+        });
+        scene.tweens.add({
+          targets: vaultRays,
+          alpha: 0.9,
+          rotation: 0.55,
+          duration: 820,
+          delay: 100,
+          ease: 'Quad.easeOut',
+        });
+
+        // 3. Pop the hidden papercraft snack onto the vault shelf with a lively celebratory bob
+        treatShadow.setVisible(true);
         treatSprite.setVisible(true);
         scene.tweens.add({
           targets: treatSprite,
-          scaleX: treatBaseScale * 1.04,
-          scaleY: treatBaseScale * 1.04,
-          y: cy - 2,
-          duration: 420,
-          delay: 140,
-          ease: 'Back.easeOut',
-        });
-
-        // 3. Fatty victory hop + joyful sparkle + paper confetti!
-        scene.tweens.add({
-          targets: [fattySprite, fattyShadow],
-          y: '-=18',
-          duration: 200,
-          yoyo: true,
-          ease: 'Back.easeOut',
-        });
-
-        const openTag = scene.add
-          .text(cx, cy - safeSize / 2 - 20, 'OPEN!', {
-            fontFamily: '"Trebuchet MS", "Arial Black", sans-serif',
-            fontSize: '26px',
-            fontStyle: 'bold',
-            color: PAPER_PALETTE.mustardCss,
-          })
-          .setOrigin(0.5)
-          .setScale(0.2)
-          .setShadow(0, 3, 'rgba(58, 42, 29, 0.42)', 5, false, true)
-          .setDepth(50);
-        scene.tweens.add({
-          targets: openTag,
-          scaleX: 1.12,
-          scaleY: 1.12,
-          y: openTag.y - 10,
-          duration: 360,
+          scaleX: treatBaseScale * 1.12,
+          scaleY: treatBaseScale * 1.12,
+          y: cy + 12,
+          duration: 380,
           delay: 120,
           ease: 'Back.easeOut',
+          onComplete: () => {
+            scene.tweens.add({
+              targets: treatSprite,
+              y: cy + 6,
+              duration: 220,
+              yoyo: true,
+              repeat: 1,
+              ease: 'Sine.easeInOut',
+            });
+          },
         });
 
-        sdk.juice.confetti(cx, cy, { count: 18 });
+        // 4. Sparkling cut-paper gold stars popping out of the open vault mouth
+        for (let i = 0; i < 6; i++) {
+          const angle = -Math.PI * 0.85 + (i / 5) * Math.PI * 0.7;
+          const dist = 76 + (i % 2) * 26;
+          const star = scene.add
+            .star(cx, cy, 4, 4, 10, i % 2 === 0 ? 0xf6d56b : 0xfff5d6)
+            .setScale(0.2)
+            .setDepth(48);
+          scene.tweens.add({
+            targets: star,
+            x: cx + Math.cos(angle) * dist,
+            y: cy + Math.sin(angle) * dist - 14,
+            scaleX: 1.1,
+            scaleY: 1.1,
+            angle: 90,
+            alpha: 0,
+            duration: 580,
+            delay: 110 + i * 35,
+            ease: 'Cubic.easeOut',
+            onComplete: () => star.destroy(),
+          });
+        }
+
+        // 5. Fatty excited double-hop + joyful wiggle + paper confetti (zero floating text!)
+        scene.tweens.add({
+          targets: [fattySprite, fattyShadow],
+          y: '-=20',
+          duration: 165,
+          yoyo: true,
+          repeat: 1,
+          ease: 'Back.easeOut',
+        });
+
+        sdk.juice.confetti(cx, cy - 6, { count: 22 });
       },
     };
   },

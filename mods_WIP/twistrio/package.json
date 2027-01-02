@@ -1,6 +1,6 @@
 {
   "name": "twistrio",
-  "version": "0.3.8",
+  "version": "0.3.15",
   "private": true,
   "type": "module",
   "scripts": {

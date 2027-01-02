@@ -4,6 +4,7 @@
 import { PAPER_PALETTE } from '../../../core/paper_kit.js';
 import pourTeapotUrl from '../../../assets/pour_teapot.png';
 import pourTeacupUrl from '../../../assets/pour_teacup.png';
+import picnicTableUrl from '../../../assets/sprites/swat_picnic_table.png';
 
 const W = 390;
 const H = 694;
@@ -11,6 +12,7 @@ const CX = W / 2;
 
 const TEAPOT_KEY = 'pour_teapot_sprite';
 const TEACUP_KEY = 'pour_teacup_sprite';
+const TABLE_KEY = 'pour_table_sprite';
 
 // Exact normalized interior bowl contour of pour_teacup.png (440x334) relative to sprite center
 const BOWL_POLY_NORM = [
@@ -50,6 +52,9 @@ export default {
     if (!scene.textures.exists(TEACUP_KEY)) {
       scene.load.image(TEACUP_KEY, pourTeacupUrl);
     }
+    if (!scene.textures.exists(TABLE_KEY)) {
+      scene.load.image(TABLE_KEY, picnicTableUrl);
+    }
   },
 
   createLogic(scene, sdk) {
@@ -63,21 +68,34 @@ export default {
     let fill = 0.08 + Math.random() * 0.14;
     let pourTickAcc = 0;
 
-    // 1. Cozy handmade Style #1 papercraft teapot (440x334 -> 218x165, spout pointing left-up)
-    const kettleW = 218;
-    const kettleH = 165;
-    const kettleX = CX + 72;
-    const kettleY = 262;
+    // 0. Cozy wooden tabletop & gingham table runner grounding the teacup
+    const tableW = 404;
+    const tableH = 116;
+    scene.add
+      .image(CX, 574, TABLE_KEY)
+      .setDisplaySize(tableW, tableH)
+      .setDepth(6);
+
+    // 1. Cozy handmade Style #1 papercraft teapot (larger than teacup for natural scale)
+    const kettleW = 244;
+    const kettleH = 185;
+    const kettleX = CX + 54;
+    const kettleY = 266;
     const kettle = scene.add
       .image(kettleX, kettleY, TEAPOT_KEY)
       .setDisplaySize(kettleW, kettleH)
       .setDepth(24);
 
-    // 2. Cozy hollow clear-glass Style #1 papercraft teacup + polka-dot saucer (440x334 -> 286x217)
-    const cupSpriteW = 286;
-    const cupSpriteH = 217;
-    const cupSpriteX = CX - 34;
-    const cupSpriteY = 486;
+    // 2. Cozy hollow clear-glass Style #1 papercraft teacup + saucer grounded on the table
+    const cupSpriteW = 220;
+    const cupSpriteH = 167;
+    const cupSpriteX = CX - 30;
+    const cupSpriteY = 488;
+
+    // Subtle soft contact shadow under the saucer on the tablecloth
+    const shadowGfx = scene.add.graphics().setDepth(8);
+    shadowGfx.fillStyle(PAPER_PALETTE.ink, 0.14);
+    shadowGfx.fillEllipse(cupSpriteX, cupSpriteY + cupSpriteH * 0.41, cupSpriteW * 0.72, 16);
 
     // Exact curved bowl interior geometry in world coordinates
     const bowlPoints = BOWL_POLY_NORM.map(([nx, ny]) => ({
@@ -93,9 +111,9 @@ export default {
     const cupX = (bowlLeftX + bowlRightX) / 2;
     const cupTopY = bowlTopY;
 
-    // Subtle translucent glass backing behind the hollow bowl
+    // Subtle warm frosted-glass backing behind the hollow bowl
     const glassBack = scene.add.graphics().setDepth(10);
-    glassBack.fillStyle(PAPER_PALETTE.creamLight, 0.34);
+    glassBack.fillStyle(0xf8f3e8, 0.65);
     glassBack.fillPoints(bowlPoints, true);
 
     // Geometry mask matching the exact curved hollow bowl interior
@@ -108,58 +126,105 @@ export default {
     const liquidGfx = scene.add.graphics().setDepth(12);
     liquidGfx.setMask(bowlMask);
 
-    // Tea stream layer (pours from spout tip cleanly down behind the teacup's front rim)
-    const streamGfx = scene.add.graphics().setDepth(14);
+    // Curved tea stream & surface splash layer
+    const streamGfx = scene.add.graphics().setDepth(18);
 
-    // Hollow papercraft teacup frame + saucer on top so cream paper walls frame the tea seamlessly
+    // Hollow papercraft teacup frame + saucer on top of liquid
     scene.add
       .image(cupSpriteX, cupSpriteY, TEACUP_KEY)
       .setDisplaySize(cupSpriteW, cupSpriteH)
       .setDepth(16);
 
+    let ripplePhase = 0;
+
     const drawCup = (pouring, tiltNorm) => {
       liquidGfx.clear();
       streamGfx.clear();
 
-      // ONLY the green target band inside the glass bowl — no extra cap line or side ticks
+      // Target zone: soft translucent sage/teal wash + crisp stitched dashed level lines
       const bandTopY = bowlBottomY - targetMax * bowlH;
-      const bandH = (targetMax - targetMin) * bowlH;
+      const bandBotY = bowlBottomY - targetMin * bowlH;
+      const bandH = bandBotY - bandTopY;
       const inBand = fill >= targetMin && fill <= targetMax;
-      liquidGfx.fillStyle(inBand ? PAPER_PALETTE.sage : PAPER_PALETTE.teal, inBand ? 0.46 : 0.28);
+      liquidGfx.fillStyle(inBand ? PAPER_PALETTE.sage : PAPER_PALETTE.teal, inBand ? 0.34 : 0.20);
       liquidGfx.fillRect(bowlLeftX, bandTopY, bowlW, bandH);
 
       // Amber tea fill rising seamlessly inside the curved glass bowl
       const teaH = Math.max(0, Math.min(1.05, fill)) * bowlH;
       const teaTopY = bowlBottomY - teaH;
-      liquidGfx.fillStyle(0xc8742b, 0.94);
+      liquidGfx.fillStyle(0xc6702a, 0.95);
       liquidGfx.fillRect(bowlLeftX, teaTopY, bowlW, teaH + 4);
 
       // Warm foam highlight on tea surface
-      if (teaH > 5) {
-        liquidGfx.fillStyle(0xe8a85a, 0.80);
+      if (teaH > 4) {
+        liquidGfx.fillStyle(0xeaae62, 0.86);
         liquidGfx.fillRect(bowlLeftX, teaTopY, bowlW, 4);
       }
 
-      // Variable-thickness tea stream emerging from the exact rotated spout tip
+      // Stitched dashed target-zone borders (always crisp above tea & glass)
+      const dashColor = inBand ? 0x3e8454 : PAPER_PALETTE.tealDark;
+      liquidGfx.lineStyle(2, dashColor, inBand ? 0.95 : 0.85);
+      for (const yLine of [bandTopY, bandBotY]) {
+        for (let x = bowlLeftX + 4; x < bowlRightX - 4; x += 12) {
+          liquidGfx.lineBetween(x, yLine, Math.min(x + 7, bowlRightX - 4), yLine);
+        }
+      }
+
+      // Subtle vertical glass sheen along the left interior wall
+      liquidGfx.fillStyle(0xfffdf8, 0.36);
+      liquidGfx.fillRect(bowlLeftX + 9, bowlTopY + 6, 7, bowlH - 18);
+
+      // Natural curved pouring arc from the rotated spout tip into the tea surface
       if (pouring) {
         const rad = (kettle.angle * Math.PI) / 180;
         const localSpoutX = -0.465 * kettleW;
         const localSpoutY = -0.205 * kettleH;
         const spoutX = kettleX + localSpoutX * Math.cos(rad) - localSpoutY * Math.sin(rad);
         const spoutY = kettleY + localSpoutX * Math.sin(rad) + localSpoutY * Math.cos(rad);
-        // Thin trickle on gentle tilt (3.5px) -> thick rushing stream on steep tilt (21.5px)
-        const streamW = 3.5 + tiltNorm * 18;
-        const streamH = Math.max(14, teaTopY - spoutY + 10);
-        streamGfx.fillStyle(0xc8742b, 0.94);
-        streamGfx.fillRoundedRect(spoutX - streamW / 2, spoutY, streamW, streamH, streamW / 2);
-        streamGfx.fillStyle(0xe8a85a, 0.55);
-        streamGfx.fillRoundedRect(
-          spoutX - streamW * 0.22,
-          spoutY + 3,
-          Math.max(1.5, streamW * 0.28),
-          Math.max(8, streamH - 6),
-          2
-        );
+        // Thin trickle on gentle tilt (3.5px) -> thick rushing stream on steep tilt (17.5px)
+        const streamW = 3.5 + tiltNorm * 14;
+        const targetLandX = cupX + (spoutX - cupX) * 0.45 - 6 * tiltNorm;
+        const landX = Math.max(bowlLeftX + 24, Math.min(bowlRightX - 24, targetLandX));
+        const landY = Math.max(spoutY + 12, teaTopY + 2);
+        const ctrlX = landX + (spoutX - landX) * 0.25;
+        const ctrlY = spoutY + (landY - spoutY) * 0.26;
+
+        const steps = 14;
+        const pts = [];
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const inv = 1 - t;
+          pts.push({
+            x: inv * inv * spoutX + 2 * inv * t * ctrlX + t * t * landX,
+            y: inv * inv * spoutY + 2 * inv * t * ctrlY + t * t * landY,
+          });
+        }
+
+        // Main amber stream curve
+        streamGfx.lineStyle(streamW, 0xc6702a, 0.95);
+        streamGfx.beginPath();
+        streamGfx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) {
+          streamGfx.lineTo(pts[i].x, pts[i].y);
+        }
+        streamGfx.strokePath();
+
+        // Warm specular highlight along the stream
+        streamGfx.lineStyle(Math.max(1.5, streamW * 0.26), 0xeaae62, 0.58);
+        streamGfx.beginPath();
+        streamGfx.moveTo(pts[0].x - streamW * 0.14, pts[0].y + 2);
+        for (let i = 1; i < pts.length; i++) {
+          streamGfx.lineTo(pts[i].x - streamW * 0.14, pts[i].y);
+        }
+        streamGfx.strokePath();
+
+        // Animated foam ripple & splash droplets where the stream meets the tea
+        const pulse = 0.85 + Math.sin(ripplePhase * 18) * 0.22;
+        streamGfx.fillStyle(0xeaae62, 0.88);
+        streamGfx.fillEllipse(landX, landY, (streamW * 1.9 + 6) * pulse, 6.5);
+        streamGfx.fillStyle(0xf8e2b8, 0.78);
+        streamGfx.fillCircle(landX - (8 + tiltNorm * 8) * pulse, landY - 5 * pulse, 2.2 + tiltNorm);
+        streamGfx.fillCircle(landX + (7 + tiltNorm * 7) * pulse, landY - 4 * pulse, 1.8 + tiltNorm * 0.8);
       }
     };
 
@@ -182,6 +247,7 @@ export default {
         kettle.setAngle(angle < 0 ? -clampedDeg * 0.95 : Math.min(10, angle * 0.25));
 
         if (pouring) {
+          ripplePhase += dt;
           fill += flowNorm * diff.pourSpeed * dt;
           pourTickAcc += dt * (0.6 + tiltNorm * 1.6);
           if (pourTickAcc >= 0.14) {

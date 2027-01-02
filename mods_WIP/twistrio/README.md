@@ -16,6 +16,28 @@ npm test
 Outputs signed, zipaligned Android APK to `release/twistrio_v<VERSION>.apk`.
 
 ## Changelog
+- **v0.3.15** — `Crack It!` Text-Free Treasure-Reveal Win Presentation:
+  - Removed the floating `OPEN!` text in `crack_it.js` in favor of a pure visual payoff: rotating golden treasure rays bursting from the vault, 4-point cut-paper sparkles, a lively bobbing snack reveal, and a double victory hop from Fatty.
+- **v0.3.14** — Style #1 Papercraft Start Menu `PLAY` Medallion:
+  - Replaced the glossy metallic CSS radial-gradient `.play-medallion` button with a bespoke matte layered scalloped papercraft badge (`ui_play_medallion.png`) in `src/App.jsx` and `src/styles/papercraft.css`.
+- **v0.3.13** — Minimal Hub UI Text & `AGENTS.md` Principle:
+  - Removed redundant `CHAPTERS` subtitle under `STORY` and `SOUND` subtitle under `CONFIG` on the Play Mode hub (`src/App.jsx`).
+  - Added **Minimal On-Screen Text** and **Always Deploy to Moto G** rules to `AGENTS.md`.
+- **v0.3.12** — Chapter 2 (*Spooky Sunday Night*) & Chapter 3 (*After the Storm*) 4-Panel Story Manga & `DESIGN_ROADMAP.md`:
+  - Added `DESIGN_ROADMAP.md` codifying the 3-chapter progression, multi-phase Boss Standard, and `Fence Repair!` (`Drag → Twist → Tap`) blueprint.
+  - Generated 8 bespoke Style #1 tactile papercraft story manga panels (`ch2_p1..p4.jpg`, `ch3_p1..p4.jpg`) with full character continuity from Chapter 1 and wired `chapter_2` & `chapter_3` into `src/core/stories.js`.
+- **v0.3.11** — `Crack It!` Full Style #1 Papercraft Bank Safe & Heist Floor Overhaul:
+  - Replaced all procedural Canvas2D box/dial textures with 5 bespoke Style #1 papercraft sprites: riveted vintage bank safe cabinet with stubby feet, left brass barrel hinges & recessed vault cavity (`ci_safe_body.png`), armored safe door with right-edge locking bolts & brass handle (`ci_safe_door.png`), centered brushed-brass & cream combination dial (`ci_safe_dial.png`), inward-pointing coral target badge (`ci_target_notch.png`), and a warm honey-kraft wooden floor + woven rug (`ci_vault_floor.png`).
+  - Removed outdoor green hills (`showHills: false`) and grounded the safe and Fatty cleanly on the indoor heist floor with contact shadows and a warm golden vault glow on open.
+- **v0.3.10** — `Don't Wake Fatty!` Full Style #1 Papercraft Layout Overhaul & `minigame_status.md`:
+  - Replaced code-drawn fulcrum triangle & seesaw planks with bespoke layered Style #1 papercraft sprites (`dw_fulcrum.png`, `dw_plank_wood.png`, `dw_plank_slippery.png`) and grounded the fulcrum pedestal firmly into the green papercraft hills with a soft contact shadow.
+  - Added gently drifting stitched papercraft afternoon clouds (`dw_cloud.png`) to warm up the upper sky diorama.
+  - Added concise `minigame_status.md` tracking polish status across all 11 microgames.
+- **v0.3.9** — `Pour Tea!` Cozy Grounded Layout & Curved Pour Overhaul:
+  - Grounded the teacup on a Style #1 papercraft wooden tabletop + coral gingham table runner (`swat_picnic_table.png`) with a soft saucer contact shadow.
+  - Fixed inverted scale & framing: teapot enlarged (`244×185` at `CX + 54, 266`) and teacup proportioned naturally beneath it (`220×167` at `CX - 30, 488`).
+  - Upgraded the hollow glass bowl with a soft frosted-glass backing, subtle left glass sheen, and crisp stitched dashed target lines instead of a flat cyan bar.
+  - Replaced the rigid vertical pour bar with a curved quadratic pouring arc, specular highlight, and animated tea surface ripple/splash droplets.
 - **v0.3.8** — `Pour Tea!` Pure Water-Level Timeout Win Condition:
   - Added optional `logic.evaluateTimeout()` hook to `MicrogameRunnerScene` (`src/runtime/phaser_host.js`).
   - Removed `holdSec` / `holdTimer` and the `!pouring` angle requirement from `Pour Tea!` (`src/packs/core_toybox/games/pour_tea.js`): winning now depends strictly on whether the tea level is inside the green target band when the timer runs out (while still failing immediately on overflow).

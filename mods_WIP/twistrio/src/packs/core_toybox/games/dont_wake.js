@@ -6,18 +6,21 @@
 import Phaser from 'phaser';
 import {
   PAPER_PALETTE,
-  applyPaperGrain,
-  createPaperTexture,
-  createPaperPlankTexture,
   createBrassPinSprite,
-  drawPaperCutout,
-  withPaperShadow,
 } from '../../../core/paper_kit.js';
 import fattySleepUrl from '../../../assets/sprites/fatty_sleep.png';
 import fattyAwakeUrl from '../../../assets/sprites/fatty_awake.png';
+import dwFulcrumUrl from '../../../assets/sprites/dw_fulcrum.png';
+import dwPlankWoodUrl from '../../../assets/sprites/dw_plank_wood.png';
+import dwPlankSlipperyUrl from '../../../assets/sprites/dw_plank_slippery.png';
+import dwCloudUrl from '../../../assets/sprites/dw_cloud.png';
 
 const FATTY_SLEEP_KEY = 'dw_fatty_sleep';
 const FATTY_AWAKE_KEY = 'dw_fatty_awake';
+const DW_FULCRUM_KEY = 'dw_fulcrum_sprite';
+const DW_PLANK_WOOD_KEY = 'dw_plank_wood_sprite';
+const DW_PLANK_SLIP_KEY = 'dw_plank_slip_sprite';
+const DW_CLOUD_KEY = 'dw_cloud_sprite';
 
 // Three weight/size variants of Fatty so every round & Tier 3 2-cat balance has tactile variety
 const FATTY_VARIANTS = [
@@ -56,36 +59,6 @@ const FATTY_VARIANTS = [
   },
 ];
 
-function createSlipperyPlankTexture(scene, key, len, h) {
-  const pad = 14;
-  const texW = len + pad * 2;
-  const texH = h + pad * 2;
-  createPaperTexture(scene, key, texW, texH, (ctx, w, hh) => {
-    withPaperShadow(ctx, 'mid', () => {
-      ctx.fillStyle = '#9dd1cb';
-      ctx.fillRect(pad, pad, len, h);
-    });
-    // Diagonal glossy craft-paper sheen bands to telegraph low friction
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(pad, pad, len, h);
-    ctx.clip();
-    ctx.fillStyle = 'rgba(255, 253, 245, 0.42)';
-    for (let x = pad - 10; x < pad + len + 20; x += 48) {
-      ctx.beginPath();
-      ctx.moveTo(x, pad);
-      ctx.lineTo(x + 14, pad);
-      ctx.lineTo(x + 4, pad + h);
-      ctx.lineTo(x - 10, pad + h);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-    applyPaperGrain(ctx, w, hh, 67);
-  });
-  return { key, texW, texH };
-}
-
 function pickRandomVariants(count) {
   const pool = [...FATTY_VARIANTS];
   for (let i = pool.length - 1; i > 0; i--) {
@@ -120,6 +93,18 @@ export default {
     }
     if (!scene.textures.exists(FATTY_AWAKE_KEY)) {
       scene.load.image(FATTY_AWAKE_KEY, fattyAwakeUrl);
+    }
+    if (!scene.textures.exists(DW_FULCRUM_KEY)) {
+      scene.load.image(DW_FULCRUM_KEY, dwFulcrumUrl);
+    }
+    if (!scene.textures.exists(DW_PLANK_WOOD_KEY)) {
+      scene.load.image(DW_PLANK_WOOD_KEY, dwPlankWoodUrl);
+    }
+    if (!scene.textures.exists(DW_PLANK_SLIP_KEY)) {
+      scene.load.image(DW_PLANK_SLIP_KEY, dwPlankSlipperyUrl);
+    }
+    if (!scene.textures.exists(DW_CLOUD_KEY)) {
+      scene.load.image(DW_CLOUD_KEY, dwCloudUrl);
     }
   },
 
@@ -174,30 +159,47 @@ export default {
     const cfg = this.getDifficulty(level);
 
     const pivotX = width / 2;
-    const pivotY = height * 0.58;
+    const pivotY = height * 0.57;
     const plankH = 22;
+    const plankVisualH = 32;
     const plankHalf = cfg.plankLen / 2;
 
-    // 1. Matte teal rounded-tip fulcrum triangle
-    createPaperTexture(scene, 'dw_fulcrum', 120, 118, (ctx, w, h) => {
-      drawPaperCutout(ctx, PAPER_PALETTE.tealCss, () => {
-        ctx.moveTo(w / 2 - 9, 14);
-        ctx.quadraticCurveTo(w / 2, 4, w / 2 + 9, 14);
-        ctx.lineTo(w - 14, h - 18);
-        ctx.lineTo(14, h - 18);
-        ctx.closePath();
-      }, { elevation: 'high' });
-      applyPaperGrain(ctx, w, h, 31);
-    });
-    scene.add.image(pivotX, pivotY + 38, 'dw_fulcrum').setDisplaySize(120, 118).setDepth(15);
+    // 0. Cozy drifting papercraft clouds in the upper afternoon sky
+    const clouds = [
+      {
+        img: scene.add.image(82, 206, DW_CLOUD_KEY).setDisplaySize(116, 78).setAlpha(0.92).setDepth(5),
+        baseX: 82,
+        baseY: 206,
+        speed: 4.5,
+        bob: 3.5,
+        phase: 0,
+      },
+      {
+        img: scene.add.image(312, 242, DW_CLOUD_KEY).setDisplaySize(86, 58).setAlpha(0.86).setDepth(5),
+        baseX: 312,
+        baseY: 242,
+        speed: -3.5,
+        bob: 2.8,
+        phase: 1.7,
+      },
+    ];
 
-    // 2. Seesaw plank visual + kinematic static Matter body
-    const plankTex = cfg.slippery
-      ? createSlipperyPlankTexture(scene, `dw_plank_slip_${cfg.plankLen}`, cfg.plankLen, plankH)
-      : createPaperPlankTexture(scene, `dw_plank_${cfg.plankLen}`, cfg.plankLen, plankH, {
-          color: PAPER_PALETTE.mustardCss,
-          seed: 37,
-        });
+    // 1. Bespoke Style #1 papercraft fulcrum pedestal planted firmly into the green hills
+    const fulcrumW = 192;
+    const fulcrumH = 210;
+    const fulcrumY = pivotY + 80;
+    const baseShadow = scene.add.graphics().setDepth(13);
+    baseShadow.fillStyle(PAPER_PALETTE.ink, 0.16);
+    baseShadow.fillEllipse(pivotX, fulcrumY + fulcrumH * 0.48, fulcrumW * 0.86, 18);
+
+    scene.add
+      .image(pivotX, fulcrumY, DW_FULCRUM_KEY)
+      .setDisplaySize(fulcrumW, fulcrumH)
+      .setDepth(15);
+
+    // 2. Bespoke Style #1 seesaw plank (wood or glossy icy-mint) + kinematic Matter body
+    const plankKey = cfg.slippery ? DW_PLANK_SLIP_KEY : DW_PLANK_WOOD_KEY;
+    const plankVisualW = cfg.plankLen + (cfg.slippery ? 6 : 14);
 
     const tiltDir = Math.random() < 0.5 ? -1 : 1;
     const initialTiltDeg = tiltDir * (cfg.minTilt + Math.random() * (cfg.maxTilt - cfg.minTilt));
@@ -212,8 +214,8 @@ export default {
     });
 
     const plankImg = scene.add
-      .image(pivotX, pivotY, plankTex.key)
-      .setDisplaySize(plankTex.texW, plankTex.texH)
+      .image(pivotX, pivotY, plankKey)
+      .setDisplaySize(plankVisualW, plankVisualH)
       .setRotation(initialRad)
       .setDepth(22);
 
@@ -294,6 +296,15 @@ export default {
           }
         }
 
+        // Gentle sky cloud drift
+        for (let i = 0; i < clouds.length; i++) {
+          const cl = clouds[i];
+          cl.img.setPosition(
+            cl.baseX + Math.sin(elapsed * 0.45 + cl.phase) * cl.speed,
+            cl.baseY + Math.cos(elapsed * 0.8 + cl.phase) * cl.bob
+          );
+        }
+
         // Player physically counter-tilts the initial random lean to catch & settle Fatty
         const boardDeg = Math.max(-36, Math.min(36, initialTiltDeg + sdk.sensors.smoothAngle * 1.15));
         const boardRad = (boardDeg * Math.PI) / 180;
@@ -303,7 +314,7 @@ export default {
         for (let i = 0; i < cats.length; i++) {
           const c = cats[i];
           const { x, y } = c.body.position;
-          const spriteY = y - 5;
+          const spriteY = y - 8;
           c.shadow.setPosition(x + 2, spriteY + 4);
           c.shadow.setRotation(c.body.angle);
           c.sprite.setPosition(x, spriteY);

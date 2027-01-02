@@ -2,6 +2,7 @@
 
 ## 1. Visual Craft & No "Officeware"
 - **Toybox, Not Dashboard:** No stacked rectangular cards, status bars, pill badges, or generic form layouts. Every screen is a cohesive physical craft-mat toy with die-cut silhouettes and brass split-pin pivots.
+- **Minimal On-Screen Text:** Keep text to the absolute minimum — never add redundant subtitles, filler captions, or explanatory blurbs under self-explanatory icons/buttons (e.g., `STORY` and `CONFIG` need no sub-labels). Let silhouettes, icons, and 1–2 word labels speak.
 - **100% Style #1 Papercraft ([style_1_papercraft.jpg](file:///home/chih/Workspace/git/games2/mods_WIP/twistrio/demo/art/style_1_papercraft.jpg)):**
   - **Zero black outlines** and **zero code-drawn props** (no `createPaperTexture()`, Canvas2D shapes, `Phaser.Graphics`, SVG, or Python geometry for characters, props, items, or gesture icons). Reserve Canvas2D / `Phaser.Graphics` strictly for dynamic runtime VFX/chrome (liquid streams, cut guides, sunbeams, progress arcs, backdrop, brass pins).
   - **Generate bespoke layered PNGs** with rich construction-paper detail (fibrous layers, stitching, scallops, soft internal depth — never bare geometric outlines) on solid chroma-key (`#2B5B84` warm/kraft; `#9B2B5B` teal/mint). Audit alpha on split kraft (`#c39b6d`) / charcoal (`#2b221d`) before wiring.
@@ -26,3 +27,5 @@
 ## 4. Platform
 - **Android-Only Controls:** Read exclusively from `SensorInput` (no PC keyboard/mouse-wheel fallbacks).
 - **Clean Root:** Keep web entry at `src/web/index.html` (never at project root).
+- **Always Deploy to Moto G:** On every change, always run `./build.sh`, install `release/twistrio_v<VERSION>.apk` via `/home/chih/Android/Sdk/platform-tools/adb install -r`, and restart `com.twistrio.app/.MainActivity` on the connected Moto G device before reporting done.
+- **Act First on Clear Defects:** When the user points out an obvious visual/UX issue or asks a rhetorical check ("X isn't papercraft, is it?"), fix it directly and deploy — never stall to ask "want me to go ahead?". Only ask when there is a genuine design fork.

@@ -11,6 +11,7 @@ import { PhaserMicrogameHost } from './runtime/phaser_host.js';
 import { ALL_PACKS } from './packs/index.js';
 import catoHappyUrl from './assets/sprites/cato_happy.png';
 import fattySleepUrl from './assets/sprites/fatty_sleep.png';
+import playMedallionUrl from './assets/sprites/ui_play_medallion.png';
 
 /* global __APP_VERSION__ */
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.3.0';
@@ -482,6 +483,7 @@ export default function App() {
                 <button
                   type="button"
                   className="play-medallion"
+                  style={{ backgroundImage: `url(${playMedallionUrl})` }}
                   onClick={handleOpenHub}
                 >
                   {sensorStatus === 'permission_needed' ? 'ALLOW' : 'PLAY'}
@@ -566,7 +568,6 @@ export default function App() {
                   </svg>
                 </div>
                 <div className="hub-card-title">STORY</div>
-                <div className="hub-card-sub">CHAPTERS</div>
               </button>
 
               {/* 2. SURVIVAL */}
@@ -644,7 +645,6 @@ export default function App() {
                   </svg>
                 </div>
                 <div className="hub-card-title">CONFIG</div>
-                <div className="hub-card-sub">SOUND</div>
               </button>
             </div>
           </div>

@@ -46,7 +46,7 @@ Generic, dev-only React + Vite visual layout editor for positioning, scaling, an
 ## How to Use
 
 1. Start your project's Vite dev server (e.g. `./script/start_dev.sh`).
-2. Open the page in your browser with **`?edit=1`** or **`&EDIT=1`** (case-insensitive, e.g. `https://localhost:43827/?edit=1`) — this enables edit mode and pins a persistent **`✎ Edit` / `✕ Edit`** toggle button at the top-right corner (handy on mobile/tablet). You can also press **`Alt+E`** on any wrapped screen.
+2. Open the page in your browser with **`?edit=1`** or **`&EDIT=1`** (case-insensitive, e.g. `https://localhost:43827/?edit=1`) — this pins a persistent **`✎ Edit`** toggle button at the top-right corner without auto-opening the overlay. Click **`✎ Edit`** (or press **`Alt+E`**) whenever you want to toggle the edit overlay on/off.
 3. Click an element (or choose it from the top dropdown):
    - **Drag body** → move `x`, `y` (`Shift` locks axis; auto-snaps `x = 0` within ±6px)
    - **Drag corner handles** → uniform `scale` (`Shift` snaps to 0.05)

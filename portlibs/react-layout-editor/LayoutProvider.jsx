@@ -61,7 +61,7 @@ export function LayoutProvider({
   const layout = doc.layout;
   const history = doc.history;
   const [editParamEnabled] = useState(() => (import.meta.env.DEV ? hasEditQueryParam() : false));
-  const [editMode, setEditMode] = useState(() => editParamEnabled);
+  const [editMode, setEditMode] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [OverlayComponent, setOverlayComponent] = useState(null);
   const [registryVersion, setRegistryVersion] = useState(0);

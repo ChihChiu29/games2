@@ -82,7 +82,8 @@ body,
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 26px 12px 14px;
+  padding: 26px 12px 0;
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -153,56 +154,480 @@ body,
   transform: scale(0.93);
 }
 
-/* Loose Die-Cut Toy Medallions Resting on the Teal Paper Hills */
-.hill-toys {
+/* Expanded Bottom Hills Diorama: Bigger Cato & Fatty filling left-to-right and higher up */
+.home-bottom-row {
+  position: relative;
   width: 100%;
+  height: 196px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 24px;
-  padding-bottom: 18px;
+  pointer-events: none;
 }
 
-.toy-medallion {
-  width: 106px;
-  height: 106px;
-  border-radius: 50%;
-  border: none;
+.cato-peek-wrap {
+  position: absolute;
+  left: 6px;
+  bottom: -14px;
+  width: 172px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.cato-peek-img {
+  width: 172px;
+  height: auto;
+  display: block;
+  transform-origin: 48% 100%;
+  filter: drop-shadow(0 8px 12px rgba(45, 28, 12, 0.3));
+  animation: catoPaperPeek 2.5s ease-in-out infinite;
+}
+
+.fatty-peek-wrap {
+  position: absolute;
+  right: 8px;
+  bottom: 4px;
+  width: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.fatty-peek-img {
+  width: 138px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 7px 10px rgba(45, 28, 12, 0.28));
+}
+
+.fatty-zzz {
+  position: absolute;
+  top: 18px;
+  right: -2px;
+  width: 30px;
+  height: 40px;
+  pointer-events: none;
+}
+
+.zzz-char {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  color: var(--cream-light);
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 2px 4px rgba(45, 28, 12, 0.34);
+  opacity: 0;
+  animation: fattyZzzFloat 2.7s ease-in-out infinite;
+}
+
+.zzz-char.z1 {
+  font-size: 11px;
+  animation-delay: 0s;
+}
+
+.zzz-char.z2 {
+  font-size: 14px;
+  animation-delay: 0.9s;
+}
+
+.zzz-char.z3 {
+  font-size: 16px;
+  animation-delay: 1.8s;
+}
+
+@keyframes fattyZzzFloat {
+  0% {
+    transform: translate(0px, 2px) rotate(-8deg) scale(0.7);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(16px, -26px) rotate(12deg) scale(1.1);
+    opacity: 0;
+  }
+}
+
+.duo-name-tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px 2px 7px;
+  margin-bottom: 4px;
+  border-radius: 6px;
   background: var(--cream-light);
   color: var(--ink);
-  font-family: inherit;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+  box-shadow: 0 4px 8px rgba(45, 28, 12, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.duo-name-tag::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff0b3 0%, #e9ba4b 55%, #9b6c1c 100%);
+  box-shadow: 0 1px 2px rgba(45, 28, 12, 0.3);
+}
+
+.cato-tag {
+  transform: rotate(-4deg);
+}
+
+.fatty-tag {
+  transform: rotate(3.5deg);
+}
+
+@keyframes catoPaperPeek {
+  0%, 100% { transform: translateY(4px) rotate(-2deg); }
+  50% { transform: translateY(-2px) rotate(2.5deg); }
+}
+
+/* Ephemeral Papercraft Toast Banner */
+.paper-toast {
+  position: absolute;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--cream-light);
   font-size: 12px;
   font-weight: 900;
-  letter-spacing: 0.3px;
-  box-shadow: var(--shadow-soft), inset 0 2px 0 rgba(255, 255, 255, 0.75);
-  cursor: pointer;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  box-shadow: 0 8px 16px rgba(45, 28, 12, 0.34);
+  pointer-events: none;
+}
+
+/* Mode Hub Screen — 2x2 Tactile Papercraft Scrapbook Board */
+.hub-screen,
+.minigame-select-screen {
+  position: absolute;
+  inset: 16px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 12px 18px;
+}
+
+.hub-grid {
+  width: 100%;
+  max-width: 344px;
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px 14px;
+}
+
+.hub-card {
+  position: relative;
+  border: none;
+  border-radius: 18px;
+  padding: 24px 12px 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 6px;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft), inset 0 2px 0 rgba(255, 255, 255, 0.38);
+  transition: transform 0.12s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.hub-card:active {
+  transform: scale(0.95) rotate(0deg) !important;
+}
+
+.hub-story {
+  background: var(--coral);
+  color: var(--cream-light);
+  transform: rotate(-1.8deg);
+}
+
+.hub-survival {
+  background: var(--mustard);
+  color: var(--ink);
+  transform: rotate(1.6deg);
+}
+
+.hub-survival.locked {
+  background: var(--cream-dark);
+  color: var(--kraft-dark);
+}
+
+.hub-minigames {
+  background: var(--teal);
+  color: var(--cream-light);
+  transform: rotate(1.4deg);
+}
+
+.hub-config {
+  background: var(--cream-light);
+  color: var(--ink);
+  transform: rotate(-1.5deg);
+}
+
+.hub-icon-wrap {
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 4px 6px rgba(45, 28, 12, 0.22));
+}
+
+.hub-card-title {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+  margin-top: 2px;
+}
+
+.hub-card-sub {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  opacity: 0.78;
+}
+
+.hub-badge-stamp,
+.chapter-clear-stamp {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--cream-light);
+  color: var(--teal-dark);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  transform: rotate(6deg);
+  box-shadow: 0 3px 6px rgba(45, 28, 12, 0.2);
+}
+
+/* Play Minigame Screen — Compact 3-Column Papercraft Icon Grid */
+.minigame-count-pill {
+  margin-top: 4px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--cream-light);
+  color: var(--kraft-dark);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  box-shadow: 0 4px 8px rgba(45, 28, 12, 0.16);
+}
+
+.minigame-grid {
+  width: 100%;
+  max-width: 356px;
+  margin-top: 12px;
+  padding: 6px 4px 18px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 11px 9px;
+  overflow-y: auto;
+  flex: 1;
+  align-content: start;
+}
+
+.minigame-tile {
+  position: relative;
+  border: none;
+  border-radius: 14px;
+  padding: 16px 6px 10px;
+  background: var(--cream-light);
+  color: var(--ink);
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: var(--shadow-med), inset 0 1.5px 0 rgba(255, 255, 255, 0.78);
   transition: transform 0.1s ease;
 }
 
-.toy-medallion:nth-child(1) {
-  transform: rotate(-5deg);
+.minigame-tile:active {
+  transform: scale(0.94);
 }
 
-.toy-medallion:nth-child(2) {
-  transform: rotate(5deg);
+.minigame-tile.locked {
+  background: var(--cream-dark);
+  color: var(--kraft-dark);
 }
 
-.toy-medallion:active {
-  transform: scale(0.93);
+.minigame-tile.boss {
+  background: #fbe8d8;
 }
 
-.toy-medallion svg {
-  width: 52px;
-  height: 52px;
-  filter: drop-shadow(0 3px 4px rgba(45, 28, 12, 0.2));
+.tile-brad {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff0b3 0%, #e9ba4b 55%, #9b6c1c 100%);
+  box-shadow: 0 1px 2px rgba(45, 28, 12, 0.34);
+}
+
+.tile-boss-tag {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--coral);
+  color: var(--cream-light);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+}
+
+.tile-medallion {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 8px rgba(45, 28, 12, 0.2), inset 0 1.5px 0 rgba(255, 255, 255, 0.35);
+}
+
+.tile-title {
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1.15;
+  text-align: center;
+  word-break: break-word;
+}
+
+.tile-best {
+  font-size: 9px;
+  font-weight: 900;
+  color: var(--teal-dark);
+  letter-spacing: 0.5px;
+}
+
+.unlock-ribbon-note {
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--mustard);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.7px;
+  box-shadow: 0 4px 8px rgba(45, 28, 12, 0.2);
+}
+
+/* Papercraft Settings Dialog */
+.config-card {
+  width: 84%;
+  padding-top: 32px;
+}
+
+.config-ribbon {
+  display: inline-block;
+  margin: -48px auto 16px;
+  padding: 6px 22px;
+  background: var(--teal);
+  color: var(--cream-light);
+  border-radius: 6px;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  box-shadow: 0 6px 12px rgba(45, 28, 12, 0.25);
+  transform: rotate(-2deg);
+}
+
+.config-row {
+  text-align: left;
+  padding: 12px 14px;
+  background: var(--cream);
+  border-radius: 12px;
+  box-shadow: inset 0 2px 5px rgba(58, 42, 29, 0.1);
+}
+
+.config-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.config-label {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  color: var(--ink);
+}
+
+.config-val {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--coral);
+}
+
+.paper-slider {
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--cream-dark);
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.paper-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff0b3 0%, #e9ba4b 50%, #b58224 100%);
+  box-shadow: 0 3px 7px rgba(45, 28, 12, 0.34);
+  cursor: pointer;
+}
+
+.paper-slider::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff0b3 0%, #e9ba4b 50%, #b58224 100%);
+  box-shadow: 0 3px 7px rgba(45, 28, 12, 0.34);
+  cursor: pointer;
 }
 
 /* Subtle Floating Craft Corner Pins (Both Home & In-Game) */
+.stage-top-left {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 30;
+  display: flex;
+  gap: 8px;
+}
+
 .stage-top-tabs {
   position: absolute;
   top: 20px;
@@ -210,6 +635,506 @@ body,
   z-index: 30;
   display: flex;
   gap: 8px;
+}
+
+/* Always-Visible Top-Left 4 Hearts HUD during Runs */
+.top-lives-hud {
+  position: absolute;
+  top: 22px;
+  left: 20px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.top-lives-hud .paper-heart {
+  width: 28px;
+  height: 28px;
+  font-size: 15px;
+}
+
+/* Shared Microgame Control Hint Badge (Icon + Word) */
+.intermission-control-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 14px 0 12px;
+}
+
+.playing-control-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 52px;
+  transform: translateX(-50%);
+  z-index: 22;
+  pointer-events: none;
+}
+
+.control-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px 6px 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  box-shadow: 0 5px 10px rgba(45, 28, 12, 0.24), inset 0 1.5px 0 rgba(255, 255, 255, 0.4);
+}
+
+.control-badge.compact {
+  padding: 4px 11px 4px 8px;
+  font-size: 11px;
+  letter-spacing: 1.2px;
+  opacity: 0.92;
+}
+
+.control-badge-icon {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.control-badge.compact .control-badge-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* Chapter Select Board */
+.chapter-select-screen {
+  position: absolute;
+  inset: 16px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 16px 20px;
+  pointer-events: none;
+}
+
+.chapter-select-screen button {
+  pointer-events: auto;
+}
+
+.chapter-ribbon-svg {
+  width: 86%;
+  max-width: 308px;
+  height: auto;
+  margin-bottom: 18px;
+  filter: drop-shadow(0 8px 10px rgba(45, 24, 12, 0.25));
+}
+
+.chapter-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.chapter-postcard {
+  position: relative;
+  border: none;
+  background: var(--cream-light);
+  border-radius: 14px;
+  padding: 20px 12px 14px;
+  text-align: center;
+  font-family: inherit;
+  color: var(--ink);
+  box-shadow: var(--shadow-soft), inset 0 2px 0 rgba(255, 255, 255, 0.85);
+  transform: rotate(-1.6deg);
+  cursor: pointer;
+  transition: transform 0.12s cubic-bezier(0.22, 1.4, 0.36, 1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.chapter-postcard:active {
+  transform: scale(0.95) rotate(0deg);
+}
+
+.chapter-brad {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff0b3 0%, #e9ba4b 50%, #9b6c1c 100%);
+  box-shadow: 0 2px 4px rgba(45, 28, 12, 0.35);
+}
+
+.chapter-tag {
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--mustard);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+}
+
+.chapter-art-wrap {
+  width: 100%;
+  height: 78px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 8px 0 6px;
+}
+
+.chapter-art-img {
+  width: 104px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 5px 6px rgba(45, 28, 12, 0.24));
+}
+
+.chapter-title {
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.chapter-best {
+  margin-top: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: var(--teal-dark);
+}
+
+/* Unified Illustrated Cartoon-Book Reader Overlay (Style #1 Tactile Papercraft) */
+.storybook-overlay {
+  position: absolute;
+  inset: 6px;
+  z-index: 40;
+  background: rgba(195, 155, 109, 0.96);
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 6px;
+  cursor: pointer;
+}
+
+.storybook-book {
+  width: 100%;
+  height: 100%;
+  background: var(--cream);
+  border-radius: 16px;
+  padding: 10px 10px 10px;
+  box-shadow:
+    0 14px 28px rgba(45, 28, 12, 0.3),
+    inset 0 2px 0 rgba(255, 255, 255, 0.85);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.storybook-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.storybook-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.storybook-chapter-pill {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--coral);
+  color: var(--cream-light);
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.9px;
+  white-space: nowrap;
+  box-shadow: 0 3px 6px rgba(45, 28, 12, 0.2);
+  transform: rotate(-2deg);
+}
+
+.storybook-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.storybook-skip-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 4px 9px;
+  background: var(--cream-dark);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+  box-shadow: 0 3px 6px rgba(45, 28, 12, 0.18);
+  cursor: pointer;
+}
+
+.storybook-skip-btn:active {
+  transform: scale(0.93);
+}
+
+.storybook-spread {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: comicPageTurn 0.32s cubic-bezier(0.22, 1.32, 0.36, 1) both;
+}
+
+.storybook-art-frame {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 220px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--cream-dark);
+  box-shadow:
+    0 8px 16px rgba(45, 28, 12, 0.22),
+    0 0 0 4px var(--cream-light);
+}
+
+.storybook-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+  display: block;
+}
+
+.comic-caption {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 4;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: var(--mustard);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.9px;
+  box-shadow: 0 3px 7px rgba(45, 28, 12, 0.26);
+  transform: rotate(-1.5deg);
+}
+
+.comic-stamp {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: var(--coral);
+  color: var(--cream-light);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  box-shadow: 0 4px 8px rgba(45, 28, 12, 0.3);
+  transform: rotate(6deg);
+  animation: comicStampPop 0.36s cubic-bezier(0.22, 1.5, 0.36, 1) 0.1s both;
+}
+
+.storybook-page-num {
+  position: absolute;
+  right: 8px;
+  bottom: 7px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(248, 242, 228, 0.9);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  box-shadow: 0 2px 5px rgba(45, 28, 12, 0.22);
+}
+
+.storybook-dialogue {
+  position: relative;
+  background: var(--cream-light);
+  border-radius: 14px;
+  padding: 12px 14px 13px;
+  min-height: 82px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: left;
+  box-shadow: 0 6px 12px rgba(45, 28, 12, 0.16), inset 0 2px 0 rgba(255, 255, 255, 0.85);
+  animation: comicBubblePop 0.28s cubic-bezier(0.22, 1.35, 0.36, 1) 0.08s both;
+}
+
+.storybook-dialogue-tail {
+  position: absolute;
+  top: -7px;
+  left: 34px;
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  transform: rotate(45deg);
+  border-radius: 2px;
+}
+
+.storybook-dialogue.accent-teal .storybook-dialogue-tail,
+.storybook-dialogue.accent-mustard .storybook-dialogue-tail {
+  left: auto;
+  right: 36px;
+}
+
+.storybook-dialogue.style-shout {
+  background: #fff3cc;
+}
+
+.storybook-dialogue.style-whisper {
+  background: #eef7f5;
+  font-style: italic;
+}
+
+.storybook-speaker {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 2px 8px;
+  margin-bottom: 5px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.1px;
+  color: var(--cream-light);
+  background: var(--coral);
+}
+
+.storybook-speaker.accent-teal {
+  background: var(--teal);
+}
+
+.storybook-speaker.accent-mustard {
+  background: var(--mustard);
+  color: var(--ink);
+}
+
+.storybook-dialogue-text {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.storybook-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 2px;
+}
+
+.storybook-nav-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.storybook-back-btn {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: var(--cream-dark);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 3px 6px rgba(45, 28, 12, 0.18);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.storybook-back-btn:active {
+  transform: scale(0.9);
+}
+
+.storybook-back-spacer {
+  width: 30px;
+  height: 30px;
+}
+
+.storybook-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.storybook-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--cream-dark);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.storybook-dot.filled {
+  background: var(--teal);
+}
+
+.storybook-dot.active {
+  transform: scale(1.25);
+  background: var(--coral);
+}
+
+.storybook-next-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 9px 20px;
+  background: var(--teal);
+  color: var(--cream-light);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  box-shadow: 0 5px 10px rgba(45, 28, 12, 0.24);
+  cursor: pointer;
+}
+
+.storybook-next-btn.ready {
+  background: var(--coral);
+}
+
+.storybook-next-btn:active {
+  transform: scale(0.94);
+}
+
+@keyframes comicPageTurn {
+  0% { opacity: 0; transform: translateX(18px) rotate(1deg) scale(0.97); }
+  100% { opacity: 1; transform: translateX(0) rotate(0deg) scale(1); }
+}
+
+@keyframes comicBubblePop {
+  0% { opacity: 0; transform: translateY(8px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes comicStampPop {
+  0% { opacity: 0; transform: scale(0.3) rotate(-14deg); }
+  100% { opacity: 1; transform: scale(1) rotate(6deg); }
 }
 
 .mini-pin-btn {
@@ -241,13 +1166,13 @@ body,
 
 .version-mark {
   position: absolute;
-  bottom: 20px;
-  left: 24px;
+  top: 26px;
+  left: 22px;
   z-index: 25;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.8px;
-  color: rgba(248, 242, 228, 0.72);
+  color: rgba(58, 42, 29, 0.48);
   pointer-events: none;
 }
 
@@ -318,16 +1243,113 @@ body,
   transform: rotate(5deg);
 }
 
-.speedup-tag {
+.paper-overlay-modal.levelup-backdrop {
+  background: radial-gradient(circle at 50% 42%, rgba(255, 240, 184, 0.92) 0%, rgba(242, 235, 217, 0.9) 62%);
+}
+
+.craft-card.levelup-card {
+  width: 88%;
+  padding-top: 48px;
+  box-shadow: 0 18px 34px rgba(45, 28, 12, 0.34), inset 0 2px 0 rgba(255, 255, 255, 0.85);
+  animation: levelupCardPop 0.46s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+
+.levelup-burst {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  margin: -104px -12px 16px;
+  pointer-events: none;
+}
+
+.levelup-ribbon {
   display: inline-block;
-  margin-bottom: 10px;
-  padding: 4px 14px;
-  background: var(--mustard);
-  border-radius: 14px;
-  font-size: 13px;
+  white-space: nowrap;
+  padding: 12px 26px;
+  background: var(--coral);
+  color: var(--cream-light);
+  border-radius: 10px;
+  font-size: clamp(24px, 7.2vw, 30px);
   font-weight: 900;
-  box-shadow: 0 4px 8px rgba(45, 28, 12, 0.2);
-  transform: rotate(-2deg);
+  letter-spacing: 2.4px;
+  line-height: 1.08;
+  text-shadow: 0 3px 0 rgba(120, 32, 24, 0.45);
+  box-shadow: 0 12px 22px rgba(45, 28, 12, 0.34), inset 0 2px 0 rgba(255, 255, 255, 0.28);
+  transform: rotate(-3deg);
+  animation: levelupRibbonSlam 0.42s cubic-bezier(0.2, 1.5, 0.35, 1) both;
+}
+
+.levelup-seal {
+  order: -1;
+  position: relative;
+  z-index: 2;
+  margin-bottom: -14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  height: 72px;
+  padding: 0 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #fff0b3 0%, #f0c966 42%, #d6a236 90%);
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  box-shadow: 0 10px 18px rgba(45, 28, 12, 0.34), inset 0 2px 4px rgba(255, 252, 230, 0.7);
+  transform: rotate(8deg);
+  animation: levelupSealPop 0.48s 0.06s cubic-bezier(0.2, 1.55, 0.35, 1) both;
+}
+
+.levelup-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.levelup-confetti .conf {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  opacity: 0;
+  animation: confettiBurst 0.9s ease-out both;
+}
+
+.levelup-confetti .c1 { background: var(--mustard); --tx: -135px; --ty: -58px; --rot: -140deg; }
+.levelup-confetti .c2 { background: var(--teal); --tx: 138px; --ty: -52px; --rot: 155deg; }
+.levelup-confetti .c3 { background: var(--coral); --tx: -110px; --ty: 48px; --rot: 110deg; }
+.levelup-confetti .c4 { background: var(--mustard); --tx: 118px; --ty: 44px; --rot: -125deg; }
+.levelup-confetti .c5 { background: var(--teal); --tx: -34px; --ty: -78px; --rot: 190deg; }
+.levelup-confetti .c6 { background: var(--coral); --tx: 42px; --ty: -74px; --rot: -165deg; }
+.levelup-confetti .c7 { background: var(--mustard); --tx: -148px; --ty: 4px; --rot: 85deg; }
+.levelup-confetti .c8 { background: var(--teal); --tx: 148px; --ty: -6px; --rot: -95deg; }
+
+@keyframes levelupCardPop {
+  0% { transform: scale(0.86) rotate(-2.5deg); }
+  65% { transform: scale(1.03) rotate(0.4deg); }
+  100% { transform: scale(1) rotate(-0.8deg); }
+}
+
+@keyframes levelupRibbonSlam {
+  0% { transform: scale(0.4) rotate(-12deg); opacity: 0; }
+  100% { transform: scale(1) rotate(-3deg); opacity: 1; }
+}
+
+@keyframes levelupSealPop {
+  0% { transform: scale(0.2) rotate(-28deg); opacity: 0; }
+  100% { transform: scale(1) rotate(7deg); opacity: 1; }
+}
+
+@keyframes confettiBurst {
+  0% { transform: translate(-50%, -50%) scale(0.4) rotate(0deg); opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(1) rotate(var(--rot)); opacity: 0; }
 }
 
 .paper-action-btn {

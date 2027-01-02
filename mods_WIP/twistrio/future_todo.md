@@ -1,0 +1,1 @@
+- Thorough auditing on minigame difficulty curve; for each game suggest changes to parameters for how to make difficulty tiers feel right.

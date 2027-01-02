@@ -8,16 +8,21 @@
 export const PAPER_PALETTE = Object.freeze({
   cream: 0xf2ebd9,
   creamCss: '#f2ebd9',
+  creamLight: 0xf8f2e4,
   creamLightCss: '#f8f2e4',
   creamDark: 0xe4d7bc,
   creamDarkCss: '#e4d7bc',
   kraft: 0xc39b6d,
   kraftCss: '#c39b6d',
+  kraftLight: 0xd9b991,
+  kraftLightCss: '#d9b991',
   kraftDark: 0x7a5635,
   kraftDarkCss: '#7a5635',
   kraftFluteCss: '#3b2616',
   mustard: 0xe9ba4b,
   mustardCss: '#e9ba4b',
+  sage: 0x7da87b,
+  sageCss: '#7da87b',
   teal: 0x55a59f,
   tealCss: '#55a59f',
   tealDark: 0x428c86,
@@ -364,7 +369,8 @@ export function createPaperBanner(scene, text, width, y = 96) {
 
     // 4. Raised cut-paper cream letters casting tiny soft shadows (NO black stroke!)
     ctx.save();
-    ctx.font = '900 28px "Trebuchet MS", "Arial Black", sans-serif';
+    const fontSize = text.length > 12 ? 23 : 28;
+    ctx.font = `900 ${fontSize}px "Trebuchet MS", "Arial Black", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(65, 24, 14, 0.38)';
@@ -372,7 +378,7 @@ export function createPaperBanner(scene, text, width, y = 96) {
     ctx.shadowOffsetX = 1;
     ctx.shadowOffsetY = 3;
     ctx.fillStyle = PAPER_PALETTE.creamLightCss;
-    ctx.fillText(text, cx, cy - 6);
+    ctx.fillText(text, cx, cy - 6, 206);
     ctx.restore();
   });
 

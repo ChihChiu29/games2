@@ -1,9 +1,23 @@
 // Twistrio — Zero-Asset Tactile Papercraft & Mechanical Toy WebAudio Synth
 
+const VOLUME_STORAGE_KEY = 'madeincato_volume_v1';
+
+function loadSavedVolume() {
+  if (typeof window === 'undefined' || !window.localStorage) return 0.85;
+  try {
+    const raw = parseFloat(window.localStorage.getItem(VOLUME_STORAGE_KEY));
+    if (Number.isFinite(raw)) return Math.max(0, Math.min(1, raw));
+  } catch {
+    // ignore storage errors
+  }
+  return 0.85;
+}
+
 export class PaperSfx {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.volume = loadSavedVolume();
     this.lastPlayed = {};
   }
 
@@ -29,8 +43,28 @@ export class PaperSfx {
     return this.muted;
   }
 
+  getVolume() {
+    return this.volume;
+  }
+
+  setVolume(next) {
+    this.volume = Math.max(0, Math.min(1, Number(next) || 0));
+    if (this.volume > 0 && this.muted) {
+      this.muted = false;
+    }
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        window.localStorage.setItem(VOLUME_STORAGE_KEY, String(this.volume));
+      } catch {
+        // ignore storage errors
+      }
+    }
+    return this.volume;
+  }
+
   playTone(freqStart, freqEnd, durationSec, type = 'triangle', volume = 0.1, delaySec = 0) {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (this.muted || this.volume <= 0.001 || !this.ctx || this.ctx.state !== 'running') return;
+    const effVol = Math.max(0.002, volume * this.volume);
     const now = this.ctx.currentTime + delaySec;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -39,7 +73,7 @@ export class PaperSfx {
     if (freqEnd !== freqStart) {
       osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + durationSec);
     }
-    gain.gain.setValueAtTime(volume, now);
+    gain.gain.setValueAtTime(effVol, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
@@ -48,7 +82,8 @@ export class PaperSfx {
   }
 
   playNoise(durationSec, volume = 0.06, filterFreq = 1800) {
-    if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+    if (this.muted || this.volume <= 0.001 || !this.ctx || this.ctx.state !== 'running') return;
+    const effVol = Math.max(0.002, volume * this.volume);
     const sr = this.ctx.sampleRate;
     const len = Math.max(1, Math.floor(sr * durationSec));
     const buf = this.ctx.createBuffer(1, len, sr);
@@ -65,7 +100,7 @@ export class PaperSfx {
 
     const gain = this.ctx.createGain();
     const now = this.ctx.currentTime;
-    gain.gain.setValueAtTime(volume, now);
+    gain.gain.setValueAtTime(effVol, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
 
     src.connect(filter);
@@ -111,12 +146,13 @@ export class PaperSfx {
         this.playTone(460, 980, 0.09, 'triangle', 0.12, 0);
         this.playTone(980, 560, 0.14, 'triangle', 0.11, 0.09);
         break;
-      case 'speedup':
-        // Rising 4-note brass fanfare
-        this.playTone(440, 440, 0.06, 'triangle', 0.1, 0);
-        this.playTone(554, 554, 0.06, 'triangle', 0.1, 0.06);
-        this.playTone(659, 659, 0.06, 'triangle', 0.1, 0.12);
-        this.playTone(880, 920, 0.16, 'triangle', 0.12, 0.18);
+      case 'levelup':
+        // High-adrenaline 5-note rising papercraft fanfare + bright sparkle top note
+        this.playTone(392, 392, 0.06, 'triangle', 0.11, 0);
+        this.playTone(494, 494, 0.06, 'triangle', 0.11, 0.055);
+        this.playTone(587, 587, 0.06, 'triangle', 0.12, 0.11);
+        this.playTone(784, 784, 0.09, 'triangle', 0.13, 0.165);
+        this.playTone(1046, 1175, 0.22, 'triangle', 0.14, 0.24);
         break;
       default:
         break;

@@ -1,27 +1,28 @@
-# Twistrio (`mods_WIP/twistrio`)
+# Cato & Fatty (`mods_WIP/twistrio`)
 
-## Top-Level Principles (Mandatory)
+## 1. Visual Craft & No "Officeware"
+- **Toybox, Not Dashboard:** No stacked rectangular cards, status bars, pill badges, or generic form layouts. Every screen is a cohesive physical craft-mat toy with die-cut silhouettes and brass split-pin pivots.
+- **100% Style #1 Papercraft ([style_1_papercraft.jpg](file:///home/chih/Workspace/git/games2/mods_WIP/twistrio/demo/art/style_1_papercraft.jpg)):**
+  - **Zero black outlines** and **zero code-drawn props** (no `createPaperTexture()`, Canvas2D shapes, `Phaser.Graphics`, SVG, or Python geometry for characters, props, items, or gesture icons). Reserve Canvas2D / `Phaser.Graphics` strictly for dynamic runtime VFX/chrome (liquid streams, cut guides, sunbeams, progress arcs, backdrop, brass pins).
+  - **Generate bespoke layered PNGs** with rich construction-paper detail (fibrous layers, stitching, scallops, soft internal depth — never bare geometric outlines) on solid chroma-key (`#2B5B84` warm/kraft; `#9B2B5B` teal/mint). Audit alpha on split kraft (`#c39b6d`) / charcoal (`#2b221d`) before wiring.
+  - **Palette:** Stick to `PAPER_PALETTE` (cream `#f2ebd9`, kraft `#c39b6d`, teal `#55a59f`/`#428c86`, coral `#dc5747`, mustard `#e9ba4b`, peach `#e29969`, warm ink `#3a2a1d`, brass `#d9aa42`).
+  - **Visual Gate:** Verify new screens/microgames on a real Moto G Play 2024 screenshot against `style_1_papercraft.jpg`.
 
-### 1. No "Officeware" (The Box-Count & Silhouette Test)
-- **Never ship form/dashboard layouts reskinned as paper.** Stacking rectangular cards, horizontal status-bar strips (`Sensor Ready` + `ZERO`), right-aligned pill badges, disabled grey "Coming Soon" boxes, or generic app footers is **officeware**, even if you add masking tape or folder tabs.
-- **Physical Toybox First:** The home screen must be **one cohesive physical toy on a craft mat** (e.g., a giant spinning brass-pinned paper wheel that physically turns as you tilt/twist the phone) with die-cut non-rectangular silhouettes — not a vertical list of boxes.
-- **True Style #1 Papercraft Craft (Zero Black Outlines):** Study [style_1_papercraft.jpg](file:///home/chih/Workspace/git/games2/mods_WIP/twistrio/demo/art/style_1_papercraft.jpg) before drawing anything.
-  - **NEVER** draw thick black comic/vector borders (`#25211e` strokes) around paper shapes — real cut construction paper has **no black outline**.
-  - **NEVER** draw raw flat `Phaser.Graphics` primitives for hero art — bake crisp **2x-DPR Canvas2D textures** via `createPaperTexture()` in `src/core/paper_kit.js`.
-  - **Palette discipline:** Stick strictly to `PAPER_PALETTE` (warm cream cardstock `#f2ebd9`, kraft cardboard `#c39b6d`, matte teal `#55a59f`/`#428c86`, coral `#dc5747`, mustard `#e9ba4b`, peach `#e29969`, dark warm ink `#3a2a1d`, metallic brass `#d9aa42`/`#fff2b2`).
-  - **Depth & material:** Separate every layer with **matte fibrous paper grain (`applyPaperGrain`) + soft directional drop shadows (`shadowColor: rgba(48,32,16,0.22–0.32)`, `shadowBlur: 6–14`, `shadowOffsetY: 3–8`) + subtle 1px top-left paper-thickness highlight**.
-  - **Signature motifs:** Corrugated flute cardboard inner edges, arched folded coral paper ribbons, layered rolling teal paper hills with grass tufts, and **3D radial-gradient metallic brass split-pin brads** (`drawBrassBradCtx` / `createBrassPinSprite`) at every rotating pivot.
-  - **Visual gate:** Before shipping any new microgame or UI screen, capture a real Moto G Play 2024 screenshot and compare it side-by-side against [style_1_papercraft.jpg](file:///home/chih/Workspace/git/games2/mods_WIP/twistrio/demo/art/style_1_papercraft.jpg).
+## 2. One Source of Truth (No Duplication)
+- `RunController` — run state, lives, `level` (+1 every 4 rounds), score, deck shuffle.
+- `SensorInput` — gyro/accel normalization, smoothing, recentering, ratchet haptics.
+- `MicrogameRunnerScene` — microgame lifecycle, `_finalize()`, teardown.
+- `PaperKit` — `PAPER_PALETTE` and runtime papercraft chrome/VFX helpers.
+- `PackRegistry` / `EntitlementStore` — pack discovery and unlocks.
+- `VERSION` / `package.json` — single app version source (Vite `define`).
 
-### 2. No Duplication (One Source of Truth)
-- Never duplicate state, timers, lifecycle teardown, palettes, math helpers, or UI blocks across modules:
-  - `RunController` owns run state, lives, tempo, score, and deck shuffling.
-  - `SensorInput` owns gyro/accel normalization, `wrapDeltaDeg`, adaptive smoothing (`step(dt)`), recentering, and ratchet haptic ticks.
-  - `MicrogameRunnerScene` owns microgame lifecycle, `_finalize()`, and ratchet teardown on shutdown.
-  - `PaperKit` owns `PAPER_PALETTE` and high-craft Canvas2D papercraft texture generators (corrugated flute backdrop, folded ribbon banner, layered paper shapes, brass brads, rolling hills, fuse timer).
-  - `PackRegistry` owns pack discovery and DLC unlock checks (`EntitlementStore`).
-  - `package.json` / `VERSION` owns the app version string (injected at build time via Vite `define`).
+## 3. Microgame Rules
+- **Immediate Action:** Open in an urgent/unstable state — staying still must never win.
+- **Simple Game-State Win Conditions:** Win/lose must be a direct check on **game-world objects/state** (e.g., tea level at timeout, targets cleared, object position) — **never** coupled to raw phone/input state (tilt angle, `!pouring`, pointer-up) or arbitrary magic hold delays. If the runner lacks a needed lifecycle hook (e.g., `evaluateTimeout()`), extend `MicrogameRunnerScene` instead of working around it inside a microgame.
+- **Randomized Setups:** Randomize initial tilt, positions, weights, or layouts within solvable bounds — never scripted.
+- **Per-Game Difficulty:** Implement `getDifficulty(level)` (Level 1–2 → `tier: 1`, 3–5 → `tier: 2`, 6+ → `tier: 3`). No blind global speed multipliers.
+- **On-Success Micro-Animation:** Always play a brief celebratory animation on win (`onOutcome(true)` before `CLEAR!`).
 
-## Platform & Controls
-- **Android-Only Controls:** No PC keyboard/mouse-wheel gameplay fallbacks. All gameplay reads exclusively from `SensorInput` (native Android `TwistrioNative` bridge or mobile Web `DeviceOrientation`/`DeviceMotion`).
-- **Keep Game Root Clean:** Do not place `index.html` at the project root; Vite web entry lives under `src/web/index.html`.
+## 4. Platform
+- **Android-Only Controls:** Read exclusively from `SensorInput` (no PC keyboard/mouse-wheel fallbacks).
+- **Clean Root:** Keep web entry at `src/web/index.html` (never at project root).

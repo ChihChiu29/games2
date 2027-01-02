@@ -1,7 +1,9 @@
 // Twistrio Microgame #1 — DON'T WAKE!
-// Faithful Style #1 Tactile Papercraft rendition of demo/art/style_1_papercraft.jpg.
-// Twist the phone smoothly to keep the striped coral-and-teal paper ball from bonking the sleeping paper cat.
+// Style #1 Tactile Papercraft + Matter.js 2D Physics:
+// Opens pre-tilted at a random angle with 1–2 sleeping Fatty cats of varying weights sliding toward the edge.
+// Twist the phone immediately to level the seesaw and keep Fatty from tumbling off!
 
+import Phaser from 'phaser';
 import {
   PAPER_PALETTE,
   applyPaperGrain,
@@ -11,218 +13,172 @@ import {
   drawPaperCutout,
   withPaperShadow,
 } from '../../../core/paper_kit.js';
-import { createTiltTrack } from '../../../core/microgame_helpers.js';
+import fattySleepUrl from '../../../assets/sprites/fatty_sleep.png';
+import fattyAwakeUrl from '../../../assets/sprites/fatty_awake.png';
 
-function drawPaperCat(ctx, w, h, awake) {
-  const cx = w / 2;
-  const cy = h / 2 + 8;
+const FATTY_SLEEP_KEY = 'dw_fatty_sleep';
+const FATTY_AWAKE_KEY = 'dw_fatty_awake';
 
-  // 1. Curled cream paper body with soft drop shadow (ZERO black outline!)
-  ctx.save();
-  ctx.shadowColor = 'rgba(48, 32, 16, 0.28)';
-  ctx.shadowBlur = 10;
-  ctx.shadowOffsetX = 2;
-  ctx.shadowOffsetY = 6;
-  ctx.fillStyle = PAPER_PALETTE.creamLightCss;
-  ctx.beginPath();
-  ctx.ellipse(cx - 10, cy + 4, 34, 22, -0.05, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+// Three weight/size variants of Fatty so every round & Tier 3 2-cat balance has tactile variety
+const FATTY_VARIANTS = [
+  {
+    id: 'mini_fatty',
+    dispW: 86,
+    dispH: 54,
+    bodyW: 52,
+    bodyH: 28,
+    mass: 1.2,
+    friction: 0.01,
+    frictionAir: 0.011,
+    restitution: 0.08,
+  },
+  {
+    id: 'fatty',
+    dispW: 112,
+    dispH: 70,
+    bodyW: 68,
+    bodyH: 36,
+    mass: 2.6,
+    friction: 0.008,
+    frictionAir: 0.009,
+    restitution: 0.05,
+  },
+  {
+    id: 'mega_fatty',
+    dispW: 134,
+    dispH: 84,
+    bodyW: 82,
+    bodyH: 42,
+    mass: 5.2,
+    friction: 0.006,
+    frictionAir: 0.007,
+    restitution: 0.02,
+  },
+];
 
-  // Calico peach back patch (layered cutout)
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(cx - 10, cy + 4, 34, 22, -0.05, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.fillStyle = PAPER_PALETTE.peachCss;
-  ctx.beginPath();
-  ctx.ellipse(cx - 20, cy - 12, 18, 12, -0.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // 2. Curled striped peach tail wrapping around the left
-  ctx.save();
-  ctx.shadowColor = 'rgba(48, 32, 16, 0.22)';
-  ctx.shadowBlur = 6;
-  ctx.shadowOffsetY = 3;
-  ctx.strokeStyle = PAPER_PALETTE.peachCss;
-  ctx.lineWidth = 10;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.arc(cx - 24, cy + 10, 17, Math.PI * 0.45, Math.PI * 1.15, false);
-  ctx.stroke();
-  // Cream tip stripe on tail
-  ctx.strokeStyle = PAPER_PALETTE.creamLightCss;
-  ctx.lineWidth = 8;
-  ctx.beginPath();
-  ctx.arc(cx - 24, cy + 10, 17, Math.PI * 0.55, Math.PI * 0.78, false);
-  ctx.stroke();
-  ctx.restore();
-
-  // 3. Cute tucked front paws
-  ctx.save();
-  ctx.shadowColor = 'rgba(48, 32, 16, 0.2)';
-  ctx.shadowBlur = 4;
-  ctx.shadowOffsetY = 2;
-  ctx.fillStyle = PAPER_PALETTE.creamLightCss;
-  ctx.beginPath();
-  ctx.ellipse(cx + 12, cy + 21, 10, 6, 0.1, 0, Math.PI * 2);
-  ctx.ellipse(cx + 26, cy + 21, 9, 5.5, -0.1, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // 4. Layered cat head + pointed ears
-  const hx = cx + 22;
-  const hy = cy + 2;
-  ctx.save();
-  ctx.shadowColor = 'rgba(48, 32, 16, 0.26)';
-  ctx.shadowBlur = 8;
-  ctx.shadowOffsetX = 1;
-  ctx.shadowOffsetY = 4;
-  ctx.fillStyle = PAPER_PALETTE.creamLightCss;
-
-  // Left ear
-  ctx.beginPath();
-  ctx.moveTo(hx - 18, hy - 8);
-  ctx.lineTo(hx - 14, hy - 28);
-  ctx.lineTo(hx - 2, hy - 14);
-  ctx.closePath();
-  ctx.fill();
-
-  // Right ear
-  ctx.beginPath();
-  ctx.moveTo(hx + 4, hy - 14);
-  ctx.lineTo(hx + 20, hy - 26);
-  ctx.lineTo(hx + 18, hy - 6);
-  ctx.closePath();
-  ctx.fill();
-
-  // Rounded head
-  ctx.beginPath();
-  ctx.ellipse(hx, hy, 22, 17, 0.08, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Peach inner ears & forehead tabby stripes + right cheek patch
-  ctx.fillStyle = PAPER_PALETTE.peachCss;
-  ctx.beginPath();
-  ctx.moveTo(hx - 15, hy - 11);
-  ctx.lineTo(hx - 13, hy - 23);
-  ctx.lineTo(hx - 6, hy - 14);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(hx + 7, hy - 13);
-  ctx.lineTo(hx + 17, hy - 22);
-  ctx.lineTo(hx + 16, hy - 8);
-  ctx.closePath();
-  ctx.fill();
-
-  // Right cheek peach spot
-  ctx.beginPath();
-  ctx.arc(hx + 13, hy - 5, 9, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Forehead stripes
-  ctx.strokeStyle = PAPER_PALETTE.peachCss;
-  ctx.lineWidth = 2.2;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(hx - 3, hy - 15);
-  ctx.lineTo(hx - 4, hy - 8);
-  ctx.moveTo(hx + 2, hy - 16);
-  ctx.lineTo(hx + 1, hy - 9);
-  ctx.stroke();
-
-  // Whiskers
-  ctx.strokeStyle = '#c58a5e';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(hx - 15, hy + 1);
-  ctx.lineTo(hx - 24, hy - 1);
-  ctx.moveTo(hx - 15, hy + 5);
-  ctx.lineTo(hx - 24, hy + 6);
-  ctx.moveTo(hx + 16, hy + 2);
-  ctx.lineTo(hx + 25, hy + 1);
-  ctx.moveTo(hx + 16, hy + 6);
-  ctx.lineTo(hx + 24, hy + 8);
-  ctx.stroke();
-
-  // Tiny coral nose + sweet mouth
-  ctx.fillStyle = PAPER_PALETTE.coralCss;
-  ctx.beginPath();
-  ctx.moveTo(hx - 3.5, hy + 3);
-  ctx.lineTo(hx + 3.5, hy + 3);
-  ctx.lineTo(hx, hy + 7);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.strokeStyle = '#6c4932';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.arc(hx - 3, hy + 7.5, 3, 0, Math.PI * 0.85, false);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(hx + 3, hy + 7.5, 3, Math.PI * 0.15, Math.PI, false);
-  ctx.stroke();
-
-  // Eyes
-  if (awake) {
-    ctx.fillStyle = '#ffffff';
+function createSlipperyPlankTexture(scene, key, len, h) {
+  const pad = 14;
+  const texW = len + pad * 2;
+  const texH = h + pad * 2;
+  createPaperTexture(scene, key, texW, texH, (ctx, w, hh) => {
+    withPaperShadow(ctx, 'mid', () => {
+      ctx.fillStyle = '#9dd1cb';
+      ctx.fillRect(pad, pad, len, h);
+    });
+    // Diagonal glossy craft-paper sheen bands to telegraph low friction
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(hx - 8, hy - 3, 5.2, 0, Math.PI * 2);
-    ctx.arc(hx + 8, hy - 2, 5.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = PAPER_PALETTE.inkCss;
-    ctx.beginPath();
-    ctx.arc(hx - 8, hy - 3, 2.6, 0, Math.PI * 2);
-    ctx.arc(hx + 8, hy - 2, 2.6, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    ctx.strokeStyle = PAPER_PALETTE.inkCss;
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(hx - 8, hy - 3, 4.2, 0.2, Math.PI - 0.2, false);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(hx + 8, hy - 2, 4.2, 0.2, Math.PI - 0.2, false);
-    ctx.stroke();
+    ctx.rect(pad, pad, len, h);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255, 253, 245, 0.42)';
+    for (let x = pad - 10; x < pad + len + 20; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x, pad);
+      ctx.lineTo(x + 14, pad);
+      ctx.lineTo(x + 4, pad + h);
+      ctx.lineTo(x - 10, pad + h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    applyPaperGrain(ctx, w, hh, 67);
+  });
+  return { key, texW, texH };
+}
+
+function pickRandomVariants(count) {
+  const pool = [...FATTY_VARIANTS];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-
-  applyPaperGrain(ctx, w, h, awake ? 29 : 23);
+  return pool.slice(0, count);
 }
 
 export default {
   id: 'dont_wake',
-  title: "Don't Wake!",
-  prompt: "DON'T WAKE!",
+  title: "Don't Wake Fatty!",
+  prompt: "DON'T WAKE FATTY!",
   control: 'twist',
   durationSec: 4.5,
   winOnTimeout: true,
   showHills: true,
-  usesMatter: false,
+  usesMatter: true,
   iconShapes: [
-    { tag: 'polygon', points: '16,28 20,11 30,22', fill: '#e29969' },
-    { tag: 'polygon', points: '48,28 44,11 34,22', fill: '#e29969' },
-    { tag: 'ellipse', cx: 32, cy: 36, rx: 20, ry: 16, fill: '#f2ebd9' },
-    { tag: 'circle', cx: 42, cy: 31, r: 7, fill: '#e29969' },
+    { tag: 'polygon', points: '16,28 20,11 30,22', fill: '#e9b949' },
+    { tag: 'polygon', points: '48,28 44,11 34,22', fill: '#e9b949' },
+    { tag: 'ellipse', cx: 32, cy: 36, rx: 20, ry: 16, fill: '#f3d06b' },
+    { tag: 'rect', x: 14, y: 24, width: 36, height: 5, rx: 2, fill: '#e4a83b' },
     { tag: 'path', d: 'M22,35 Q25,38 28,35', fill: 'none', stroke: '#3a2a1d', strokeWidth: 2.4, strokeLinecap: 'round' },
     { tag: 'path', d: 'M36,35 Q39,38 42,35', fill: 'none', stroke: '#3a2a1d', strokeWidth: 2.4, strokeLinecap: 'round' },
     { tag: 'polygon', points: '29,39 35,39 32,43', fill: '#dc5747' },
   ],
 
+  preload(scene) {
+    if (!scene.textures.exists(FATTY_SLEEP_KEY)) {
+      scene.load.image(FATTY_SLEEP_KEY, fattySleepUrl);
+    }
+    if (!scene.textures.exists(FATTY_AWAKE_KEY)) {
+      scene.load.image(FATTY_AWAKE_KEY, fattyAwakeUrl);
+    }
+  },
+
+  // Per-game difficulty curve: for Don't Wake!, LONGER survival time = harder!
+  // Level 1-2 -> Difficulty 1 (1 cat, matte plank, shorter punchy timer)
+  // Level 3-5 -> Difficulty 2 (1 cat, glossy slippery teal plank)
+  // Level 6+ (round 21+) -> Difficulty 3 (2 cats of different weights on a longer 350px lever)
+  getDifficulty(level = 1) {
+    if (level <= 2) {
+      return {
+        tier: 1,
+        durationSec: level === 1 ? 3.2 : 3.7,
+        plankLen: 284,
+        plankFriction: 0.008,
+        minTilt: 17,
+        maxTilt: 21,
+        slideSpeed: 1.35,
+        catCount: 1,
+        slippery: false,
+      };
+    }
+    if (level <= 5) {
+      return {
+        tier: 2,
+        durationSec: 3.8 + (level - 3) * 0.4,
+        plankLen: 268,
+        plankFriction: 0.003,
+        minTilt: 18,
+        maxTilt: 22,
+        slideSpeed: 1.5,
+        catCount: 1,
+        slippery: true,
+      };
+    }
+    return {
+      tier: 3,
+      durationSec: Math.min(7.2, 5.2 + (level - 6) * 0.4),
+      plankLen: 350,
+      plankFriction: 0.006,
+      minTilt: 15,
+      maxTilt: 19,
+      slideSpeed: 1.25,
+      catCount: 2,
+      slippery: false,
+    };
+  },
+
   createLogic(scene, sdk) {
     const { width, height } = scene.scale;
+    const MatterBody = Phaser.Physics.Matter.Matter.Body;
+    const level = Math.max(1, sdk.level || 1);
+    const cfg = this.getDifficulty(level);
+
     const pivotX = width / 2;
     const pivotY = height * 0.58;
-    const plankLen = 294;
-    const plankHalf = plankLen / 2;
     const plankH = 22;
-    const ballR = 24;
+    const plankHalf = cfg.plankLen / 2;
 
-    // 1. Matte teal rounded-tip fulcrum triangle (NO black outline, soft shadow)
+    // 1. Matte teal rounded-tip fulcrum triangle
     createPaperTexture(scene, 'dw_fulcrum', 120, 118, (ctx, w, h) => {
       drawPaperCutout(ctx, PAPER_PALETTE.tealCss, () => {
         ctx.moveTo(w / 2 - 9, 14);
@@ -235,90 +191,90 @@ export default {
     });
     scene.add.image(pivotX, pivotY + 38, 'dw_fulcrum').setDisplaySize(120, 118).setDepth(15);
 
-    // 2. Matte mustard seesaw plank via shared PaperKit helper
-    const plankTex = createPaperPlankTexture(scene, 'dw_plank', plankLen, plankH, {
-      color: PAPER_PALETTE.mustardCss,
-      seed: 37,
+    // 2. Seesaw plank visual + kinematic static Matter body
+    const plankTex = cfg.slippery
+      ? createSlipperyPlankTexture(scene, `dw_plank_slip_${cfg.plankLen}`, cfg.plankLen, plankH)
+      : createPaperPlankTexture(scene, `dw_plank_${cfg.plankLen}`, cfg.plankLen, plankH, {
+          color: PAPER_PALETTE.mustardCss,
+          seed: 37,
+        });
+
+    const tiltDir = Math.random() < 0.5 ? -1 : 1;
+    const initialTiltDeg = tiltDir * (cfg.minTilt + Math.random() * (cfg.maxTilt - cfg.minTilt));
+    const initialRad = (initialTiltDeg * Math.PI) / 180;
+
+    const plankBody = scene.matter.add.rectangle(pivotX, pivotY, cfg.plankLen, plankH, {
+      isStatic: true,
+      friction: cfg.plankFriction,
+      frictionStatic: 0,
+      restitution: 0.04,
+      angle: initialRad,
     });
 
-    // 3. Sleeping & Awake papercraft cat textures
-    createPaperTexture(scene, 'dw_cat_sleep', 112, 86, (ctx, w, h) => drawPaperCat(ctx, w, h, false));
-    createPaperTexture(scene, 'dw_cat_awake', 112, 86, (ctx, w, h) => drawPaperCat(ctx, w, h, true));
-
-    // 4. Striped coral-and-teal cut-paper ball (exact match to style_1_papercraft.jpg)
-    const ballTexSize = ballR * 2 + 24;
-    createPaperTexture(scene, 'dw_ball', ballTexSize, ballTexSize, (ctx, w, h) => {
-      const cx = w / 2;
-      const cy = h / 2;
-      drawPaperCutout(ctx, PAPER_PALETTE.coralCss, () => {
-        ctx.arc(cx, cy, ballR, 0, Math.PI * 2);
-      });
-
-      // Layered curved teal paper stripe
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, ballR, 0, Math.PI * 2);
-      ctx.clip();
-      withPaperShadow(ctx, 'low', () => {
-        ctx.strokeStyle = PAPER_PALETTE.tealCss;
-        ctx.lineWidth = 10;
-        ctx.beginPath();
-        ctx.arc(cx - 12, cy - 10, ballR + 4, 0.15, Math.PI * 0.85, false);
-        ctx.stroke();
-      });
-      ctx.restore();
-      applyPaperGrain(ctx, w, h, 41);
-    });
-
-    // Assemble rotating seesaw container
-    const seesaw = scene.add.container(pivotX, pivotY).setDepth(25);
     const plankImg = scene.add
-      .image(0, 0, plankTex.key)
-      .setDisplaySize(plankTex.texW, plankTex.texH);
-    seesaw.add(plankImg);
+      .image(pivotX, pivotY, plankTex.key)
+      .setDisplaySize(plankTex.texW, plankTex.texH)
+      .setRotation(initialRad)
+      .setDepth(22);
 
-    // Sleeping cat on the LEFT side (matching style_1_papercraft.jpg!)
-    const catX = -plankHalf + 56;
-    const catY = -plankH / 2 - 28;
-    const catSprite = scene.add
-      .image(catX, catY, 'dw_cat_sleep')
-      .setDisplaySize(112, 86);
-    seesaw.add(catSprite);
+    // 3. Spawn 1 or 2 randomized sleeping Fatty cats with distinct weights/sizes
+    const variants = pickRandomVariants(cfg.catCount);
+    const spawnOffsets =
+      cfg.catCount === 2
+        ? [-42 + Math.random() * 14, 28 + Math.random() * 14]
+        : [-tiltDir * (Math.random() * 18) + (Math.random() - 0.5) * 20];
 
-    // Raised cut-paper Z Z Z letters
-    const zzz = scene.add
-      .text(catX + 36, catY - 36, 'z Z', {
-        fontFamily: '"Trebuchet MS", "Arial Black", sans-serif',
-        fontSize: '20px',
-        fontStyle: 'bold',
-        color: PAPER_PALETTE.creamLightCss,
-      })
-      .setOrigin(0.5)
-      .setShadow(1, 3, 'rgba(60, 42, 24, 0.35)', 4, false, true);
-    seesaw.add(zzz);
+    const cats = variants.map((variant, idx) => {
+      const localX = spawnOffsets[idx];
+      const normalDist = plankH / 2 + variant.bodyH / 2 + 1;
+      const sx = pivotX + localX * Math.cos(initialRad) + normalDist * Math.sin(initialRad);
+      const sy = pivotY + localX * Math.sin(initialRad) - normalDist * Math.cos(initialRad);
 
-    // Rolling ball starts on the RIGHT side (matching style_1_papercraft.jpg!)
-    const ball = scene.add
-      .image(76, -plankH / 2 - ballR + 1, 'dw_ball')
-      .setDisplaySize(ballTexSize, ballTexSize);
-    seesaw.add(ball);
+      const body = scene.matter.add.rectangle(sx, sy, variant.bodyW, variant.bodyH, {
+        mass: variant.mass,
+        friction: variant.friction,
+        frictionStatic: 0,
+        frictionAir: variant.frictionAir,
+        restitution: variant.restitution,
+        chamfer: { radius: 8 },
+        angle: initialRad,
+      });
 
-    // 3D metallic brass split-pin brad right over the pivot
-    createBrassPinSprite(scene, pivotX, pivotY, 11, 35);
+      const shadow = scene.add
+        .image(sx + 2, sy + 4, FATTY_SLEEP_KEY)
+        .setDisplaySize(variant.dispW, variant.dispH)
+        .setRotation(initialRad)
+        .setTint(0x3a2a1d)
+        .setAlpha(0.2)
+        .setDepth(26 + idx * 2);
 
-    // Silky-smooth arcade seesaw physics via shared TiltTrack helper
-    const track = createTiltTrack({
-      startPos: 74,
-      startVel: -22, // gentle initial roll toward the sleeping cat
-      gravity: 580,
-      damping: 1.15,
-      maxTiltDeg: 24,
-      angleScale: 0.85,
+      const sprite = scene.add
+        .image(sx, sy, FATTY_SLEEP_KEY)
+        .setDisplaySize(variant.dispW, variant.dispH)
+        .setRotation(initialRad)
+        .setDepth(27 + idx * 2);
+
+      const zzz = scene.add
+        .text(sx + variant.dispW * 0.24, sy - variant.dispH * 0.52, 'z Z', {
+          fontFamily: '"Trebuchet MS", "Arial Black", sans-serif',
+          fontSize: variant.id === 'mini_fatty' ? '16px' : '20px',
+          fontStyle: 'bold',
+          color: PAPER_PALETTE.creamLightCss,
+        })
+        .setOrigin(0.5)
+        .setShadow(1, 3, 'rgba(60, 42, 24, 0.35)', 4, false, true)
+        .setDepth(34);
+
+      return { variant, body, shadow, sprite, zzz };
     });
+
+    // 4. 3D metallic brass split-pin brad right over the pivot
+    createBrassPinSprite(scene, pivotX, pivotY, 11, 36);
+
     let elapsed = 0;
     let resolved = false;
+    let launched = false;
 
-    sdk.sensors.recenter();
     sdk.sensors.setRatchet(0);
 
     return {
@@ -326,42 +282,94 @@ export default {
         if (resolved) return;
         elapsed += dt;
 
-        const { boardRad, pos: ballPos } = track.step(sdk.sensors.smoothAngle, dt, sdk.tempo);
-        seesaw.setRotation(boardRad);
-
-        ball.x = ballPos;
-        ball.rotation = ballPos / ballR;
-
-        // Subtle peaceful cat breathing + floating Zzz
-        catSprite.scaleY = 0.5 * (1 + Math.sin(elapsed * 3.2) * 0.025);
-        zzz.y = catY - 36 + Math.sin(elapsed * 3.6) * 4;
-
-        // Bonk the sleeping cat on the left!
-        if (ballPos <= catX + 34 + ballR) {
-          resolved = true;
-          catSprite.setTexture('dw_cat_awake');
-          zzz.setText('!!');
-          zzz.setColor(PAPER_PALETTE.coralCss);
-          sdk.sfx.play('wakeup');
-          sdk.sensors.hapticTick('heavy');
-          sdk.juice.shake(150, 0.008);
-          scene.tweens.add({
-            targets: catSprite,
-            y: catY - 30,
-            duration: 140,
-            yoyo: true,
-            ease: 'Quad.easeOut',
-          });
-          sdk.lose();
-          return;
+        // Apply initial downhill slide impulse on the first active frame after 3-2-1
+        if (!launched) {
+          launched = true;
+          const slideSpeed = cfg.slideSpeed;
+          for (let i = 0; i < cats.length; i++) {
+            MatterBody.setVelocity(cats[i].body, {
+              x: tiltDir * Math.cos(initialRad) * slideSpeed,
+              y: tiltDir * Math.sin(initialRad) * slideSpeed,
+            });
+          }
         }
 
-        // Fall off the right edge!
-        if (ballPos > plankHalf + 12) {
-          resolved = true;
-          sdk.sensors.hapticTick('medium');
-          sdk.juice.shake(120, 0.006);
-          sdk.lose();
+        // Player physically counter-tilts the initial random lean to catch & settle Fatty
+        const boardDeg = Math.max(-36, Math.min(36, initialTiltDeg + sdk.sensors.smoothAngle * 1.15));
+        const boardRad = (boardDeg * Math.PI) / 180;
+        MatterBody.setAngle(plankBody, boardRad);
+        plankImg.setRotation(boardRad);
+
+        for (let i = 0; i < cats.length; i++) {
+          const c = cats[i];
+          const { x, y } = c.body.position;
+          const spriteY = y - 5;
+          c.shadow.setPosition(x + 2, spriteY + 4);
+          c.shadow.setRotation(c.body.angle);
+          c.sprite.setPosition(x, spriteY);
+          c.sprite.setRotation(c.body.angle);
+          c.zzz.setPosition(
+            x + c.variant.dispW * 0.24,
+            spriteY - c.variant.dispH * 0.52 + Math.sin(elapsed * 3.6 + i) * 4
+          );
+
+          // Fell off the seesaw -> Fatty wakes up in mid-air!
+          const offEdge =
+            y > pivotY + 100 ||
+            (Math.abs(x - pivotX) > plankHalf + 12 && y > pivotY + 14);
+
+          if (offEdge) {
+            resolved = true;
+            // Clear the fallen Fatty immediately with a crisp paper puff instead of leaving it lingering
+            c.shadow.setVisible(false);
+            c.sprite.setVisible(false);
+            c.zzz.setVisible(false);
+            sdk.juice.confetti(
+              Math.max(36, Math.min(width - 36, x)),
+              Math.max(80, Math.min(height - 70, y)),
+              { count: 12 }
+            );
+            sdk.sfx.play('wakeup');
+            sdk.sensors.hapticTick('heavy');
+            sdk.juice.shake(120, 0.008);
+            sdk.lose(90);
+            return;
+          }
+        }
+
+        // Gentle rhythmic nap breathing ticks
+        if (Math.floor(elapsed * 1.8) !== Math.floor((elapsed - dt) * 1.8)) {
+          sdk.sensors.hapticTick('light');
+        }
+      },
+
+      onOutcome(won) {
+        resolved = true;
+        if (won) {
+          cats.forEach((c) => {
+            c.zzz.setVisible(false);
+            sdk.juice.pop(c.sprite, { scaleMult: 1.1, duration: 180 });
+            const heart = scene.add
+              .text(c.sprite.x, c.sprite.y - c.variant.dispH * 0.58, '♥', {
+                fontFamily: '"Trebuchet MS", "Arial Black", sans-serif',
+                fontSize: '36px',
+                fontStyle: 'bold',
+                color: PAPER_PALETTE.coralCss,
+              })
+              .setOrigin(0.5)
+              .setScale(0.2)
+              .setShadow(0, 4, 'rgba(58, 42, 29, 0.34)', 6, false, true)
+              .setDepth(44);
+            scene.tweens.add({
+              targets: heart,
+              y: heart.y - 34,
+              scaleX: 1.25,
+              scaleY: 1.25,
+              duration: 460,
+              ease: 'Back.easeOut',
+            });
+          });
+          sdk.juice.confetti(pivotX, pivotY - 40);
         }
       },
     };

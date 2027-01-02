@@ -1,0 +1,20 @@
+{
+  "minigamesBanner": {
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "rotate": 0
+  },
+  "minigamesCount": {
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "rotate": 0
+  },
+  "minigamesGrid": {
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "rotate": 0
+  }
+}

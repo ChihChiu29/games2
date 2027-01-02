@@ -22,6 +22,9 @@ export default defineConfig({
       projectRoot,
       layouts: {
         cover: 'src/config/cover_layout.json',
+        hub: 'src/config/hub_layout.json',
+        chapters: 'src/config/chapters_layout.json',
+        minigames: 'src/config/minigames_layout.json',
       },
     }),
   ],

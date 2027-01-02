@@ -43,6 +43,12 @@
   pointer-events: none;
 }
 
+.rle-hover-flip-top > .rle-hover-label {
+  top: 2px;
+  left: 2px;
+  border-radius: 4px;
+}
+
 .rle-box {
   position: fixed;
   box-sizing: border-box;
@@ -74,7 +80,8 @@
   pointer-events: auto;
 }
 
-.rle-box-flip-handles > .rle-box-label {
+.rle-box-flip-handles > .rle-box-label,
+.rle-box-rot-inside > .rle-box-label {
   top: 2px;
   left: 2px;
   border-radius: 4px;
@@ -88,6 +95,19 @@
 .rle-box-flip-handles > .rle-rot-handle {
   top: auto;
   bottom: -38px;
+}
+
+.rle-box-rot-inside > .rle-rot-stem {
+  top: 2px;
+  height: 18px;
+}
+
+.rle-box-rot-inside > .rle-rot-handle {
+  top: 18px;
+}
+
+.rle-box-badge-inside > .rle-live-badge {
+  bottom: 6px;
 }
 
 .rle-box-selected > .rle-box-label {

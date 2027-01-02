@@ -43,11 +43,23 @@ function findMatchingSavedSelector(el, layout) {
   return null;
 }
 
-function NumericField({ label, value, min = -Infinity, max = Infinity, round, onPreview, onCommit }) {
+function NumericField({
+  label,
+  value,
+  min = -Infinity,
+  max = Infinity,
+  round,
+  onFocusStart,
+  onPreview,
+  onCommit,
+  onRevert,
+}) {
   const [draft, setDraft] = useState(() => String(value));
   const [focused, setFocused] = useState(false);
+  const initialValueRef = useRef(value);
   const changedRef = useRef(false);
-  const committedRef = useRef(false);
+  const committedRef = useRef(true);
+  const latestCommitRef = useRef(null);
 
   useEffect(() => {
     if (!focused) {
@@ -57,27 +69,41 @@ function NumericField({ label, value, min = -Infinity, max = Infinity, round, on
 
   const parseComplete = (raw) => {
     const trimmed = raw.trim();
-    if (!/^-?\d+(\.\d+)?$/.test(trimmed)) return null;
+    if (!/^[+-]?(\d+(\.\d+)?|\.\d+)$/.test(trimmed)) return null;
     const n = Number(trimmed);
     return Number.isFinite(n) ? n : null;
   };
 
+  latestCommitRef.current = () => {
+    if (!committedRef.current && changedRef.current) {
+      committedRef.current = true;
+      changedRef.current = false;
+      onCommit(value, true);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      latestCommitRef.current?.();
+    };
+  }, []);
+
   const commitValue = (raw) => {
     const parsed = parseComplete(raw);
     if (parsed === null) {
-      setDraft(String(value));
-      if (changedRef.current) {
-        onCommit(value, true);
-      }
+      const orig = initialValueRef.current;
+      setDraft(String(orig));
       changedRef.current = false;
       committedRef.current = true;
+      onRevert(orig);
       return;
     }
     const clamped = round(Math.max(min, Math.min(max, parsed)));
+    const didChange = changedRef.current || clamped !== initialValueRef.current;
     setDraft(String(clamped));
-    onCommit(clamped, changedRef.current || clamped !== value);
     changedRef.current = false;
     committedRef.current = true;
+    onCommit(clamped, didChange);
   };
 
   return (
@@ -89,9 +115,10 @@ function NumericField({ label, value, min = -Infinity, max = Infinity, round, on
         value={draft}
         onFocus={() => {
           setFocused(true);
+          initialValueRef.current = value;
           changedRef.current = false;
           committedRef.current = false;
-          onPreview(null, true);
+          onFocusStart();
         }}
         onChange={(e) => {
           const raw = e.target.value;
@@ -101,7 +128,7 @@ function NumericField({ label, value, min = -Infinity, max = Infinity, round, on
             if (min > 0 && parsed < min) return;
             const clamped = round(Math.max(min, Math.min(max, parsed)));
             changedRef.current = true;
-            onPreview(clamped, false);
+            onPreview(clamped);
           }
         }}
         onBlur={(e) => {
@@ -118,6 +145,11 @@ function NumericField({ label, value, min = -Infinity, max = Infinity, round, on
           } else if (e.key === 'Escape') {
             e.preventDefault();
             e.stopPropagation();
+            const orig = initialValueRef.current;
+            setDraft(String(orig));
+            changedRef.current = false;
+            committedRef.current = true;
+            onRevert(orig);
             e.currentTarget.blur();
           }
         }}
@@ -325,6 +357,10 @@ export function LayoutEditorOverlay() {
 
   const startDrag = useCallback(
     (e, selector, mode, rect) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (document.activeElement && document.activeElement.closest?.('.rle-toolbar')) {
+        document.activeElement.blur?.();
+      }
       e.preventDefault();
       e.stopPropagation();
       if (dragCleanupRef.current) {
@@ -347,6 +383,7 @@ export function LayoutEditorOverlay() {
       }
 
       dragRef.current = {
+        pointerId: e.pointerId,
         selector,
         mode,
         startClientX: e.clientX,
@@ -362,7 +399,7 @@ export function LayoutEditorOverlay() {
 
       const onPointerMove = (ev) => {
         const d = dragRef.current;
-        if (!d) return;
+        if (!d || ev.pointerId !== d.pointerId) return;
 
         if (!d.moved) {
           const distMoved = Math.hypot(ev.clientX - d.startClientX, ev.clientY - d.startClientY);
@@ -417,8 +454,9 @@ export function LayoutEditorOverlay() {
         dragRef.current = null;
       };
 
-      const onPointerUp = () => {
+      const onPointerUp = (ev) => {
         const d = dragRef.current;
+        if (ev && d && ev.pointerId !== d.pointerId) return;
         cleanupListeners();
         dragCleanupRef.current = null;
         setSnapGuideX(null);
@@ -463,6 +501,10 @@ export function LayoutEditorOverlay() {
   const handleRootPointerDown = useCallback(
     (e) => {
       if (e.target !== e.currentTarget) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (document.activeElement && document.activeElement.closest?.('.rle-toolbar')) {
+        document.activeElement.blur?.();
+      }
       const el = pickElementAtPoint(e.clientX, e.clientY);
       if (!el) {
         setSelectedSelector(null);
@@ -535,7 +577,7 @@ export function LayoutEditorOverlay() {
       {/* Hover preview box for picking any DOM element */}
       {hoverRect && (
         <div
-          className="rle-hover-box"
+          className={`rle-hover-box ${hoverRect.top < 22 ? 'rle-hover-flip-top' : ''}`}
           style={{
             left: `${hoverRect.left}px`,
             top: `${hoverRect.top}px`,
@@ -555,13 +597,25 @@ export function LayoutEditorOverlay() {
       {/* Interactive bounding boxes & gizmos for saved + selected elements */}
       {rects.map((rect) => {
         const isSelected = rect.selector === selectedSelector;
-        const flipHandles = rect.top < 46;
+        const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
+        const nearTop = rect.top < 46;
+        const hasBottomRoom = rect.top + rect.height + 46 <= vh;
+        const flipRotBottom = nearTop && hasBottomRoom;
+        const flipRotInside = nearTop && !hasBottomRoom;
+        const badgeInside = flipRotBottom || rect.top + rect.height + 32 > vh;
+        const boxClasses = [
+          'rle-box',
+          isSelected ? 'rle-box-selected' : '',
+          flipRotBottom ? 'rle-box-flip-handles' : '',
+          flipRotInside ? 'rle-box-rot-inside' : '',
+          badgeInside ? 'rle-box-badge-inside' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
         return (
           <div
             key={rect.selector}
-            className={`rle-box ${isSelected ? 'rle-box-selected' : ''} ${
-              flipHandles ? 'rle-box-flip-handles' : ''
-            }`}
+            className={boxClasses}
             style={{
               left: `${rect.left}px`,
               top: `${rect.top}px`,
@@ -697,96 +751,47 @@ export function LayoutEditorOverlay() {
 
             {selectedSelector && selectedTransform && (
               <div className="rle-fields">
-                <NumericField
-                  key={`${selectedSelector}:x`}
-                  label="X"
-                  value={selectedTransform.x}
-                  round={round1}
-                  onPreview={(val, isFocus) => {
-                    if (isFocus) {
+                {[
+                  { key: 'x', label: 'X', value: selectedTransform.x, round: round1 },
+                  { key: 'y', label: 'Y', value: selectedTransform.y, round: round1 },
+                  {
+                    key: 'scale',
+                    label: 'Scale',
+                    value: selectedTransform.scale,
+                    min: 0.1,
+                    max: 5,
+                    round: round2,
+                  },
+                  { key: 'rotate', label: 'Rot°', value: selectedTransform.rotate, round: round1 },
+                ].map((f) => (
+                  <NumericField
+                    key={`${selectedSelector}:${f.key}`}
+                    label={f.label}
+                    value={f.value}
+                    min={f.min}
+                    max={f.max}
+                    round={f.round}
+                    onFocusStart={() => {
                       const snap = {};
                       for (const [k, v] of Object.entries(layoutRef.current)) snap[k] = { ...v };
                       fieldSnapshotRef.current = snap;
-                      return;
-                    }
-                    updateItem(selectedSelector, { x: val }, { recordHistory: false });
-                  }}
-                  onCommit={(val, didChange) => {
-                    updateItem(selectedSelector, { x: val }, { recordHistory: false });
-                    if (didChange && fieldSnapshotRef.current) {
-                      commitHistorySnapshot(fieldSnapshotRef.current);
-                    }
-                    fieldSnapshotRef.current = null;
-                  }}
-                />
-                <NumericField
-                  key={`${selectedSelector}:y`}
-                  label="Y"
-                  value={selectedTransform.y}
-                  round={round1}
-                  onPreview={(val, isFocus) => {
-                    if (isFocus) {
-                      const snap = {};
-                      for (const [k, v] of Object.entries(layoutRef.current)) snap[k] = { ...v };
-                      fieldSnapshotRef.current = snap;
-                      return;
-                    }
-                    updateItem(selectedSelector, { y: val }, { recordHistory: false });
-                  }}
-                  onCommit={(val, didChange) => {
-                    updateItem(selectedSelector, { y: val }, { recordHistory: false });
-                    if (didChange && fieldSnapshotRef.current) {
-                      commitHistorySnapshot(fieldSnapshotRef.current);
-                    }
-                    fieldSnapshotRef.current = null;
-                  }}
-                />
-                <NumericField
-                  key={`${selectedSelector}:scale`}
-                  label="Scale"
-                  value={selectedTransform.scale}
-                  min={0.1}
-                  max={5}
-                  round={round2}
-                  onPreview={(val, isFocus) => {
-                    if (isFocus) {
-                      const snap = {};
-                      for (const [k, v] of Object.entries(layoutRef.current)) snap[k] = { ...v };
-                      fieldSnapshotRef.current = snap;
-                      return;
-                    }
-                    updateItem(selectedSelector, { scale: val }, { recordHistory: false });
-                  }}
-                  onCommit={(val, didChange) => {
-                    updateItem(selectedSelector, { scale: val }, { recordHistory: false });
-                    if (didChange && fieldSnapshotRef.current) {
-                      commitHistorySnapshot(fieldSnapshotRef.current);
-                    }
-                    fieldSnapshotRef.current = null;
-                  }}
-                />
-                <NumericField
-                  key={`${selectedSelector}:rotate`}
-                  label="Rot°"
-                  value={selectedTransform.rotate}
-                  round={round1}
-                  onPreview={(val, isFocus) => {
-                    if (isFocus) {
-                      const snap = {};
-                      for (const [k, v] of Object.entries(layoutRef.current)) snap[k] = { ...v };
-                      fieldSnapshotRef.current = snap;
-                      return;
-                    }
-                    updateItem(selectedSelector, { rotate: val }, { recordHistory: false });
-                  }}
-                  onCommit={(val, didChange) => {
-                    updateItem(selectedSelector, { rotate: val }, { recordHistory: false });
-                    if (didChange && fieldSnapshotRef.current) {
-                      commitHistorySnapshot(fieldSnapshotRef.current);
-                    }
-                    fieldSnapshotRef.current = null;
-                  }}
-                />
+                    }}
+                    onPreview={(val) => {
+                      updateItem(selectedSelector, { [f.key]: val }, { recordHistory: false });
+                    }}
+                    onCommit={(val, didChange) => {
+                      updateItem(selectedSelector, { [f.key]: val }, { recordHistory: false });
+                      if (didChange && fieldSnapshotRef.current) {
+                        commitHistorySnapshot(fieldSnapshotRef.current);
+                      }
+                      fieldSnapshotRef.current = null;
+                    }}
+                    onRevert={(origVal) => {
+                      updateItem(selectedSelector, { [f.key]: origVal }, { recordHistory: false });
+                      fieldSnapshotRef.current = null;
+                    }}
+                  />
+                ))}
               </div>
             )}
 

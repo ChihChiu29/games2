@@ -105,18 +105,22 @@ function resolveEditEnabled() {
  * - In dev: adds a persistent top-right `✎ Edit` button (when `?edit=1`) and `Alt+E` shortcut
  *   to click, drag, scale, rotate, and save ANY DOM element on any screen.
  */
+function LayoutEditorRootProd({ initialLayout = {}, children = null }) {
+  const cssText = useMemo(
+    () => buildCssText(normalizeLayoutMap(initialLayout)),
+    [initialLayout]
+  );
+  return (
+    <>
+      {cssText ? <style data-rle-styles="">{cssText}</style> : null}
+      {children}
+    </>
+  );
+}
+
 export function LayoutEditorRoot(props) {
   if (!import.meta.env.DEV) {
-    const cssText = useMemo(
-      () => buildCssText(normalizeLayoutMap(props.initialLayout)),
-      [props.initialLayout]
-    );
-    return (
-      <>
-        {cssText ? <style data-rle-styles="">{cssText}</style> : null}
-        {props.children ?? null}
-      </>
-    );
+    return <LayoutEditorRootProd {...props} />;
   }
   return <LayoutEditorRootDev {...props} />;
 }

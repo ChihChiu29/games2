@@ -15,14 +15,7 @@ const IS_LOCAL_REPO =
 
 const ASSET_BASE = IS_LOCAL_REPO ? '..' : RAW_BASE;
 
-const BANNERS = [
-  { key: '2027-01-onsen-shrine', live: true },
-  { key: '2027-01-starlight-fluff', live: false },
-  { key: '2027-01-deepspace-pals', live: false },
-  { key: '2026-12-pusheen-cats', live: false },
-  { key: '2026-12-santa-fluffy', live: false },
-  { key: '2026-12-corner-pals', live: false },
-];
+const CURRENT_BANNER_KEY = '2027-01-onsen-shrine';
 
 const UI_THEMES = [
   { id: 'glass', swatch: '#f4d9c8', metaColor: '#f6e1d3', en: 'Frosted Glass', zh: '霧面玻璃', ko: '프로스트 글래스' },
@@ -75,14 +68,12 @@ const I18N = {
     step3Desc:
       'Every 10,000 steps earns a gacha pull with a guaranteed Rare+ every 3 pulls. Duplicate pulls awaken stars (★1→★5 MAX), and 5♥ affection unlocks custom postcards!',
     bannerEyebrow: 'LIVE SEASONAL COLLECTION',
-    bannerSectionTitle: 'Monthly Pet Banners & Postcards',
+    bannerSectionTitle: 'Current Season Banner & Postcards',
     bannerSectionSub:
-      'Up to 3 featured pets are revealed per season — the rest stay as mystery silhouettes to discover in-game. Tap revealed pets for their 5♥ souvenir postcard!',
-    bannerTabsAria: 'Seasonal banners',
+      'Up to 3 featured pets are revealed for the current season — the rest stay as mystery silhouettes to discover in-game. Tap revealed pets for their 5♥ souvenir postcard!',
     loadingBanner: 'Loading banner…',
     loadingText: 'Loading…',
     loadError: 'Could not load banner ({error}).',
-    liveTagShort: 'LIVE',
     filterAll: 'All',
     rarityLegend: 'Legend',
     rarityEpic: 'Epic',
@@ -94,7 +85,6 @@ const I18N = {
     allMysteryNote: 'All pets in this rarity tier stay as mystery silhouettes — discover them in-game!',
     emptyRarityNote: 'No pets in this rarity tier for this season.',
     statusLive: 'CURRENT SEASON',
-    statusArchive: 'PAST / FEATURED',
     bannerRules: '{steps} steps / pull · Guaranteed Rare+ every {pity} pulls',
     themesEyebrow: 'MAKE IT YOURS',
     themesTitle: '7 Handcrafted Visual Themes',
@@ -173,13 +163,11 @@ const I18N = {
     step3Title: '抽寵 & 星級覺醒',
     step3Desc: '每走 10,000 步就能抽一次寵，每 3 抽保底稀有以上！重複抽到會提升星級覺醒（★1→★5 MAX），滿 5♥ 解鎖專屬紀念明信片。',
     bannerEyebrow: '季節限定圖鑑',
-    bannerSectionTitle: '當季寵物卡池與 5♥ 明信片',
-    bannerSectionSub: '每季公開 3 隻主打寵物，其餘保留神秘輪廓等你進遊戲親自抽卡揭曉！點擊已公開寵物可預覽 5♥ 紀念明信片。',
-    bannerTabsAria: '季節卡池分頁',
+    bannerSectionTitle: '本期限定卡池與 5♥ 明信片',
+    bannerSectionSub: '本期公開 3 隻主打寵物，其餘保留神秘輪廓等你進遊戲親自抽卡揭曉！點擊已公開寵物可預覽 5♥ 紀念明信片。',
     loadingBanner: '載入卡池中…',
     loadingText: '載入中…',
     loadError: '無法載入卡池（{error}）。',
-    liveTagShort: '當季',
     filterAll: '全部',
     rarityLegend: '傳說',
     rarityEpic: '史詩',
@@ -191,7 +179,6 @@ const I18N = {
     allMysteryNote: '此稀有度的寵物皆保留為神秘輪廓，快進遊戲親自抽卡揭曉吧！',
     emptyRarityNote: '本季卡池中此稀有度尚無寵物。',
     statusLive: '當季開放中',
-    statusArchive: '精選 / 歷史卡池',
     bannerRules: '每 {steps} 步抽 1 次 · 每 {pity} 抽保底稀有以上',
     themesEyebrow: '隨心切換心情',
     themesTitle: '7 款原創手作介面主題',
@@ -261,13 +248,11 @@ const I18N = {
     step3Title: '펫 수집 & 별 각성',
     step3Desc: '10,000보마다 1회 뽑기, 3회마다 레어 이상 확정! 중복 펫은 별 각성(★1→★5 MAX)되며, 5♥ 달성 시 기념 엽서를 드립니다.',
     bannerEyebrow: '시즌 컬렉션',
-    bannerSectionTitle: '이달의 펫 배너 & 5♥ 엽서',
-    bannerSectionSub: '시즌별 대표 펫 3종만 공개되며, 나머지는 게임에서 직접 뽑아 확인하는 실루엣으로 숨겨져 있어요. 공개된 펫을 눌러 5♥ 엽서를 미리 보세요!',
-    bannerTabsAria: '시즌 배너 탭',
+    bannerSectionTitle: '이번 시즌 펫 배너 & 5♥ 엽서',
+    bannerSectionSub: '이번 시즌 대표 펫 3종만 공개되며, 나머지는 게임에서 직접 뽑아 확인하는 실루엣으로 숨겨져 있어요. 공개된 펫을 눌러 5♥ 엽서를 미리 보세요!',
     loadingBanner: '배너 불러오는 중…',
     loadingText: '불러오는 중…',
     loadError: '배너를 불러올 수 없습니다 ({error}).',
-    liveTagShort: 'LIVE',
     filterAll: '전체',
     rarityLegend: '전설',
     rarityEpic: '에픽',
@@ -279,7 +264,6 @@ const I18N = {
     allMysteryNote: '이 등급의 펫은 모두 비밀 실루엣입니다 — 게임에서 직접 뽑아 만나보세요!',
     emptyRarityNote: '이번 시즌에는 이 등급의 펫이 없습니다.',
     statusLive: '진행 중 시즌',
-    statusArchive: '추천 / 지난 배너',
     bannerRules: '{steps}보당 1회 뽑기 · {pity}회마다 레어+ 확정',
     themesEyebrow: '내 취향대로',
     themesTitle: '7가지 핸드크래프트 테마',
@@ -326,7 +310,6 @@ const MYSTERY_SILHOUETTE_SVG = `
 
 // State
 let currentLang = detectLang();
-let activeBannerKey = BANNERS[0].key;
 let activeRarity = 'all';
 const seasonCache = new Map();
 const preloadedImages = new Set();
@@ -443,7 +426,6 @@ function applyTranslations() {
   });
 
   document.getElementById('hero-stage')?.setAttribute('aria-label', t('demoAria'));
-  document.getElementById('banner-tabs')?.setAttribute('aria-label', t('bannerTabsAria'));
   document.getElementById('modal-close')?.setAttribute('aria-label', t('modalCloseAria'));
 
   document.querySelectorAll('.lang-btn').forEach((btn) => {
@@ -454,7 +436,6 @@ function applyTranslations() {
 
   renderThemePicker();
   updateDemoLanes();
-  renderBannerTabs();
   renderHeroLiveBadge();
   renderActiveBanner();
   renderDownloadParade();
@@ -463,8 +444,7 @@ function applyTranslations() {
 function renderHeroLiveBadge() {
   const heroBadge = document.getElementById('hero-live-badge');
   if (!heroBadge) return;
-  const liveMeta = BANNERS.find((b) => b.live);
-  const liveSeason = liveMeta ? seasonCache.get(liveMeta.key) : null;
+  const liveSeason = seasonCache.get(CURRENT_BANNER_KEY);
   if (!liveSeason) return;
   const localizedTitle = pickLocal(liveSeason, 'title');
   heroBadge.textContent = `${liveSeason.themeIcon || '✨'} ${t('statusLive')} · ${localizedTitle}`;
@@ -596,31 +576,6 @@ async function fetchSeason(key) {
   return data;
 }
 
-function renderBannerTabs() {
-  const wrap = document.getElementById('banner-tabs');
-  if (!wrap) return;
-  wrap.innerHTML = '';
-  BANNERS.forEach((b) => {
-    const cached = seasonCache.get(b.key);
-    const label = cached ? `${cached.themeIcon || '✨'} ${pickLocal(cached, 'title')}` : b.key;
-    const isActive = b.key === activeBannerKey;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.setAttribute('role', 'tab');
-    btn.setAttribute('aria-selected', String(isActive));
-    btn.className = `banner-tab${isActive ? ' active' : ''}`;
-    btn.innerHTML = `<span>${label}</span>${b.live ? `<span class="tab-live-tag">${t('liveTagShort')}</span>` : ''}`;
-    btn.addEventListener('click', () => {
-      activeBannerKey = b.key;
-      activeRarity = 'all';
-      updateFilterPills();
-      renderBannerTabs();
-      loadAndRenderBanner(b.key);
-    });
-    wrap.appendChild(btn);
-  });
-}
-
 function updateFilterPills() {
   document.querySelectorAll('#rarity-filters .filter-pill').forEach((btn) => {
     const isActive = btn.dataset.rarity === activeRarity;
@@ -636,7 +591,6 @@ async function loadAndRenderBanner(key) {
   }
   try {
     await fetchSeason(key);
-    renderBannerTabs();
     renderActiveBanner();
   } catch (err) {
     if (grid) {
@@ -646,9 +600,8 @@ async function loadAndRenderBanner(key) {
 }
 
 function renderActiveBanner() {
-  const season = seasonCache.get(activeBannerKey);
+  const season = seasonCache.get(CURRENT_BANNER_KEY);
   if (!season) return;
-  const meta = BANNERS.find((b) => b.key === activeBannerKey);
 
   const iconEl = document.getElementById('banner-theme-icon');
   const titleEl = document.getElementById('banner-title');
@@ -659,7 +612,7 @@ function renderActiveBanner() {
   const localizedTitle = pickLocal(season, 'title');
   if (iconEl) iconEl.textContent = season.themeIcon || '✨';
   if (titleEl) titleEl.textContent = localizedTitle;
-  if (statusEl) statusEl.textContent = meta && meta.live ? t('statusLive') : t('statusArchive');
+  if (statusEl) statusEl.textContent = t('statusLive');
   if (rulesEl) {
     rulesEl.textContent = t('bannerRules')
       .replace('{steps}', (season.stepsPerDraw || 10000).toLocaleString())
@@ -755,7 +708,7 @@ function renderActiveBanner() {
   });
 }
 
-/* ---------- Download Parade (Strictly Revealed Legend Pets — Zero Spoilers) ---------- */
+/* ---------- Download Parade (Strictly Current Banner's 3 Revealed Pets) ---------- */
 function renderDownloadParade() {
   const wrap = document.getElementById('download-parade');
   if (!wrap) return;
@@ -766,19 +719,14 @@ function renderDownloadParade() {
       f2: `${ASSET_BASE}/banners/2027-01-onsen-shrine/sprites/ic_char_onsen_snow_crane_2.png`,
     },
     {
-      name: { en: 'Astral Fawn', zh: '逐光星辰鹿', ko: '별빛 은하사슴' },
-      f1: `${ASSET_BASE}/banners/2027-01-starlight-fluff/sprites/ic_char_sf_dawn_stag_1.png`,
-      f2: `${ASSET_BASE}/banners/2027-01-starlight-fluff/sprites/ic_char_sf_dawn_stag_2.png`,
+      name: { en: 'Shrine Fox Maiden', zh: '白狐巫女', ko: '백여우 무녀' },
+      f1: `${ASSET_BASE}/banners/2027-01-onsen-shrine/sprites/ic_char_onsen_kitsune_miko_1.png`,
+      f2: `${ASSET_BASE}/banners/2027-01-onsen-shrine/sprites/ic_char_onsen_kitsune_miko_2.png`,
     },
     {
-      name: { en: 'Unicorn Cat', zh: '獨角獸貓', ko: '유니콘 고양이' },
-      f1: `${ASSET_BASE}/banners/2026-12-pusheen-cats/sprites/ic_char_push_unicorn_1.png`,
-      f2: `${ASSET_BASE}/banners/2026-12-pusheen-cats/sprites/ic_char_push_unicorn_2.png`,
-    },
-    {
-      name: { en: 'Santa Penguin', zh: '聖誕老人企鵝', ko: '산타 펭귄' },
-      f1: `${ASSET_BASE}/banners/2026-12-santa-fluffy/sprites/ic_char_santa_penguin_1.png`,
-      f2: `${ASSET_BASE}/banners/2026-12-santa-fluffy/sprites/ic_char_santa_penguin_2.png`,
+      name: { en: 'Hakama Shiba', zh: '和服柴犬', ko: '하카마 시바견' },
+      f1: `${ASSET_BASE}/banners/2027-01-onsen-shrine/sprites/ic_char_onsen_shiba_hakama_1.png`,
+      f2: `${ASSET_BASE}/banners/2027-01-onsen-shrine/sprites/ic_char_onsen_shiba_hakama_2.png`,
     },
   ];
   wrap.innerHTML = '';
@@ -1052,22 +1000,7 @@ function init() {
   applyTranslations();
   startSpriteLoop();
   loadLiveVersions();
-
-  // Preload active banner first, then warm remaining banner tabs when idle
-  loadAndRenderBanner(activeBannerKey).then(() => {
-    const warmRemaining = () => {
-      BANNERS.slice(1).forEach((b) => {
-        fetchSeason(b.key)
-          .then(() => renderBannerTabs())
-          .catch(() => {});
-      });
-    };
-    if (typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(warmRemaining, { timeout: 2500 });
-    } else {
-      window.setTimeout(warmRemaining, 800);
-    }
-  });
+  loadAndRenderBanner(CURRENT_BANNER_KEY);
 }
 
 init();

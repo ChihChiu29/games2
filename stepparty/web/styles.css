@@ -320,7 +320,6 @@ html[data-theme="sketch"] .pet-card {
 
 html[data-theme="sketch"] .btn-primary,
 html[data-theme="sketch"] .btn-secondary,
-html[data-theme="sketch"] .banner-tab,
 html[data-theme="sketch"] .theme-chip {
   border: 2px solid #3d2c24;
   box-shadow: 3px 3px 0px #3d2c24;
@@ -807,53 +806,6 @@ html[data-theme="sketch"] .pet-card.is-silhouette {
 }
 
 /* Banner Showcase */
-.banner-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-bottom: 18px;
-}
-
-.banner-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 9px 16px;
-  border-radius: 999px;
-  border: 1.5px solid var(--surface-border);
-  background: var(--pill-bg);
-  color: var(--pill-text);
-  font-weight: 800;
-  font-size: 0.88rem;
-  flex-shrink: 0;
-  transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
-}
-
-.banner-tab:hover {
-  transform: translateY(-1px);
-}
-
-.banner-tab.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-fg);
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 32%, transparent);
-}
-
-.banner-tab .tab-live-tag {
-  font-size: 0.65rem;
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-
-.banner-tab.active .tab-live-tag {
-  background: var(--accent-dark);
-  color: var(--accent-fg);
-}
-
 .banner-panel {
   padding: 24px;
 }
@@ -1263,6 +1215,10 @@ html[data-theme="celestial"] .silhouette-svg {
   gap: 14px;
 }
 
+.showcase-parade .parade-tile:first-child {
+  grid-column: 1 / -1;
+}
+
 .parade-tile {
   padding: 14px;
   border-radius: 20px;
@@ -1464,17 +1420,6 @@ html[data-theme="celestial"] .silhouette-svg {
   .banner-panel,
   .download-card {
     padding: 20px;
-  }
-  .banner-tabs {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    overflow-x: auto;
-    padding-bottom: 6px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-  .banner-tabs::-webkit-scrollbar {
-    display: none;
   }
   .pet-grid {
     grid-template-columns: repeat(2, 1fr);

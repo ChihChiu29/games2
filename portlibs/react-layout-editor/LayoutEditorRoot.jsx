@@ -10,6 +10,7 @@ import React, {
 import { createPortal } from 'react-dom';
 
 const DEFAULT_TRANSFORM = Object.freeze({ x: 0, y: 0, scale: 1, rotate: 0 });
+const RLE_STORAGE_KEY = 'rle:enabled';
 
 const LayoutEditorContext = createContext(null);
 
@@ -22,17 +23,45 @@ function normalizeEntry(entry) {
   };
 }
 
+function isIdentity(entry) {
+  if (!entry) return true;
+  return entry.x === 0 && entry.y === 0 && entry.scale === 1 && entry.rotate === 0;
+}
+
 function normalizeLayoutMap(map) {
   const out = {};
   if (map && typeof map === 'object') {
-    for (const [id, entry] of Object.entries(map)) {
-      out[id] = normalizeEntry(entry);
+    for (const [sel, entry] of Object.entries(map)) {
+      if (!sel) continue;
+      const norm = normalizeEntry(entry);
+      if (!isIdentity(norm)) {
+        out[sel] = norm;
+      }
     }
   }
   return out;
 }
 
-const RLE_STORAGE_KEY = 'rle:enabled';
+function buildCssText(layout) {
+  const rules = [];
+  for (const [selector, entry] of Object.entries(layout)) {
+    if (!selector || isIdentity(entry)) continue;
+    const decls = [];
+    if (entry.x !== 0 || entry.y !== 0) {
+      decls.push(`translate: ${entry.x}px ${entry.y}px !important;`);
+    }
+    if (entry.scale !== 1) {
+      decls.push(`scale: ${entry.scale} !important;`);
+    }
+    if (entry.rotate !== 0) {
+      decls.push(`rotate: ${entry.rotate}deg !important;`);
+    }
+    if (decls.length > 0) {
+      rules.push(`${selector} { ${decls.join(' ')} }`);
+    }
+  }
+  return rules.join('\n');
+}
 
 function resolveEditEnabled() {
   if (typeof window === 'undefined') return false;
@@ -69,11 +98,18 @@ function resolveEditEnabled() {
   }
 }
 
-export function LayoutProvider({
-  name = 'default',
+/**
+ * Single-root platform layout editor.
+ * Mount once at the app root (e.g. main.jsx).
+ * - In production: renders ONLY a tiny <style> tag applying layout overrides (zero editor UI).
+ * - In dev: adds a persistent top-right `✎ Edit` button (when `?edit=1`) and `Alt+E` shortcut
+ *   to click, drag, scale, rotate, and save ANY DOM element on any screen.
+ */
+export function LayoutEditorRoot({
+  name = 'layout',
   initialLayout = {},
   saveEndpoint = '/__layout-editor/save',
-  children,
+  children = null,
 }) {
   const [doc, setDoc] = useState(() => ({
     layout: normalizeLayoutMap(initialLayout),
@@ -81,13 +117,13 @@ export function LayoutProvider({
   }));
   const layout = doc.layout;
   const history = doc.history;
+
   const [editParamEnabled] = useState(() => (import.meta.env.DEV ? resolveEditEnabled() : false));
   const [editMode, setEditMode] = useState(false);
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedSelector, setSelectedSelector] = useState(null);
   const [OverlayComponent, setOverlayComponent] = useState(null);
-  const [registryVersion, setRegistryVersion] = useState(0);
 
-  // Sync with HMR updates to initialLayout when not actively dirty
+  // Sync with Vite HMR updates to initialLayout (and in-place custom HMR broadcasts)
   const initialJsonRef = useRef(JSON.stringify(normalizeLayoutMap(initialLayout)));
   useEffect(() => {
     const nextNorm = normalizeLayoutMap(initialLayout);
@@ -98,22 +134,26 @@ export function LayoutProvider({
     }
   }, [initialLayout]);
 
-  // Registered LayoutItem descriptors: id -> { id, label, getElement }
-  const itemsRef = useRef(new Map());
+  useEffect(() => {
+    if (import.meta.env.DEV && import.meta.hot) {
+      const onLayoutUpdated = (payload) => {
+        if (!payload || payload.name !== name) return;
+        const nextNorm = normalizeLayoutMap(payload.layout);
+        const nextJson = JSON.stringify(nextNorm);
+        if (nextJson !== initialJsonRef.current) {
+          initialJsonRef.current = nextJson;
+          setDoc((prev) => ({ layout: nextNorm, history: prev.history }));
+        }
+      };
+      import.meta.hot.on('rle:layout-updated', onLayoutUpdated);
+      return () => {
+        import.meta.hot.off?.('rle:layout-updated', onLayoutUpdated);
+      };
+    }
+    return undefined;
+  }, [name]);
 
-  const registerItem = useCallback((id, label, getElement) => {
-    itemsRef.current.set(id, { id, label: label || id, getElement });
-    setRegistryVersion((v) => v + 1);
-    return () => {
-      const cur = itemsRef.current.get(id);
-      if (cur && cur.getElement === getElement) {
-        itemsRef.current.delete(id);
-        setRegistryVersion((v) => v + 1);
-      }
-    };
-  }, []);
-
-  // Dev-only: Alt+E keyboard shortcut to toggle edit mode on any wrapped screen
+  // Dev-only: Alt+E keyboard shortcut to toggle edit mode on any screen
   useEffect(() => {
     if (!import.meta.env.DEV) return undefined;
     const onKeyDown = (e) => {
@@ -144,8 +184,8 @@ export function LayoutProvider({
   }, [editMode, OverlayComponent]);
 
   const getItemTransform = useCallback(
-    (id) => {
-      const entry = layout[id];
+    (selector) => {
+      const entry = layout[selector];
       return entry ? normalizeEntry(entry) : DEFAULT_TRANSFORM;
     },
     [layout]
@@ -156,13 +196,22 @@ export function LayoutProvider({
     return next.length > 60 ? next.slice(next.length - 60) : next;
   };
 
-  const updateItem = useCallback((id, patch, { recordHistory = true } = {}) => {
+  const updateItem = useCallback((selector, patch, { recordHistory = true } = {}) => {
+    if (!selector) return;
     setDoc((prev) => {
-      const cur = prev.layout[id] ? normalizeEntry(prev.layout[id]) : { ...DEFAULT_TRANSFORM };
+      const cur = prev.layout[selector]
+        ? normalizeEntry(prev.layout[selector])
+        : { ...DEFAULT_TRANSFORM };
       const nextEntry = normalizeEntry({ ...cur, ...patch });
       nextEntry.scale = Math.max(0.1, Math.min(5, nextEntry.scale));
+      const nextLayout = { ...prev.layout };
+      if (isIdentity(nextEntry)) {
+        delete nextLayout[selector];
+      } else {
+        nextLayout[selector] = nextEntry;
+      }
       return {
-        layout: { ...prev.layout, [id]: nextEntry },
+        layout: nextLayout,
         history: recordHistory ? appendHistory(prev.history, prev.layout) : prev.history,
       };
     });
@@ -175,24 +224,23 @@ export function LayoutProvider({
     }));
   }, []);
 
-  const resetItem = useCallback((id) => {
-    setDoc((prev) => ({
-      layout: { ...prev.layout, [id]: { ...DEFAULT_TRANSFORM } },
-      history: appendHistory(prev.history, prev.layout),
-    }));
-  }, []);
-
-  const resetAll = useCallback(() => {
+  const resetItem = useCallback((selector) => {
+    if (!selector) return;
     setDoc((prev) => {
-      const next = {};
-      for (const id of itemsRef.current.keys()) {
-        next[id] = { ...DEFAULT_TRANSFORM };
-      }
+      const nextLayout = { ...prev.layout };
+      delete nextLayout[selector];
       return {
-        layout: next,
+        layout: nextLayout,
         history: appendHistory(prev.history, prev.layout),
       };
     });
+  }, []);
+
+  const resetAll = useCallback(() => {
+    setDoc((prev) => ({
+      layout: {},
+      history: appendHistory(prev.history, prev.layout),
+    }));
   }, []);
 
   const undo = useCallback(() => {
@@ -208,15 +256,14 @@ export function LayoutProvider({
 
   const exportLayout = useCallback(() => {
     const out = {};
-    // Include all registered items in deterministic order, plus any extra keys in layout
-    for (const id of itemsRef.current.keys()) {
-      out[id] = getItemTransform(id);
-    }
-    for (const [id, entry] of Object.entries(layout)) {
-      if (!out[id]) out[id] = normalizeEntry(entry);
+    for (const [sel, entry] of Object.entries(layout)) {
+      const norm = normalizeEntry(entry);
+      if (!isIdentity(norm)) {
+        out[sel] = norm;
+      }
     }
     return out;
-  }, [getItemTransform, layout]);
+  }, [layout]);
 
   const saveToDisk = useCallback(async () => {
     const payload = {
@@ -236,18 +283,17 @@ export function LayoutProvider({
     return data;
   }, [exportLayout, name, saveEndpoint]);
 
+  const cssText = useMemo(() => buildCssText(layout), [layout]);
+
   const value = useMemo(
     () => ({
       name,
       layout,
       editMode: import.meta.env.DEV && editMode,
       setEditMode,
-      selectedId,
-      setSelectedId,
+      selectedSelector,
+      setSelectedSelector,
       canUndo: history.length > 0,
-      registerItem,
-      itemsRef,
-      registryVersion,
       getItemTransform,
       updateItem,
       commitHistorySnapshot,
@@ -261,10 +307,8 @@ export function LayoutProvider({
       name,
       layout,
       editMode,
-      selectedId,
+      selectedSelector,
       history.length,
-      registerItem,
-      registryVersion,
       getItemTransform,
       updateItem,
       commitHistorySnapshot,
@@ -316,6 +360,7 @@ export function LayoutProvider({
 
   return (
     <LayoutEditorContext.Provider value={value}>
+      {cssText ? <style data-rle-styles="">{cssText}</style> : null}
       {children}
       {import.meta.env.DEV && editMode && OverlayComponent ? <OverlayComponent /> : null}
       {pinnedToggle}

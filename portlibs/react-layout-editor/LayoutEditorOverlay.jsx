@@ -1,9 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useLayoutEditor } from './LayoutProvider.jsx';
+import { useLayoutEditor } from './LayoutEditorRoot.jsx';
+import {
+  generateSelector,
+  getEditableParent,
+  getElementLabel,
+  pickElementAtPoint,
+} from './selector.js';
 import './editor.css';
 
 const SNAP_CENTER_THRESHOLD = 6;
+const DRAG_THRESHOLD_PX = 3;
 
 function round1(n) {
   return Math.round(n * 10) / 10;
@@ -13,17 +20,38 @@ function round2(n) {
   return Math.round(n * 100) / 100;
 }
 
+function safeQuery(selector) {
+  if (!selector || typeof document === 'undefined') return null;
+  try {
+    return document.querySelector(selector);
+  } catch {
+    return null;
+  }
+}
+
+function findMatchingSavedSelector(el, layout) {
+  if (!el || !layout) return null;
+  for (const sel of Object.keys(layout)) {
+    try {
+      if (el.matches(sel) && document.querySelector(sel) === el) {
+        return sel;
+      }
+    } catch {
+      // ignore invalid selector
+    }
+  }
+  return null;
+}
+
 export function LayoutEditorOverlay() {
   const ctx = useLayoutEditor();
   const {
     name,
     layout,
-    selectedId,
-    setSelectedId,
+    selectedSelector,
+    setSelectedSelector,
     setEditMode,
     canUndo,
-    itemsRef,
-    registryVersion,
     getItemTransform,
     updateItem,
     commitHistorySnapshot,
@@ -34,14 +62,62 @@ export function LayoutEditorOverlay() {
   } = ctx;
 
   const [rects, setRects] = useState([]);
+  const [hoverRect, setHoverRect] = useState(null);
   const [snapGuideX, setSnapGuideX] = useState(null);
   const [liveBadge, setLiveBadge] = useState(null);
   const [statusMsg, setStatusMsg] = useState(null);
   const [toolbarCollapsed, setToolbarCollapsed] = useState(false);
-  const [dockBottom, setDockBottom] = useState(false);
+  const [dockLeft, setDockLeft] = useState(false);
 
   const statusTimerRef = useRef(null);
   const dragRef = useRef(null);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  const nativeRafRef = useRef(null);
+
+  // Pause game CSS animations + JS requestAnimationFrame loops while edit mode is open
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return undefined;
+
+    const origRAF = window.requestAnimationFrame.bind(window);
+    const origCancelRAF = window.cancelAnimationFrame.bind(window);
+    nativeRafRef.current = { raf: origRAF, cancel: origCancelRAF };
+
+    let nextFakeId = 1;
+    const queued = new Map();
+
+    window.requestAnimationFrame = (cb) => {
+      const id = nextFakeId++;
+      queued.set(id, cb);
+      return id;
+    };
+    window.cancelAnimationFrame = (id) => {
+      if (queued.has(id)) {
+        queued.delete(id);
+      } else {
+        origCancelRAF(id);
+      }
+    };
+
+    document.documentElement.classList.add('rle-paused');
+    document.documentElement.dataset.rleEditing = '1';
+    window.dispatchEvent(new CustomEvent('rle:editmode', { detail: { active: true } }));
+
+    return () => {
+      window.requestAnimationFrame = origRAF;
+      window.cancelAnimationFrame = origCancelRAF;
+      nativeRafRef.current = null;
+
+      document.documentElement.classList.remove('rle-paused');
+      delete document.documentElement.dataset.rleEditing;
+      window.dispatchEvent(new CustomEvent('rle:editmode', { detail: { active: false } }));
+
+      for (const cb of queued.values()) {
+        origRAF(cb);
+      }
+      queued.clear();
+    };
+  }, []);
 
   const flashStatus = useCallback((msg, isError = false) => {
     setStatusMsg({ text: msg, isError });
@@ -55,21 +131,39 @@ export function LayoutEditorOverlay() {
     };
   }, []);
 
-  // Track live DOM bounding rects via rAF (only updates state when geometry actually changes)
+  // Track live DOM bounding rects for all saved selectors visible on screen + selectedSelector
   useEffect(() => {
     let rafId = 0;
-    let lastSig = '';
+    let lastSig = null;
+
+    const scheduleRaf = (fn) =>
+      nativeRafRef.current ? nativeRafRef.current.raf(fn) : window.requestAnimationFrame(fn);
+    const cancelRaf = (id) =>
+      nativeRafRef.current ? nativeRafRef.current.cancel(id) : window.cancelAnimationFrame(id);
 
     const measure = () => {
+      const seen = new Set();
+      const selectors = [];
+      for (const sel of Object.keys(layoutRef.current)) {
+        if (!seen.has(sel)) {
+          seen.add(sel);
+          selectors.push(sel);
+        }
+      }
+      if (selectedSelector && !seen.has(selectedSelector)) {
+        seen.add(selectedSelector);
+        selectors.push(selectedSelector);
+      }
+
       const list = [];
-      for (const item of itemsRef.current.values()) {
-        const el = item.getElement();
+      for (const sel of selectors) {
+        const el = safeQuery(sel);
         if (!el) continue;
         const r = el.getBoundingClientRect();
         if (r.width <= 0 && r.height <= 0) continue;
         list.push({
-          id: item.id,
-          label: item.label,
+          selector: sel,
+          label: getElementLabel(el, sel),
           left: r.left,
           top: r.top,
           width: r.width,
@@ -83,19 +177,19 @@ export function LayoutEditorOverlay() {
       const sig = list
         .map(
           (r) =>
-            `${r.id}:${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`
+            `${r.selector}:${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`
         )
         .join('|');
       if (sig !== lastSig) {
         lastSig = sig;
         setRects(list);
       }
-      rafId = requestAnimationFrame(measure);
+      rafId = scheduleRaf(measure);
     };
 
-    rafId = requestAnimationFrame(measure);
-    return () => cancelAnimationFrame(rafId);
-  }, [itemsRef, registryVersion]);
+    rafId = scheduleRaf(measure);
+    return () => cancelRaf(rafId);
+  }, [selectedSelector]);
 
   // Keyboard nudging & shortcuts
   useEffect(() => {
@@ -110,39 +204,40 @@ export function LayoutEditorOverlay() {
       }
 
       if (e.key === 'Escape') {
-        setSelectedId(null);
+        setSelectedSelector(null);
         return;
       }
 
-      if (!selectedId) return;
+      if (!selectedSelector) return;
       const step = e.shiftKey ? 10 : 1;
-      const cur = getItemTransform(selectedId);
+      const cur = getItemTransform(selectedSelector);
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        updateItem(selectedId, { x: round1(cur.x - step) });
+        updateItem(selectedSelector, { x: round1(cur.x - step) });
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        updateItem(selectedId, { x: round1(cur.x + step) });
+        updateItem(selectedSelector, { x: round1(cur.x + step) });
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        updateItem(selectedId, { y: round1(cur.y - step) });
+        updateItem(selectedSelector, { y: round1(cur.y - step) });
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
-        updateItem(selectedId, { y: round1(cur.y + step) });
+        updateItem(selectedSelector, { y: round1(cur.y + step) });
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedId, getItemTransform, updateItem, undo, setSelectedId]);
+  }, [selectedSelector, getItemTransform, updateItem, undo, setSelectedSelector]);
 
   const startDrag = useCallback(
-    (e, id, mode, rect) => {
+    (e, selector, mode, rect) => {
       e.preventDefault();
       e.stopPropagation();
-      setSelectedId(id);
+      setSelectedSelector(selector);
+      setHoverRect(null);
 
-      const startT = getItemTransform(id);
+      const startT = getItemTransform(selector);
       const centerX = rect.left + rect.width / 2;
       const centerY = rect.top + rect.height / 2;
       const startDist = Math.max(12, Math.hypot(e.clientX - centerX, e.clientY - centerY));
@@ -150,12 +245,12 @@ export function LayoutEditorOverlay() {
 
       // Snapshot layout once before drag begins so a single drag = 1 undo step
       const snapshotBefore = {};
-      for (const [k, v] of Object.entries(layout)) {
+      for (const [k, v] of Object.entries(layoutRef.current)) {
         snapshotBefore[k] = { ...v };
       }
 
       dragRef.current = {
-        id,
+        selector,
         mode,
         startClientX: e.clientX,
         startClientY: e.clientY,
@@ -171,7 +266,12 @@ export function LayoutEditorOverlay() {
       const onPointerMove = (ev) => {
         const d = dragRef.current;
         if (!d) return;
-        d.moved = true;
+
+        if (!d.moved) {
+          const distMoved = Math.hypot(ev.clientX - d.startClientX, ev.clientY - d.startClientY);
+          if (d.mode === 'move' && distMoved < DRAG_THRESHOLD_PX) return;
+          d.moved = true;
+        }
 
         if (d.mode === 'move') {
           let dx = ev.clientX - d.startClientX;
@@ -190,7 +290,7 @@ export function LayoutEditorOverlay() {
             setSnapGuideX(null);
           }
 
-          updateItem(d.id, { x: nextX, y: nextY }, { recordHistory: false });
+          updateItem(d.selector, { x: nextX, y: nextY }, { recordHistory: false });
           setLiveBadge(`X ${nextX}  Y ${nextY}`);
         } else if (d.mode === 'scale') {
           const dist = Math.max(8, Math.hypot(ev.clientX - d.centerX, ev.clientY - d.centerY));
@@ -199,7 +299,7 @@ export function LayoutEditorOverlay() {
           if (ev.shiftKey) {
             nextScale = round2(Math.round(nextScale * 20) / 20);
           }
-          updateItem(d.id, { scale: nextScale }, { recordHistory: false });
+          updateItem(d.selector, { scale: nextScale }, { recordHistory: false });
           setLiveBadge(`Scale ${nextScale.toFixed(2)}x`);
         } else if (d.mode === 'rotate') {
           const curAngle =
@@ -208,7 +308,7 @@ export function LayoutEditorOverlay() {
           if (ev.shiftKey) {
             nextRot = Math.round(nextRot / 5) * 5;
           }
-          updateItem(d.id, { rotate: nextRot }, { recordHistory: false });
+          updateItem(d.selector, { rotate: nextRot }, { recordHistory: false });
           setLiveBadge(`Rot ${nextRot}°`);
         }
       };
@@ -230,8 +330,72 @@ export function LayoutEditorOverlay() {
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointercancel', onPointerUp);
     },
-    [getItemTransform, layout, setSelectedId, updateItem, commitHistorySnapshot]
+    [getItemTransform, setSelectedSelector, updateItem, commitHistorySnapshot]
   );
+
+  const handleRootPointerMove = useCallback(
+    (e) => {
+      if (dragRef.current) return;
+      if (e.target !== e.currentTarget) {
+        setHoverRect(null);
+        return;
+      }
+      const el = pickElementAtPoint(e.clientX, e.clientY);
+      if (!el) {
+        setHoverRect(null);
+        return;
+      }
+      const r = el.getBoundingClientRect();
+      setHoverRect({
+        left: r.left,
+        top: r.top,
+        width: r.width,
+        height: r.height,
+        label: getElementLabel(el),
+      });
+    },
+    []
+  );
+
+  const handleRootPointerDown = useCallback(
+    (e) => {
+      if (e.target !== e.currentTarget) return;
+      const el = pickElementAtPoint(e.clientX, e.clientY);
+      if (!el) {
+        setSelectedSelector(null);
+        return;
+      }
+      const existingSel = findMatchingSavedSelector(el, layoutRef.current);
+      const sel = existingSel || generateSelector(el);
+      if (!sel) {
+        setSelectedSelector(null);
+        return;
+      }
+      const r = el.getBoundingClientRect();
+      startDrag(e, sel, 'move', {
+        left: r.left,
+        top: r.top,
+        width: r.width,
+        height: r.height,
+      });
+    },
+    [setSelectedSelector, startDrag]
+  );
+
+  const handleSelectParent = useCallback(() => {
+    if (!selectedSelector) return;
+    const el = safeQuery(selectedSelector);
+    const parent = getEditableParent(el);
+    if (!parent) {
+      flashStatus('Already at top-level container');
+      return;
+    }
+    const existingSel = findMatchingSavedSelector(parent, layoutRef.current);
+    const sel = existingSel || generateSelector(parent);
+    if (sel) {
+      setSelectedSelector(sel);
+    }
+  }, [selectedSelector, setSelectedSelector, flashStatus]);
 
   const handleSave = async () => {
     try {
@@ -254,29 +418,43 @@ export function LayoutEditorOverlay() {
     }
   };
 
-  const selectedTransform = selectedId ? getItemTransform(selectedId) : null;
-  const itemEntries = Array.from(itemsRef.current.values());
+  const selectedTransform = selectedSelector ? getItemTransform(selectedSelector) : null;
+  const selectedEl = selectedSelector ? safeQuery(selectedSelector) : null;
+  const canSelectParent = Boolean(selectedEl && getEditableParent(selectedEl));
 
   const overlay = (
     <div
       className="rle-root"
-      onPointerDown={(e) => {
-        if (e.target === e.currentTarget) {
-          setSelectedId(null);
-        }
-      }}
+      onPointerMove={handleRootPointerMove}
+      onPointerLeave={() => setHoverRect(null)}
+      onPointerDown={handleRootPointerDown}
     >
+      {/* Hover preview box for picking any DOM element */}
+      {hoverRect && (
+        <div
+          className="rle-hover-box"
+          style={{
+            left: `${hoverRect.left}px`,
+            top: `${hoverRect.top}px`,
+            width: `${hoverRect.width}px`,
+            height: `${hoverRect.height}px`,
+          }}
+        >
+          <span className="rle-hover-label">{hoverRect.label}</span>
+        </div>
+      )}
+
       {/* Vertical center snap guide */}
       {snapGuideX !== null && (
         <div className="rle-snap-guide-x" style={{ left: `${snapGuideX}px` }} />
       )}
 
-      {/* Interactive bounding boxes & gizmos */}
+      {/* Interactive bounding boxes & gizmos for saved + selected elements */}
       {rects.map((rect) => {
-        const isSelected = rect.id === selectedId;
+        const isSelected = rect.selector === selectedSelector;
         return (
           <div
-            key={rect.id}
+            key={rect.selector}
             className={`rle-box ${isSelected ? 'rle-box-selected' : ''}`}
             style={{
               left: `${rect.left}px`,
@@ -284,7 +462,7 @@ export function LayoutEditorOverlay() {
               width: `${rect.width}px`,
               height: `${rect.height}px`,
             }}
-            onPointerDown={(e) => startDrag(e, rect.id, 'move', rect)}
+            onPointerDown={(e) => startDrag(e, rect.selector, 'move', rect)}
           >
             <span className="rle-box-label">{rect.label}</span>
 
@@ -295,7 +473,7 @@ export function LayoutEditorOverlay() {
                 <div
                   className="rle-rot-handle"
                   title="Drag to rotate (Shift = 5° snap)"
-                  onPointerDown={(e) => startDrag(e, rect.id, 'rotate', rect)}
+                  onPointerDown={(e) => startDrag(e, rect.selector, 'rotate', rect)}
                 />
 
                 {/* 4 corner scale handles */}
@@ -304,7 +482,7 @@ export function LayoutEditorOverlay() {
                     key={corner}
                     className={`rle-corner rle-corner-${corner}`}
                     title="Drag to scale (Shift = 0.05 snap)"
-                    onPointerDown={(e) => startDrag(e, rect.id, 'scale', rect)}
+                    onPointerDown={(e) => startDrag(e, rect.selector, 'scale', rect)}
                   />
                 ))}
 
@@ -315,138 +493,160 @@ export function LayoutEditorOverlay() {
         );
       })}
 
-      {/* Floating Inspector Toolbar */}
+      {/* Floating Vertical Inspector Sidebar (Right edge by default, dockable Left) */}
       <div
-        className={`rle-toolbar ${dockBottom ? 'rle-toolbar-bottom' : ''} ${
+        className={`rle-toolbar ${dockLeft ? 'rle-toolbar-left' : ''} ${
           toolbarCollapsed ? 'rle-toolbar-collapsed' : ''
         }`}
         onPointerDown={(e) => e.stopPropagation()}
       >
-        <div className="rle-toolbar-row">
-          <span className="rle-pill">EDIT: {name}</span>
-
-          <select
-            className="rle-select"
-            value={selectedId || ''}
-            onChange={(e) => setSelectedId(e.target.value || null)}
-            aria-label="Select layout element"
-          >
-            <option value="">-- Select element ({itemEntries.length}) --</option>
-            {itemEntries.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label} ({item.id})
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            className="rle-btn"
-            onClick={undo}
-            disabled={!canUndo}
-            title="Undo (Ctrl+Z)"
-          >
-            Undo
-          </button>
-
-          {selectedId && (
+        <div className="rle-toolbar-header">
+          <span className="rle-pill">PAUSED</span>
+          <div className="rle-header-actions">
             <button
               type="button"
-              className="rle-btn"
-              onClick={() => resetItem(selectedId)}
-              title="Reset selected item to 0/1/0"
+              className="rle-btn rle-btn-icon"
+              onClick={() => setDockLeft((v) => !v)}
+              title={dockLeft ? 'Dock bar to right' : 'Dock bar to left'}
             >
-              Reset
+              {dockLeft ? '⇥' : '⇤'}
             </button>
-          )}
-
-          <button type="button" className="rle-btn" onClick={handleCopyJson}>
-            Copy
-          </button>
-
-          <button type="button" className="rle-btn rle-btn-primary" onClick={handleSave}>
-            Save
-          </button>
-
-          <button
-            type="button"
-            className="rle-btn"
-            onClick={() => setDockBottom((v) => !v)}
-            title={dockBottom ? 'Dock toolbar to top' : 'Dock toolbar to bottom'}
-          >
-            {dockBottom ? '⤒' : '⤓'}
-          </button>
-
-          <button
-            type="button"
-            className="rle-btn"
-            onClick={() => setToolbarCollapsed((v) => !v)}
-            title={toolbarCollapsed ? 'Expand inspector' : 'Collapse inspector'}
-          >
-            {toolbarCollapsed ? '▾' : '▴'}
-          </button>
-
-          <button
-            type="button"
-            className="rle-btn rle-btn-close"
-            onClick={() => setEditMode(false)}
-            title="Exit Edit Mode (Alt+E to reopen)"
-          >
-            ×
-          </button>
+            <button
+              type="button"
+              className="rle-btn rle-btn-icon"
+              onClick={() => setToolbarCollapsed((v) => !v)}
+              title={toolbarCollapsed ? 'Expand bar' : 'Collapse bar'}
+            >
+              {toolbarCollapsed ? '▾' : '▴'}
+            </button>
+            <button
+              type="button"
+              className="rle-btn rle-btn-icon rle-btn-close"
+              onClick={() => setEditMode(false)}
+              title="Exit Edit Mode & Resume (Alt+E)"
+            >
+              ×
+            </button>
+          </div>
         </div>
 
-        {!toolbarCollapsed && selectedId && selectedTransform && (
-          <div className="rle-toolbar-row rle-fields">
-            <label className="rle-field">
-              <span>X</span>
-              <input
-                type="number"
-                step="1"
-                value={selectedTransform.x}
-                onChange={(e) =>
-                  updateItem(selectedId, { x: round1(parseFloat(e.target.value) || 0) })
-                }
-              />
-            </label>
-            <label className="rle-field">
-              <span>Y</span>
-              <input
-                type="number"
-                step="1"
-                value={selectedTransform.y}
-                onChange={(e) =>
-                  updateItem(selectedId, { y: round1(parseFloat(e.target.value) || 0) })
-                }
-              />
-            </label>
-            <label className="rle-field">
-              <span>Scale</span>
-              <input
-                type="number"
-                step="0.02"
-                min="0.1"
-                max="5"
-                value={selectedTransform.scale}
-                onChange={(e) =>
-                  updateItem(selectedId, {
-                    scale: round2(Math.max(0.1, parseFloat(e.target.value) || 1)),
-                  })
-                }
-              />
-            </label>
-            <label className="rle-field">
-              <span>Rot°</span>
-              <input
-                type="number"
-                step="1"
-                value={selectedTransform.rotate}
-                onChange={(e) =>
-                  updateItem(selectedId, { rotate: round1(parseFloat(e.target.value) || 0) })
-                }
-              />
-            </label>
-          </div>
+        {!toolbarCollapsed && (
+          <>
+            <select
+              className="rle-select"
+              value={selectedSelector || ''}
+              onChange={(e) => setSelectedSelector(e.target.value || null)}
+              aria-label="Select layout element"
+            >
+              <option value="">
+                {rects.length > 0 ? `Pick (${rects.length} active)` : 'Click any element'}
+              </option>
+              {rects.map((item) => (
+                <option key={item.selector} value={item.selector}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+
+            <div className="rle-btn-grid">
+              <button
+                type="button"
+                className="rle-btn"
+                onClick={handleSelectParent}
+                disabled={!selectedSelector || !canSelectParent}
+                title="Select parent container"
+              >
+                ↑ Parent
+              </button>
+
+              <button
+                type="button"
+                className="rle-btn"
+                onClick={undo}
+                disabled={!canUndo}
+                title="Undo (Ctrl+Z)"
+              >
+                Undo
+              </button>
+
+              <button
+                type="button"
+                className="rle-btn"
+                onClick={() => selectedSelector && resetItem(selectedSelector)}
+                disabled={!selectedSelector}
+                title="Reset selected element to default"
+              >
+                Reset
+              </button>
+
+              <button type="button" className="rle-btn" onClick={handleCopyJson}>
+                Copy
+              </button>
+            </div>
+
+            {selectedSelector && selectedTransform && (
+              <div className="rle-fields">
+                <label className="rle-field">
+                  <span>X</span>
+                  <input
+                    type="number"
+                    step="1"
+                    value={selectedTransform.x}
+                    onChange={(e) =>
+                      updateItem(selectedSelector, { x: round1(parseFloat(e.target.value) || 0) })
+                    }
+                  />
+                </label>
+                <label className="rle-field">
+                  <span>Y</span>
+                  <input
+                    type="number"
+                    step="1"
+                    value={selectedTransform.y}
+                    onChange={(e) =>
+                      updateItem(selectedSelector, { y: round1(parseFloat(e.target.value) || 0) })
+                    }
+                  />
+                </label>
+                <label className="rle-field">
+                  <span>Scale</span>
+                  <input
+                    type="number"
+                    step="0.02"
+                    min="0.1"
+                    max="5"
+                    value={selectedTransform.scale}
+                    onChange={(e) =>
+                      updateItem(selectedSelector, {
+                        scale: round2(Math.max(0.1, parseFloat(e.target.value) || 1)),
+                      })
+                    }
+                  />
+                </label>
+                <label className="rle-field">
+                  <span>Rot°</span>
+                  <input
+                    type="number"
+                    step="1"
+                    value={selectedTransform.rotate}
+                    onChange={(e) =>
+                      updateItem(selectedSelector, {
+                        rotate: round1(parseFloat(e.target.value) || 0),
+                      })
+                    }
+                  />
+                </label>
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="rle-btn rle-btn-primary rle-btn-save"
+              onClick={handleSave}
+            >
+              Save
+            </button>
+          </>
         )}
 
         {statusMsg && (

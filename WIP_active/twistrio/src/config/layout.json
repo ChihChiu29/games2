@@ -1,0 +1,14 @@
+{
+  ".cover-home .cover-cato-wrap": {
+    "x": 12.1,
+    "y": 10.3,
+    "scale": 1,
+    "rotate": 0
+  },
+  ".cover-home .cover-fatty-wrap": {
+    "x": 10.9,
+    "y": -26.6,
+    "scale": 0.79,
+    "rotate": 0
+  }
+}

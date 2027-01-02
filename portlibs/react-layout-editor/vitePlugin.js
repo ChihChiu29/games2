@@ -24,19 +24,51 @@ function sanitizeEntry(raw) {
  *   and resolves react/react-dom from the consuming project's node_modules.
  *
  * @param {object} options
- * @param {Record<string, string>} options.layouts Map of layout name -> file path (relative to project root or absolute)
+ * @param {string} [options.layout] Single layout JSON path (shorthand for layouts: { layout: path })
+ * @param {Record<string, string>} [options.layouts] Map of layout name -> file path (relative to project root or absolute)
  * @param {string} [options.projectRoot] Defaults to process.cwd()
  */
-export function viteLayoutSavePlugin({ layouts = {}, projectRoot = process.cwd() } = {}) {
+export function viteLayoutSavePlugin({ layout, layouts = {}, projectRoot = process.cwd() } = {}) {
+  const merged = { ...(layout ? { layout } : {}), ...layouts };
   const resolvedLayouts = {};
-  for (const [name, relPath] of Object.entries(layouts)) {
+  for (const [name, relPath] of Object.entries(merged)) {
     resolvedLayouts[name] = path.isAbsolute(relPath)
       ? relPath
       : path.resolve(projectRoot, relPath);
   }
 
+  const pathToName = new Map();
+  for (const [name, absPath] of Object.entries(resolvedLayouts)) {
+    pathToName.set(path.resolve(absPath), name);
+  }
+
   return {
     name: 'vite-react-layout-editor',
+
+    handleHotUpdate({ file, server }) {
+      const name = pathToName.get(path.resolve(file));
+      if (!name) return undefined;
+      try {
+        const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+        const cleaned = {};
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+          for (const [id, entry] of Object.entries(raw)) {
+            const s = sanitizeEntry(entry);
+            if (s.x === 0 && s.y === 0 && s.scale === 1 && s.rotate === 0) continue;
+            cleaned[id] = s;
+          }
+        }
+        server.ws.send({
+          type: 'custom',
+          event: 'rle:layout-updated',
+          data: { name, layout: cleaned },
+        });
+      } catch {
+        // ignore transient write errors
+      }
+      // Prevent full-page reload when layout JSON is saved; clients update in-place
+      return [];
+    },
 
     config(userConfig) {
       const existingAllow = userConfig?.server?.fs?.allow || [];
@@ -56,6 +88,7 @@ export function viteLayoutSavePlugin({ layouts = {}, projectRoot = process.cwd()
       }
 
       return {
+        clearScreen: false,
         server: {
           fs: { allow },
         },
@@ -112,11 +145,19 @@ export function viteLayoutSavePlugin({ layouts = {}, projectRoot = process.cwd()
 
             const cleaned = {};
             for (const [id, entry] of Object.entries(parsed.layout)) {
-              cleaned[id] = sanitizeEntry(entry);
+              const s = sanitizeEntry(entry);
+              if (s.x === 0 && s.y === 0 && s.scale === 1 && s.rotate === 0) continue;
+              cleaned[id] = s;
             }
 
             fs.mkdirSync(path.dirname(targetPath), { recursive: true });
             fs.writeFileSync(targetPath, JSON.stringify(cleaned, null, 2) + '\n', 'utf8');
+
+            server.ws.send({
+              type: 'custom',
+              event: 'rle:layout-updated',
+              data: { name, layout: cleaned },
+            });
 
             res.statusCode = 200;
             res.setHeader('Content-Type', 'application/json');

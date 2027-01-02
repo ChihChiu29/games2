@@ -36,6 +36,7 @@ if [ -n "$LAN_IP" ]; then
   echo "  Phone:        ${PROTO}://${LAN_IP}:${PORT}/"
   echo "  Phone (Edit): ${PROTO}://${LAN_IP}:${PORT}/?edit=1"
 fi
+echo "  Layout Editor: open ?edit=1 once to pin '✎ Edit' on all screens (saves to src/config/layout.json; ?edit=0 hides, Alt+E toggles)"
 echo "  (Note: accept the self-signed cert once on Android Chrome to enable Gyro/Accel sensors)"
 
-exec npx vite --host 0.0.0.0 --port "$PORT"
+exec npx vite --host 0.0.0.0 --port "$PORT" --clearScreen false

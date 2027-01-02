@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { viteLayoutSavePlugin } from '../../portlibs/react-layout-editor/vitePlugin.js';
 
 const projectRoot = process.cwd();
 const pkg = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
@@ -15,7 +16,15 @@ const hasHttpsCert =
 
 export default defineConfig({
   root: path.join(projectRoot, 'src/web'),
-  plugins: [react()],
+  plugins: [
+    react(),
+    viteLayoutSavePlugin({
+      projectRoot,
+      layouts: {
+        cover: 'src/config/cover_layout.json',
+      },
+    }),
+  ],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },

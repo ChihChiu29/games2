@@ -1,0 +1,141 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+function sanitizeEntry(raw) {
+  const num = (v, fallback) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.round(n * 1000) / 1000 : fallback;
+  };
+  return {
+    x: num(raw?.x, 0),
+    y: num(raw?.y, 0),
+    scale: Math.max(0.05, Math.min(10, num(raw?.scale, 1))),
+    rotate: num(raw?.rotate, 0),
+  };
+}
+
+/**
+ * Vite dev plugin for portlibs/react-layout-editor.
+ * - Registers POST /__layout-editor/save to persist layout JSON files to disk.
+ * - Automatically allows Vite dev server to serve portlibs/react-layout-editor
+ *   and resolves react/react-dom from the consuming project's node_modules.
+ *
+ * @param {object} options
+ * @param {Record<string, string>} options.layouts Map of layout name -> file path (relative to project root or absolute)
+ * @param {string} [options.projectRoot] Defaults to process.cwd()
+ */
+export function viteLayoutSavePlugin({ layouts = {}, projectRoot = process.cwd() } = {}) {
+  const resolvedLayouts = {};
+  for (const [name, relPath] of Object.entries(layouts)) {
+    resolvedLayouts[name] = path.isAbsolute(relPath)
+      ? relPath
+      : path.resolve(projectRoot, relPath);
+  }
+
+  return {
+    name: 'vite-react-layout-editor',
+
+    config(userConfig) {
+      const existingAllow = userConfig?.server?.fs?.allow || [];
+      const allow = Array.from(new Set([...existingAllow, projectRoot, PLUGIN_DIR]));
+
+      const reactDir = path.join(projectRoot, 'node_modules', 'react');
+      const reactDomDir = path.join(projectRoot, 'node_modules', 'react-dom');
+      const alias = [];
+      if (fs.existsSync(reactDir)) {
+        alias.push({ find: /^react$/, replacement: reactDir });
+        alias.push({ find: /^react\/jsx-runtime$/, replacement: path.join(reactDir, 'jsx-runtime.js') });
+        alias.push({ find: /^react\/jsx-dev-runtime$/, replacement: path.join(reactDir, 'jsx-dev-runtime.js') });
+      }
+      if (fs.existsSync(reactDomDir)) {
+        alias.push({ find: /^react-dom$/, replacement: reactDomDir });
+        alias.push({ find: /^react-dom\/client$/, replacement: path.join(reactDomDir, 'client.js') });
+      }
+
+      return {
+        server: {
+          fs: { allow },
+        },
+        resolve: {
+          alias,
+          dedupe: ['react', 'react-dom'],
+        },
+      };
+    },
+
+    configureServer(server) {
+      server.middlewares.use('/__layout-editor/save', (req, res) => {
+        if (req.method !== 'POST') {
+          res.statusCode = 405;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: false, error: 'Method not allowed' }));
+          return;
+        }
+
+        let body = '';
+        req.on('data', (chunk) => {
+          body += chunk;
+          if (body.length > 2 * 1024 * 1024) {
+            res.statusCode = 413;
+            res.end(JSON.stringify({ ok: false, error: 'Payload too large' }));
+            req.destroy();
+          }
+        });
+
+        req.on('end', () => {
+          try {
+            const parsed = JSON.parse(body || '{}');
+            const name = String(parsed.name || '');
+            const targetPath = resolvedLayouts[name];
+
+            if (!targetPath) {
+              res.statusCode = 404;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(
+                JSON.stringify({
+                  ok: false,
+                  error: `Unknown layout "${name}". Registered: ${Object.keys(resolvedLayouts).join(', ') || '(none)'}`,
+                })
+              );
+              return;
+            }
+
+            if (!parsed.layout || typeof parsed.layout !== 'object' || Array.isArray(parsed.layout)) {
+              res.statusCode = 400;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ ok: false, error: 'Invalid layout object' }));
+              return;
+            }
+
+            const cleaned = {};
+            for (const [id, entry] of Object.entries(parsed.layout)) {
+              cleaned[id] = sanitizeEntry(entry);
+            }
+
+            fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+            fs.writeFileSync(targetPath, JSON.stringify(cleaned, null, 2) + '\n', 'utf8');
+
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(
+              JSON.stringify({
+                ok: true,
+                name,
+                path: path.relative(projectRoot, targetPath),
+              })
+            );
+          } catch (err) {
+            res.statusCode = 400;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ ok: false, error: err?.message || 'Failed to save layout' }));
+          }
+        });
+      });
+    },
+  };
+}
+
+export default viteLayoutSavePlugin;

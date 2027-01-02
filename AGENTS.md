@@ -14,6 +14,7 @@ Universal rules for all projects and mods. Keep project-specific details (offset
 - **Eden `.zip` bundles:** When packing a Switch Eden `.zip` file, **never set a game directory** (do not write or leave `Paths\gamedirs` / `Paths\recentFiles` game directory entries in `qt-config.ini`).
 - **Android `.apk` builds:** Always include custom launcher icons (`android:icon="@mipmap/ic_launcher"`, `android:roundIcon="@mipmap/ic_launcher_round"`, and compiled `res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher*.png`).
 - **Web/HTML5 dev servers:** Include `script/start_dev.sh` bound to `0.0.0.0` (LAN-accessible) on a non-standard random port (avoiding common defaults like `8080`/`3000`/`5173`) so projects can run side-by-side and be tested from mobile devices. Must be a "load-all" edit-and-refresh server that reads fresh files from disk on every request with `Cache-Control: no-store` / no-cache headers so code edits take effect immediately on browser refresh without restarting the server.
+- **React + Vite Visual Layout Editor (`portlibs/react-layout-editor/`):** Design future React-based games with `portlibs/react-layout-editor/` in mind—keep top-level screen elements cleanly separable and wrap them in `<LayoutProvider>` + `<LayoutItem>` backed by per-screen JSON layout configs and `viteLayoutSavePlugin` so screens can be visually tweaked live via `?edit=1` or `Alt+E` (with zero production bundle overhead).
 
 ## 3. Versioning
 - Bump `VERSION` on every change, wire it into output filenames and in-app version strings, and add a `README.md` changelog entry.

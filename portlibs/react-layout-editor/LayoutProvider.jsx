@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 const DEFAULT_TRANSFORM = Object.freeze({ x: 0, y: 0, scale: 1, rotate: 0 });
 
@@ -35,8 +36,13 @@ function hasEditQueryParam() {
   if (typeof window === 'undefined') return false;
   try {
     const params = new URLSearchParams(window.location.search);
-    const val = params.get('edit');
-    return val === '1' || val === 'true';
+    for (const [k, v] of params.entries()) {
+      if (k.toLowerCase() === 'edit') {
+        const norm = v.toLowerCase();
+        if (norm === '1' || norm === 'true') return true;
+      }
+    }
+    return false;
   } catch {
     return false;
   }
@@ -54,7 +60,8 @@ export function LayoutProvider({
   }));
   const layout = doc.layout;
   const history = doc.history;
-  const [editMode, setEditMode] = useState(() => (import.meta.env.DEV ? hasEditQueryParam() : false));
+  const [editParamEnabled] = useState(() => (import.meta.env.DEV ? hasEditQueryParam() : false));
+  const [editMode, setEditMode] = useState(() => editParamEnabled);
   const [selectedId, setSelectedId] = useState(null);
   const [OverlayComponent, setOverlayComponent] = useState(null);
   const [registryVersion, setRegistryVersion] = useState(0);
@@ -248,10 +255,49 @@ export function LayoutProvider({
     ]
   );
 
+  const pinnedToggle =
+    import.meta.env.DEV && editParamEnabled && typeof document !== 'undefined'
+      ? createPortal(
+          <button
+            type="button"
+            className="rle-pin-toggle"
+            onClick={() => setEditMode((prev) => !prev)}
+            title={editMode ? 'Exit Edit Mode (Alt+E)' : 'Enter Edit Mode (Alt+E)'}
+            style={{
+              position: 'fixed',
+              top: '10px',
+              right: '10px',
+              zIndex: 100000,
+              height: '30px',
+              padding: '0 11px',
+              borderRadius: '999px',
+              border: editMode
+                ? '1px solid #d97706'
+                : '1px solid rgba(148, 163, 184, 0.5)',
+              background: editMode ? '#f59e0b' : 'rgba(15, 23, 42, 0.88)',
+              color: editMode ? '#1c1917' : '#f8fafc',
+              fontFamily:
+                "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+              fontSize: '12px',
+              fontWeight: 700,
+              letterSpacing: '0.2px',
+              cursor: 'pointer',
+              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.35)',
+              backdropFilter: 'blur(6px)',
+              userSelect: 'none',
+            }}
+          >
+            {editMode ? '✕ Edit' : '✎ Edit'}
+          </button>,
+          document.body
+        )
+      : null;
+
   return (
     <LayoutEditorContext.Provider value={value}>
       {children}
       {import.meta.env.DEV && editMode && OverlayComponent ? <OverlayComponent /> : null}
+      {pinnedToggle}
     </LayoutEditorContext.Provider>
   );
 }

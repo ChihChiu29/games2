@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en" data-theme="glass">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PawParty — Walk Together, Collect Cute Pets</title>
+  <meta name="description" content="Turn your daily steps into a cozy walking party with friends. Collect animated pets, unlock illustrated postcards, and explore 7 handcrafted themes on Android — 100% free, zero ads." />
+  <meta property="og:title" content="PawParty — Walk Together, Collect Cute Pets" />
+  <meta property="og:description" content="Cozy group step-tracking game with animated pet companions, monthly gacha banners, 5-heart postcards, and 7 artistic UI themes. Free on Android." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="./assets/icon.png" />
+  <link rel="icon" type="image/png" href="./assets/icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&family=Noto+Sans+TC:wght@500;700;900&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="bg-orb orb-1" aria-hidden="true"></div>
+  <div class="bg-orb orb-2" aria-hidden="true"></div>
+  <div class="bg-orb orb-3" aria-hidden="true"></div>
+  <div class="starfield" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="PawParty Home">
+        <img src="./assets/icon.png" alt="PawParty icon" class="brand-icon" width="40" height="40" />
+        <div class="brand-text">
+          <span class="brand-name">PawParty</span>
+          <span class="brand-sub" data-i18n="brandSub">Walk Together</span>
+        </div>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#how" data-i18n="navHow">How It Works</a>
+        <a href="#banners" data-i18n="navBanners">Pet Banners</a>
+        <a href="#themes" data-i18n="navThemes">Themes</a>
+        <a href="#download" data-i18n="navDownload">Download</a>
+      </nav>
+
+      <div class="header-controls">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="zh">繁中</button>
+          <button type="button" class="lang-btn" data-lang="ko">한국어</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="live-pill">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span id="hero-live-badge" data-i18n="heroBadgeLoading">Live Season · Loading…</span>
+          </div>
+          <h1 data-i18n="heroTitle">Every Step Feeds a Cozy Party</h1>
+          <p class="hero-desc" data-i18n="heroDesc">
+            Turn everyday walks into a joyful weekly race with friends. Collect animated 2-frame pets, raise them to 5♥ for hand-illustrated postcards, and send cheers &amp; snacks — 100% free with zero ads.
+          </p>
+          <div class="hero-cta">
+            <a id="hero-download-btn" href="#download" class="btn btn-primary">
+              <span aria-hidden="true">🐾</span>
+              <span data-i18n="ctaDownload">Download for Android</span>
+            </a>
+            <a href="#banners" class="btn btn-secondary" data-i18n="ctaExplorePets">Explore Live Banner</a>
+          </div>
+          <div class="hero-meta">
+            <span class="meta-chip">
+              <strong data-i18n="metaFree">100% Free</strong> · <span data-i18n="metaNoAds">No Ads</span>
+            </span>
+            <span class="meta-chip">
+              <strong data-i18n="metaPrivacy">Privacy First</strong> · <span data-i18n="metaNoLogin">No Account Needed</span>
+            </span>
+            <span class="meta-chip" id="hero-version-chip">
+              Android APK + OTA
+            </span>
+          </div>
+        </div>
+
+        <!-- INTERACTIVE MINI PARTY STAGE -->
+        <div class="hero-stage card-surface" aria-label="Interactive PawParty demo track">
+          <div class="stage-header">
+            <div class="stage-title-row">
+              <span class="stage-badge" data-i18n="demoBadge">LIVE PREVIEW</span>
+              <span class="stage-caption" data-i18n="demoCaption">Sample Party Track (Not real players)</span>
+            </div>
+            <div class="stage-actions">
+              <button type="button" id="btn-demo-cheer" class="mini-pill-btn">
+                👏 <span data-i18n="demoCheer">Cheer!</span>
+              </button>
+              <button type="button" id="btn-demo-snack" class="mini-pill-btn">
+                🍡 <span data-i18n="demoSnack">Snack</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="race-lanes" id="demo-race-lanes">
+            <!-- Populated by app.js with animated 2-frame sprites -->
+          </div>
+
+          <div class="stage-footer">
+            <span id="demo-toast" class="demo-toast" data-i18n="demoHint">Tap Cheer or Snack to see your pets react!</span>
+            <span class="stage-reset-tag" data-i18n="demoReset">Weekly reset · Sun 00:00</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section id="how" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="howEyebrow">SIMPLE &amp; COZY LOOP</span>
+          <h2 data-i18n="howTitle">How PawParty Works</h2>
+          <p class="section-sub" data-i18n="howSub">No complicated fitness dashboards — just walk, cheer your friends, and watch your pet crew grow.</p>
+        </div>
+
+        <div class="steps-grid">
+          <article class="step-card card-surface">
+            <div class="step-num">01</div>
+            <div class="step-icon" aria-hidden="true">👟</div>
+            <h3 data-i18n="step1Title">Walk Naturally</h3>
+            <p data-i18n="step1Desc">Syncs seamlessly with Android Health Connect and your phone's built-in step sensor. Your steps stay private on your account.</p>
+          </article>
+
+          <article class="step-card card-surface">
+            <div class="step-num">02</div>
+            <div class="step-icon" aria-hidden="true">🎉</div>
+            <h3 data-i18n="step2Title">Party &amp; Park Mode</h3>
+            <p data-i18n="step2Desc">Join a private room with friends via a 6-letter code. Race on weekly tracks, hang out in Park Mode, send daily cheers, snacks, and photo postcards.</p>
+          </article>
+
+          <article class="step-card card-surface">
+            <div class="step-num">03</div>
+            <div class="step-icon" aria-hidden="true">✨</div>
+            <h3 data-i18n="step3Title">Collect &amp; Awaken Pets</h3>
+            <p data-i18n="step3Desc">Every 10,000 steps earns a gacha pull with a guaranteed Rare+ every 3 pulls. Duplicate pulls awaken stars (★1→★5 MAX), and 5♥ affection unlocks custom postcards!</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE GACHA BANNER SHOWCASE -->
+    <section id="banners" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="bannerEyebrow">LIVE SEASONAL COLLECTION</span>
+          <h2 data-i18n="bannerSectionTitle">Monthly Pet Banners &amp; Postcards</h2>
+          <p class="section-sub" data-i18n="bannerSectionSub">Click any pet to preview its collectible 5♥ souvenir postcard. New seasonal banners arrive automatically via instant OTA updates.</p>
+        </div>
+
+        <div class="banner-tabs" id="banner-tabs" role="tablist" aria-label="Seasonal banners">
+          <!-- Populated dynamically by app.js -->
+        </div>
+
+        <div class="banner-panel card-surface">
+          <div class="banner-meta-bar">
+            <div class="banner-title-group">
+              <span class="banner-theme-icon" id="banner-theme-icon">⛩️</span>
+              <div>
+                <div class="banner-title-line">
+                  <h3 id="banner-title">Loading banner…</h3>
+                  <span class="banner-status-pill" id="banner-status-pill">LIVE</span>
+                </div>
+                <p class="banner-rules" id="banner-rules">10,000 steps / pull · Guaranteed Rare+ every 3 pulls</p>
+              </div>
+            </div>
+
+            <div class="rarity-filters" id="rarity-filters" role="group" aria-label="Filter by rarity">
+              <button type="button" class="filter-pill active" data-rarity="all" data-i18n="filterAll">All (12)</button>
+              <button type="button" class="filter-pill rarity-legend" data-rarity="legend">★★★ <span data-i18n="rarityLegend">Legend</span></button>
+              <button type="button" class="filter-pill rarity-epic" data-rarity="epic">★★ <span data-i18n="rarityEpic">Epic</span></button>
+              <button type="button" class="filter-pill rarity-rare" data-rarity="rare">★ <span data-i18n="rarityRare">Rare</span></button>
+              <button type="button" class="filter-pill rarity-common" data-rarity="common" data-i18n="rarityCommon">Common</button>
+            </div>
+          </div>
+
+          <div class="pet-grid" id="pet-grid" aria-live="polite">
+            <!-- Populated dynamically from GitHub season.json -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7 HANDCRAFTED THEMES -->
+    <section id="themes" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow" data-i18n="themesEyebrow">MAKE IT YOURS</span>
+          <h2 data-i18n="themesTitle">7 Handcrafted Visual Themes</h2>
+          <p class="section-sub" data-i18n="themesSub">Tap any theme below to try its mood right here on the website — every theme is included free inside the app.</p>
+        </div>
+
+        <div class="theme-picker" id="theme-picker" role="group" aria-label="Try PawParty UI themes">
+          <!-- Populated by app.js -->
+        </div>
+
+        <div class="features-grid">
+          <div class="feature-card card-surface">
+            <span class="feat-emoji" aria-hidden="true">🏞️</span>
+            <h3 data-i18n="featParkTitle">Interactive Park Mode</h3>
+            <p data-i18n="featParkDesc">Let your unlocked pets roam freely, drop snacks on the grass, and pet them for bonus affection hearts.</p>
+          </div>
+          <div class="feature-card card-surface">
+            <span class="feat-emoji" aria-hidden="true">💌</span>
+            <h3 data-i18n="featPostcardTitle">5♥ Souvenir Postcards</h3>
+            <p data-i18n="featPostcardDesc">Bond with any pet to 5 hearts to unlock its exclusive full-art postcard, then send photo postcards to friends.</p>
+          </div>
+          <div class="feature-card card-surface">
+            <span class="feat-emoji" aria-hidden="true">⭐</span>
+            <h3 data-i18n="featAwakenTitle">Star Awakening (★1→★5)</h3>
+            <p data-i18n="featAwakenDesc">Duplicate pulls never feel wasted — they awaken your pet's star rank, boost daily affection limits, and grant bonus snacks.</p>
+          </div>
+          <div class="feature-card card-surface">
+            <span class="feat-emoji" aria-hidden="true">📊</span>
+            <h3 data-i18n="featHistoryTitle">2-Year Private Step History</h3>
+            <p data-i18n="featHistoryDesc">Review your personal daily, weekly, and yearly step trends — protected by strict self-only privacy rules.</p>
+          </div>
+          <div class="feature-card card-surface">
+            <span class="feat-emoji" aria-hidden="true">💬</span>
+            <h3 data-i18n="featSocialTitle">Cozy Group Bulletin</h3>
+            <p data-i18n="featSocialDesc">Share walk photos, react with emojis, reply to threads, and get instant push pings when friends cheer you on.</p>
+          </div>
+          <div class="feature-card card-surface">
+            <span class="feat-emoji" aria-hidden="true">⚡</span>
+            <h3 data-i18n="featOtaTitle">Instant OTA Content Drops</h3>
+            <p data-i18n="featOtaDesc">New pets, themes, and seasonal polish arrive right inside the app without constantly reinstalling APKs.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD & LIVE VERSION -->
+    <section id="download" class="section">
+      <div class="container">
+        <div class="download-card card-surface">
+          <div class="download-copy">
+            <span class="eyebrow" data-i18n="dlEyebrow">ANDROID FREE DOWNLOAD</span>
+            <h2 data-i18n="dlTitle">Ready to Join the Party?</h2>
+            <p data-i18n="dlDesc">
+              Install the latest PawParty Android APK. Future seasonal banners, new themes, and improvements update automatically over-the-air.
+            </p>
+            <div class="version-pills">
+              <div class="version-pill">
+                <span class="v-label" data-i18n="dlShellLabel">Android APK</span>
+                <strong id="dl-apk-version">v4.45</strong>
+              </div>
+              <div class="version-pill">
+                <span class="v-label" data-i18n="dlOtaLabel">Live Content OTA</span>
+                <strong id="dl-ota-version">v1.148</strong>
+              </div>
+              <div class="version-pill">
+                <span class="v-label" data-i18n="dlPriceLabel">Price</span>
+                <strong data-i18n="dlFreeVal">$0 · No Ads</strong>
+              </div>
+            </div>
+            <div class="download-actions">
+              <a id="dl-primary-link" href="https://github.com/ChihChiu29/games2/releases" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+                <span aria-hidden="true">⬇️</span>
+                <span id="dl-primary-text" data-i18n="dlBtn">Download Latest APK</span>
+              </a>
+              <a href="https://github.com/ChihChiu29/games2/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" data-i18n="dlAllReleases">
+                View All Releases
+              </a>
+            </div>
+            <p class="dl-note" data-i18n="dlNote">
+              Requires Android 8.0+ · Optional Health Connect permission for step syncing · Zero trackers or personal data collection.
+            </p>
+          </div>
+
+          <div class="download-showcase" aria-hidden="true">
+            <div class="showcase-parade" id="download-parade">
+              <!-- Animated running legendary pets populated by app.js -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="./assets/icon.png" alt="" width="28" height="28" class="brand-icon" />
+        <span>PawParty</span>
+      </div>
+      <p class="footer-note" data-i18n="footerNote">
+        Built with love for daily walkers · Zero ads · Zero personal data shown on this site.
+      </p>
+      <div class="footer-links">
+        <a href="https://github.com/ChihChiu29/games2" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="#banners" data-i18n="navBanners">Pet Banners</a>
+        <a href="#download" data-i18n="navDownload">Download</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- POSTCARD LIGHTBOX MODAL -->
+  <div class="modal-backdrop" id="postcard-modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-pet-name">
+    <div class="modal-card card-surface">
+      <button type="button" class="modal-close" id="modal-close" aria-label="Close">✕</button>
+      <div class="modal-postcard-wrap">
+        <img id="modal-postcard-img" src="" alt="" class="modal-postcard-img" />
+      </div>
+      <div class="modal-info">
+        <div class="modal-pet-sprite-wrap">
+          <img id="modal-pet-sprite" src="" alt="" class="modal-pet-sprite" />
+        </div>
+        <div class="modal-pet-meta">
+          <span class="rarity-badge" id="modal-pet-rarity">★★★ LEGENDARY</span>
+          <h3 id="modal-pet-name">Pet Name</h3>
+          <p id="modal-pet-sub" class="modal-pet-sub">5♥ Souvenir Postcard</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

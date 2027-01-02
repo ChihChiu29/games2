@@ -66,6 +66,7 @@ export interface PetTileProps {
   unlocked?: boolean;
   equipped?: boolean;
   squadSlot?: number; // 1, 2, or 3 when part of the walking squad
+  awakeningLevel?: number; // 1..5 (badge shown when >= 2)
   onPress: () => void;
 }
 
@@ -84,6 +85,7 @@ export function PetTile({
   unlocked = true,
   equipped = false,
   squadSlot,
+  awakeningLevel = 1,
   onPress,
 }: PetTileProps) {
   const rt = RARITY_THEME[rarity] ?? RARITY_THEME.common;
@@ -161,6 +163,32 @@ export function PetTile({
             scaleMode="stretch"
             style={{ width: '100%', height: '100%' }}
           />
+        </View>
+      )}
+      {unlocked && awakeningLevel >= 2 && (
+        <View
+          style={{
+            position: 'absolute',
+            top: isRelief ? 6 : 4,
+            left: isRelief ? 6 : 4,
+            backgroundColor: awakeningLevel >= 5 ? '#E5A823' : '#FFF4D1',
+            borderRadius: 9,
+            borderWidth: 1,
+            borderColor: awakeningLevel >= 5 ? '#8C5806' : '#D99B26',
+            paddingHorizontal: 4,
+            paddingVertical: 1,
+            zIndex: 4,
+          }}
+        >
+          <Text
+            style={{
+              color: awakeningLevel >= 5 ? '#FFFFFF' : '#7A4B08',
+              fontSize: 8,
+              fontWeight: '900',
+            }}
+          >
+            {awakeningLevel >= 5 ? '👑MAX' : `✦${awakeningLevel}`}
+          </Text>
         </View>
       )}
       {inSquad && (

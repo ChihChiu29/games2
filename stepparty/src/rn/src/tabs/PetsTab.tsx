@@ -21,6 +21,7 @@ import {
   recordOptimisticDrawSpend,
   useActiveGachaSummary,
 } from '../services/bannerOverrideService';
+import { PetAwakeningStore, usePetAwakeningVersion } from '../services/petAwakeningStore';
 import {
   getEffectiveFoodCount,
   getEffectivePetHeart,
@@ -47,6 +48,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar, isActive 
   const [sub, setSub] = useState<number>(0); // 0=Gacha, 1=Collection, 2=Snacks, 3=Park
   const [drawingOverride, setDrawingOverride] = useState(false);
   usePetCareVersion();
+  usePetAwakeningVersion();
   const drawPulse = useRef(new Animated.Value(1)).current;
   const {
     overrideSeason,
@@ -197,6 +199,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar, isActive 
                     frame1Url={sk.frame1Url}
                     frame2Url={sk.frame2Url}
                     squadSlot={slotOf(sk.id)}
+                    awakeningLevel={PetAwakeningStore.getLevel(sk.id)}
                     onPress={() => openPetCare(sk)}
                   />
                 ))}
@@ -226,6 +229,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar, isActive 
                     frame1Url={sk.frame1Url}
                     frame2Url={sk.frame2Url}
                     squadSlot={slotOf(sk.id)}
+                    awakeningLevel={PetAwakeningStore.getLevel(sk.id)}
                     onPress={() => openPetCare(sk)}
                   />
                 ))}
@@ -472,6 +476,7 @@ export function PetsTab({ state, allUnlockedSkins, onPickCustomAvatar, isActive 
                     frame2Url={sk.frame2Url}
                     unlocked={unlocked}
                     squadSlot={slotOf(sk.id)}
+                    awakeningLevel={unlocked ? PetAwakeningStore.getLevel(sk.id) : 1}
                     onPress={() => {
                       if (unlocked) {
                         openPetCare(sk);

@@ -7,6 +7,7 @@ import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { PlatformBridge } from '../platformBridge';
 import { ConnectivityService } from '../services/connectivityService';
+import { MAX_AWAKENING_LEVEL, PetAwakeningStore, usePetAwakeningVersion } from '../services/petAwakeningStore';
 import {
   getEffectiveFoodCount,
   getEffectivePetHeart,
@@ -152,6 +153,7 @@ export function GachaResultDialog({
   const isLead = leadAvatarId === sk.id;
   const inGlobalBanner = state.gachaSeason.skins.some(s => s.id === sk.id);
   usePetCareVersion();
+  usePetAwakeningVersion();
   const petHearts = getEffectivePetHeart(state, sk.id, { isStarter: false, rarity: sk.rarity }).hearts;
   const newLeadBoost = computeEffectivePetBoostPercent(petHearts, sk.rarity, inGlobalBanner, true);
   const curLeadId = state.profile.avatarType === 'preset' ? state.profile.avatarId : null;
@@ -160,13 +162,42 @@ export function GachaResultDialog({
   const curLeadBoost = curLeadBase > 0 ? Math.round(curLeadBase * 1.5) : curLeadBase;
   const wouldDropLeadBoost = !isLead && curLeadId != null && newLeadBoost < curLeadBoost;
 
+  const isDuplicate = !roll.isNew;
+  const awakFrom = roll.awakeningFrom ?? Math.max(1, PetAwakeningStore.getLevel(sk.id) - 1);
+  const awakTo = roll.awakeningTo ?? PetAwakeningStore.getLevel(sk.id);
+  const leveledUp = isDuplicate && awakTo > awakFrom;
+  const isMaxAwakened = isDuplicate && awakTo >= MAX_AWAKENING_LEVEL;
+  const nextPerks = PetAwakeningStore.getPerksForCopies(roll.totalCopies ?? awakTo);
+  const bonusFood = roll.bonusFoodId
+    ? state.foodCatalog.find(f => f.id === roll.bonusFoodId) ?? null
+    : null;
+
   return (
     <AppDialog
-      icon={sk.rarity === 'legend' ? '🌟' : sk.rarity === 'epic' ? '💜' : '✨'}
+      icon={
+        isDuplicate
+          ? isMaxAwakened
+            ? '👑'
+            : '🌟'
+          : sk.rarity === 'legend'
+            ? '🌟'
+            : sk.rarity === 'epic'
+              ? '💜'
+              : '✨'
+      }
       title={
         roll.isNew
           ? t3(lang, 'NEW PET!', '獲得新角色！', '새 펫 획득!')
-          : t3(lang, 'Already Owned!', '已經擁有囉！', '이미 보유한 펫!')
+          : leveledUp
+            ? t3(
+                lang,
+                `AWAKENED! ★${awakFrom} → ★${awakTo}`,
+                `星級覺醒！★${awakFrom} → ★${awakTo}`,
+                `각성! ★${awakFrom} → ★${awakTo}`,
+              )
+            : isMaxAwakened
+              ? t3(lang, 'MAX AWAKENED ★5!', '滿星覺醒 ★5！', '최대 각성 ★5!')
+              : t3(lang, 'DUPLICATE PET!', '重複獲得角色！', '중복 펫 획득!')
       }
       onClose={onClose}
       centerBody
@@ -248,6 +279,48 @@ export function GachaResultDialog({
       <Text style={[styles.sectionTitle, { color: rt.text }]}>
         {skName} {sk.stars}
       </Text>
+      {isDuplicate && (
+        <View
+          style={{
+            marginTop: 8,
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            borderRadius: 14,
+            backgroundColor: '#FFF7E0',
+            borderWidth: 1.5,
+            borderColor: '#E5B23A',
+            alignItems: 'center',
+            width: '100%',
+          }}
+        >
+          <Text style={{ fontSize: 15, letterSpacing: 2, color: '#D48A14', fontWeight: '900' }}>
+            {'★'.repeat(awakTo)}
+            {'☆'.repeat(Math.max(0, MAX_AWAKENING_LEVEL - awakTo))}
+          </Text>
+          <Text style={{ fontSize: 12, fontWeight: '800', color: '#7A4B08', marginTop: 3, textAlign: 'center' }}>
+            {t3(
+              lang,
+              `Poke +${nextPerks.pokeGain.toFixed(2)}♥ (${nextPerks.pokeDailyCap.toFixed(2)}♥/day) · Snacks +${nextPerks.snackBonusPct}%`,
+              `戳戳 +${nextPerks.pokeGain.toFixed(2)}♥（每日 ${nextPerks.pokeDailyCap.toFixed(2)}♥）· 點心 +${nextPerks.snackBonusPct}%`,
+              `쓰다듬기 +${nextPerks.pokeGain.toFixed(2)}♥ (하루 ${nextPerks.pokeDailyCap.toFixed(2)}♥) · 간식 +${nextPerks.snackBonusPct}%`,
+            )}
+          </Text>
+          {roll.heartBonus && roll.heartBonus > 0 ? (
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#D64571', marginTop: 4, textAlign: 'center' }}>
+              💖 {t3(lang, `Awakening Bonus: +${roll.heartBonus.toFixed(2)}♥`, `覺醒獎勵：+${roll.heartBonus.toFixed(2)}♥ 愛心`, `각성 보너스: +${roll.heartBonus.toFixed(2)}♥`)}
+            </Text>
+          ) : bonusFood ? (
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#157A5C', marginTop: 4, textAlign: 'center' }}>
+              🎁 {t3(
+                lang,
+                `Bonus Gift: ${bonusFood.emoji} ${foodDisplayName(lang, bonusFood)} ×1`,
+                `加碼獎勵：${bonusFood.emoji} ${foodDisplayName(lang, bonusFood)} ×1`,
+                `보너스 선물: ${bonusFood.emoji} ${foodDisplayName(lang, bonusFood)} ×1`,
+              )}
+            </Text>
+          ) : null}
+        </View>
+      )}
       <Text style={[styles.rawStepsText, { marginTop: 4, textAlign: 'center' }]}>
         ♥ {petHearts.toFixed(2)} · {t3(lang, 'Lead boost', '主寵物加成', '대표 부스트')}: {formatSignedPct(newLeadBoost)}
       </Text>

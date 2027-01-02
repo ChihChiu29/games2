@@ -94,6 +94,7 @@ def main() -> int:
         "minNativeVersionCode": args.min_native_code,
         "bundleUrl": f"{RAW_BASE}/index.android.bundle",
         "sha256": sha,
+        "sizeBytes": len(data),
         "changelogEn": args.en,
         "changelogZh": args.zh,
     }

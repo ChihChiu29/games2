@@ -7,6 +7,7 @@ import { foodDisplayName, petDisplayName, t3 } from '../i18n';
 import { PawPartyBridge } from '../nativeBridge';
 import { useNotify } from '../notifications/NotificationCenter';
 import { PlatformBridge } from '../platformBridge';
+import { MAX_AWAKENING_LEVEL, PetAwakeningStore, usePetAwakeningVersion } from '../services/petAwakeningStore';
 import {
   feedPetUnified,
   flushPendingPokes,
@@ -42,6 +43,9 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
   const [popText, setPopText] = useState<string>('');
   const [selectedFoodId, setSelectedFoodId] = useState<string | null>(null);
   usePetCareVersion();
+  usePetAwakeningVersion();
+  const perks = PetAwakeningStore.getPerks(pet.id);
+  const isStarterPet = pet.seasonId === 'starter';
 
   const ph = getEffectivePetHeart(state, pet.id, {
     isStarter: pet.seasonId === 'starter',
@@ -250,11 +254,12 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
           }
           if (nowMs - lastToastMsRef.current >= 400) {
             lastToastMsRef.current = nowMs;
+            const gainStr = `+${res.gained.toFixed(2)}♥`;
             const cute = isZh
-              ? ['💖 貼貼！好開心～ (+0.02♥)', '✨ 蹭蹭你～ (+0.02♥)', '💕 喜歡散步！ (+0.02♥)']
+              ? [`💖 貼貼！好開心～ (${gainStr})`, `✨ 蹭蹭你～ (${gainStr})`, `💕 喜歡散步！ (${gainStr})`]
               : lang === 'ko'
-                ? ['💖 좋아해요~ (+0.02♥)', '✨ 부비부비~ (+0.02♥)', '💕 산책 좋아요! (+0.02♥)']
-                : ['💖 Yay! So happy~ (+0.02♥)', '✨ Nuzzle~ (+0.02♥)', '💕 Loves walks! (+0.02♥)'];
+                ? [`💖 좋아해요~ (${gainStr})`, `✨ 부비부비~ (${gainStr})`, `💕 산책 좋아요! (${gainStr})`]
+                : [`💖 Yay! So happy~ (${gainStr})`, `✨ Nuzzle~ (${gainStr})`, `💕 Loves walks! (${gainStr})`];
             notify.toast(cute[Math.floor(Math.random() * cute.length)], 'success', 1400);
           }
         }}
@@ -293,9 +298,49 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
       <Text style={[styles.heartText, { fontSize: 13 }]}>
         {heartIcons}  {displayHearts.toFixed(2)} / 5.00
       </Text>
+      {!isStarterPet && perks.isAwakened && (
+        <View
+          style={{
+            marginTop: 6,
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderRadius: 12,
+            backgroundColor: perks.isMax ? '#FFF3CC' : '#FFF8E6',
+            borderWidth: 1,
+            borderColor: perks.isMax ? '#D99B26' : '#E8C574',
+            alignItems: 'center',
+          }}
+        >
+          <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#7A4B08' }}>
+            {perks.isMax ? '👑 ' : '✦ '}
+            {'★'.repeat(perks.level)}
+            {'☆'.repeat(Math.max(0, MAX_AWAKENING_LEVEL - perks.level))}
+            {' · '}
+            {t3(
+              lang,
+              `Awakening Lv.${perks.level}`,
+              `覺醒 ★${perks.level}`,
+              `각성 ★${perks.level}`,
+            )}
+          </Text>
+          <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#946218', marginTop: 1 }}>
+            {t3(
+              lang,
+              `Poke +${perks.pokeGain.toFixed(2)}♥ (${perks.pokeDailyCap.toFixed(2)}♥/day) · Snacks +${perks.snackBonusPct}%`,
+              `戳戳 +${perks.pokeGain.toFixed(2)}♥（每日 ${perks.pokeDailyCap.toFixed(2)}♥）· 點心 +${perks.snackBonusPct}%`,
+              `쓰다듬기 +${perks.pokeGain.toFixed(2)}♥ (하루 ${perks.pokeDailyCap.toFixed(2)}♥) · 간식 +${perks.snackBonusPct}%`,
+            )}
+          </Text>
+        </View>
+      )}
       {!isMaxHearts && ph?.pokeCapReached && (
         <Text style={[styles.rawStepsText, { color: '#B0722C', marginTop: 3 }]}>
-          💤 {t3(lang, 'Daily poke limit reached (0.25♥/day)', '今日戳戳已達上限（每日 0.25♥）', '오늘 쓰다듬기 한도 도달 (하루 0.25♥)')}
+          💤 {t3(
+            lang,
+            `Daily poke limit reached (${perks.pokeDailyCap.toFixed(2)}♥/day)`,
+            `今日戳戳已達上限（每日 ${perks.pokeDailyCap.toFixed(2)}♥）`,
+            `오늘 쓰다듬기 한도 도달 (하루 ${perks.pokeDailyCap.toFixed(2)}♥)`,
+          )}
         </Text>
       )}
       {/* 5-segment per-heart progress bar so progress inside each heart (including heart 5) is clearly visible */}
@@ -378,9 +423,10 @@ export function PetCareDialog({ pet, state, onClose }: PetCareDialogProps) {
             })}
           </ScrollView>
           {selectedSnack && (() => {
-            const nextHearts = Math.min(MAX_HEARTS, displayHearts + selectedSnack.heartGain);
+            const boostedSnackGain = PetAwakeningStore.applySnackBonus(selectedSnack.heartGain, pet.id);
+            const nextHearts = Math.min(MAX_HEARTS, displayHearts + boostedSnackGain);
             const actualGain = Math.max(0, nextHearts - displayHearts);
-            const overflows = displayHearts + selectedSnack.heartGain > MAX_HEARTS + 1e-6;
+            const overflows = displayHearts + boostedSnackGain > MAX_HEARTS + 1e-6;
             const beforeBoost = computeEffectivePetBoostPercent(displayHearts, pet.rarity, inBanner, isLead);
             const afterBoost = computeEffectivePetBoostPercent(nextHearts, pet.rarity, inBanner, isLead);
             return (

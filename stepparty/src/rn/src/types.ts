@@ -218,7 +218,20 @@ export interface PawPartyState {
   gachaState: GachaState;
   foodCatalog: FoodItem[];
   starterPresets: { id: string; label: string; labelEn?: string; labelKo?: string }[];
-  lastGachaRoll: { skin: GachaSkin; isNew: boolean; guaranteedByPity: boolean } | null;
+  lastGachaRoll: {
+    skin: GachaSkin;
+    isNew: boolean;
+    guaranteedByPity: boolean;
+    /** Present on duplicate pulls: previous & new Awakening level (1..5). */
+    awakeningFrom?: number;
+    awakeningTo?: number;
+    /** Total copies pulled of this pet (including this pull). */
+    totalCopies?: number;
+    /** Instant affection heart bonus granted by this duplicate pull. */
+    heartBonus?: number;
+    /** Bonus snack foodId granted when pet is already 5♥ or ★5 MAX. */
+    bonusFoodId?: string | null;
+  } | null;
   cheeredTodayIds: string[];
   incomingSocialEvents: SocialEvent[];
   recentForageDrops?: ForagedDrop[];

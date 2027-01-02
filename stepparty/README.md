@@ -27,6 +27,17 @@ Weekly group walking progress tracker for Android powered by **Firebase (Spark F
 *(Gradle is configured with low-memory limits in `src/android/gradle.properties` and `--no-daemon --max-workers=2` to avoid OOM kills on 8 GB hosts.)*
 
 ## Changelog
+- **Content v1.144 (QA Hardening for Duplicate Pet Star Awakening):**
+  - Bumped `CONTENT_VERSION` to `1.144` and preserved `sizeBytes` in `ota/v4/manifest.json`.
+  - Added `PetAwakeningStore.reset()` & single-entry `syncForUser()` to clear state on sign-out and eliminate duplicate Firestore reads on boot/uid-switch.
+  - Flushed pending dirty pet hearts before `drawFromBanner` so duplicate `+0.50♥` never races rapid local pokes/feeds.
+  - Piggybacked server `pokedTodayGain` hydration onto `PetAwakeningStore`'s gacha/state read so cross-device/KV-cleared awakened daily poke caps stay accurate with zero extra reads.
+  - Guarded legacy native-fallback duplicate reveal title and fixed `usePetAwakeningVersion()` missed-update window.
+- **Content v1.143 (Duplicate Pet Star Awakening ★1 → ★5 MAX):**
+  - **Single-owner Awakening store (`services/petAwakeningStore.ts`):** Tracks per-pet copy counts (`petCopies.<skinId>` on `users/${uid}/gacha/state`) with KV caching, `createKeyedHydrator` hydration, and 0ms optimistic updates.
+  - **Duplicate Gacha compensation (`services/bannerOverrideService.ts`):** Pulling a duplicate pet upgrades its Awakening tier (`★1 → ★5 MAX`) and immediately grants **`+0.50♥` affection** (capped at `5.0♥`, mirrored at 0ms into `petCareStore`), or a **rarity-matched bonus snack** when already at `5.0♥` or `★5 MAX`.
+  - **Awakening bonding perks (`services/petCareStore.ts`):** Awakened pets gain faster petting (`+0.03♥` → `+0.06♥` per tap), higher daily poke caps (`0.35♥` → `0.70♥/day`), and bonus snack heart gain (`+15%` → `+60%`).
+  - **Prestige UI (`EventDialogs.tsx`, `PetTile.tsx`, `PetsTab.tsx`, `PetCareDialog.tsx`, `PetParkPane.tsx`):** Celebratory `AWAKENED! ★N → ★N+1` gacha reveal, golden `✦2–✦4` / `👑MAX` tile badges, Awakening perk panel in Pet Care, and floating `✦` / `👑` flair in Pet Park.
 - **Content v1.142 (QA Hardening for 1-Frame GPU Tab Switch & `asyncQueue.ts`):**
   - Replaced `InteractionManager.runAfterInteractions` in `App.tsx` tab switch sync with `requestAnimationFrame(() => setTimeout(..., 0))` so always-running `Animated.loop` animations never stall background tab syncs.
   - Added `Keyboard.dismiss()` on `SocialTab` sub-tab switches, `overflow: 'hidden'` on absolute tab containers (`App.tsx`, `SocialTab.tsx`), and `reset(key)` / sync-throw safety in `createKeyedHydrator` (`utils/asyncQueue.ts`).

@@ -6,6 +6,7 @@ import { onAppBackground } from '../utils/appLifecycle';
 import { createKeyedHydrator } from '../utils/asyncQueue';
 import { normalizeRoomId, todayTwDate } from '../utils/domain';
 import { computeEffectivePetBoostPercent, MAX_HEARTS } from '../utils/petBoost';
+import { PetAwakeningStore } from './petAwakeningStore';
 
 const KV_KEY = 'pet_care_overlay_v1';
 const TRANSIT_TTL_MS = 14 * 86_400_000;
@@ -345,17 +346,20 @@ export function getEffectivePetHeart(
 
   const ov = overlay.pets[petId];
   const today = todayTwString();
+  const perks = PetAwakeningStore.getPerks(petId);
 
   let hearts = nativeHearts;
-  let pokeCapReached = !!nativePh?.pokeCapReached;
+  let pokeCapReached = false;
 
   if (ov) {
     if (ov.hearts > nativeHearts + 1e-4) {
       hearts = ov.hearts;
     }
-    if (ov.pokedTodayDate === today && ov.pokedTodayGain >= POKE_DAILY_CAP - 1e-6) {
+    if (ov.pokedTodayDate === today && ov.pokedTodayGain >= perks.pokeDailyCap - 1e-6) {
       pokeCapReached = true;
     }
+  } else if (!perks.isAwakened && nativePh?.pokeCapReached) {
+    pokeCapReached = true;
   }
 
   hearts = Math.max(0, Math.min(MAX_HEARTS, hearts));
@@ -415,16 +419,22 @@ export function pokePetUnified(
     return { gained: 0, nextHearts: MAX_HEARTS, hitDailyCap: false, isMax: true };
   }
   const today = todayTwString();
+  const perks = PetAwakeningStore.getPerks(petId);
   const prevOv = overlay.pets[petId];
+  const nativePh = state.gachaState.petHearts[petId];
   const priorTodayGain =
-    prevOv && prevOv.pokedTodayDate === today ? Math.max(0, prevOv.pokedTodayGain) : 0;
+    prevOv && prevOv.pokedTodayDate === today
+      ? Math.max(0, prevOv.pokedTodayGain)
+      : nativePh?.pokeCapReached
+        ? POKE_DAILY_CAP
+        : 0;
 
-  if (eff.pokeCapReached || priorTodayGain >= POKE_DAILY_CAP - 1e-6) {
+  if (eff.pokeCapReached || priorTodayGain >= perks.pokeDailyCap - 1e-6) {
     return { gained: 0, nextHearts: base, hitDailyCap: true, isMax: false };
   }
 
-  const remainingCap = Math.max(0, POKE_DAILY_CAP - priorTodayGain);
-  const rawGain = Math.min(POKE_GAIN, remainingCap, Math.max(0, MAX_HEARTS - base));
+  const remainingCap = Math.max(0, perks.pokeDailyCap - priorTodayGain);
+  const rawGain = Math.min(perks.pokeGain, remainingCap, Math.max(0, MAX_HEARTS - base));
   const gained = Math.round(rawGain * 1000) / 1000;
   const nextHearts = Math.max(0, Math.min(MAX_HEARTS, Math.round((base + gained) * 1000) / 1000));
   const nextTodayGain = Math.round((priorTodayGain + gained) * 1000) / 1000;
@@ -470,10 +480,76 @@ export function pokePetUnified(
   return {
     gained,
     nextHearts,
-    hitDailyCap: nextTodayGain >= POKE_DAILY_CAP - 1e-6 && nextHearts < MAX_HEARTS - 1e-6,
+    hitDailyCap: nextTodayGain >= perks.pokeDailyCap - 1e-6 && nextHearts < MAX_HEARTS - 1e-6,
     isMax: nextHearts >= 4.995,
   };
 }
+
+/**
+ * Mirror an already-committed server heart grant (e.g. duplicate gacha awakening bonus)
+ * into the local overlay at 0ms without marking dirty.
+ */
+export function mirrorServerHeartGrant(petId: string, nextHearts: number): void {
+  const clamped = Math.max(0, Math.min(MAX_HEARTS, Math.round(nextHearts * 1000) / 1000));
+  const prev = overlay.pets[petId];
+  const today = todayTwString();
+  overlay = {
+    ...overlay,
+    pets: {
+      ...overlay.pets,
+      [petId]: {
+        hearts: Math.max(clamped, prev?.hearts ?? 0),
+        pokedTodayDate: prev?.pokedTodayDate ?? today,
+        pokedTodayGain: prev?.pokedTodayDate === today ? prev.pokedTodayGain : 0,
+        updatedAtMs: Date.now(),
+        dirty: prev?.dirty ?? false,
+        needsRoomResync: prev?.needsRoomResync ?? false,
+      },
+    },
+  };
+  notifyAll();
+  persistSoon();
+}
+
+// Piggyback on PetAwakeningStore's gacha/state read so cross-device / KV-cleared clients
+// hydrate authoritative server `pokedTodayGain` for awakened daily poke caps with 0 extra reads.
+PetAwakeningStore.onServerPetHearts(serverHearts => {
+  const today = todayTwString();
+  let changed = false;
+  const nextPets = { ...overlay.pets };
+  for (const [petId, entry] of Object.entries(serverHearts)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const serverDate = typeof entry.pokedTodayDate === 'string' ? entry.pokedTodayDate : '';
+    const serverGain =
+      serverDate === today && typeof entry.pokedTodayGain === 'number' && Number.isFinite(entry.pokedTodayGain)
+        ? Math.max(0, entry.pokedTodayGain)
+        : 0;
+    if (serverGain <= 0) continue;
+    const serverH =
+      typeof entry.hearts === 'number' && Number.isFinite(entry.hearts)
+        ? Math.max(0, Math.min(MAX_HEARTS, entry.hearts))
+        : 0;
+    const prev = nextPets[petId];
+    const prevGain = prev && prev.pokedTodayDate === today ? prev.pokedTodayGain : 0;
+    const prevH = prev?.hearts ?? 0;
+    if (!prev || serverGain > prevGain + 1e-6 || serverH > prevH + 1e-4) {
+      nextPets[petId] = {
+        hearts: Math.max(serverH, prevH),
+        pokedTodayDate: today,
+        pokedTodayGain: Math.max(serverGain, prevGain),
+        updatedAtMs: Date.now(),
+        dirty: prev?.dirty ?? false,
+        needsRoomResync: prev?.needsRoomResync ?? false,
+      };
+      changed = true;
+    }
+  }
+  if (changed) {
+    overlay = { ...overlay, pets: nextPets };
+    notifyAll();
+    persistSoon();
+  }
+});
 
 /**
  * Instant 0ms snack feed across all tabs & dialogs, backed by KV + background native sync.
@@ -484,12 +560,14 @@ export function feedPetUnified(
   foodId: string,
   heartGain: number,
   opts?: { isStarter?: boolean },
-): { nextHearts: number } {
+): { nextHearts: number; effectiveGain: number } {
   const eff = getEffectivePetHeart(state, petId, opts);
+  const boostedGain = PetAwakeningStore.applySnackBonus(Math.max(0, heartGain), petId);
   const nextHearts = Math.max(
     0,
-    Math.min(MAX_HEARTS, Math.round((eff.hearts + Math.max(0, heartGain)) * 1000) / 1000),
+    Math.min(MAX_HEARTS, Math.round((eff.hearts + boostedGain) * 1000) / 1000),
   );
+  const effectiveGain = Math.max(0, Math.round((nextHearts - eff.hearts) * 1000) / 1000);
   const today = todayTwString();
   const prevOv = overlay.pets[petId];
   const prevFood = overlay.foods[foodId];
@@ -554,7 +632,7 @@ export function feedPetUnified(
     PawPartyBridge.feedPet(petId, foodId);
   }
 
-  return { nextHearts };
+  return { nextHearts, effectiveGain };
 }
 
 /**

@@ -14,6 +14,7 @@ import {
 import { PetSprite } from '../components/PetSprite';
 import { RELIEF_TRANSPARENT_BOX, ReliefBackdrop } from '../components/ui';
 import { petDisplayName, t3 } from '../i18n';
+import { PetAwakeningStore, usePetAwakeningVersion } from '../services/petAwakeningStore';
 import { getEffectivePetHeart, usePetCareVersion } from '../services/petCareStore';
 import { PlatformBridge } from '../platformBridge';
 import { COLORS, getUiTheme } from '../theme';
@@ -31,6 +32,7 @@ export interface ParkPetItem {
   frame2Url?: string | null;
   rarity?: 'common' | 'rare' | 'epic' | 'legend';
   hearts?: number;
+  awakeningLevel?: number;
   skin?: GachaSkin;
 }
 
@@ -670,6 +672,21 @@ const RoamingPet: React.FC<RoamingPetProps> = React.memo(
               <Text style={parkStyles.emoteText}>{emote}</Text>
             </View>
           )}
+          {!emote && (pet.awakeningLevel ?? 1) >= 2 && (
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: -12,
+                alignSelf: 'center',
+                zIndex: 5,
+              }}
+            >
+              <Text style={{ fontSize: (pet.awakeningLevel ?? 1) >= 5 ? 12 : 10, fontWeight: '900', color: '#E5A823' }}>
+                {(pet.awakeningLevel ?? 1) >= 5 ? '👑' : `✦${pet.awakeningLevel}`}
+              </Text>
+            </View>
+          )}
           <View style={[parkStyles.shadowOval, selected && parkStyles.selectedShadow]} />
           <Animated.View
             style={{ transform: [{ scaleX: bodyScaleX }, { scaleY: bodyScaleY }] }}
@@ -708,6 +725,7 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare, isActive =
   const [treat, setTreat] = useState<TreatSpot | null>(null);
   const [selectedPetKey, setSelectedPetKey] = useState<string | null>(null);
   const petCareVer = usePetCareVersion();
+  const awakeningVer = usePetAwakeningVersion();
   const isAppActive = useAppActive();
   const effectiveActive = isAppActive && isActive;
   const treatTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -792,6 +810,7 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare, isActive =
         frame2Url: sk.frame2Url,
         rarity: sk.rarity,
         hearts: getEffectivePetHeart(state, sk.id, { isStarter: false, rarity: sk.rarity }).hearts,
+        awakeningLevel: PetAwakeningStore.getLevel(sk.id),
         skin: sk,
       });
     }
@@ -827,7 +846,7 @@ export function PetParkPane({ state, allUnlockedSkins, onOpenPetCare, isActive =
       });
     }
     return out;
-  }, [allUnlockedSkins, state.starterPresets, state.gachaState.petHearts, petCareVer, lang]);
+  }, [allUnlockedSkins, state.starterPresets, state.gachaState.petHearts, petCareVer, awakeningVer, lang]);
 
   // Build list of Party room players' equipped pets
   const partyPets = useMemo<ParkPetItem[]>(() => {

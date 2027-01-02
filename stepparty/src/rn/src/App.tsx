@@ -66,6 +66,7 @@ import {
 } from './services/connectivityService';
 import { CoopGoalService, FIXED_ROOM_COOP_TARGET } from './services/coopGoalService';
 import { OptimisticSync, useHasPendingOptimistic } from './services/optimisticSync';
+import { PetAwakeningStore } from './services/petAwakeningStore';
 import { flushDirtyPetHearts, hasDirtyPetCare, usePetCareVersion } from './services/petCareStore';
 import { PostcardService } from './services/postcardService';
 import { mergeStructuralState } from './state/mergeState';
@@ -407,6 +408,11 @@ function PawPartyShell({
       notify.dismissBanner('offline_mode');
     }
   }, [isOffline, lang]);
+
+  // Single owner sync for PetAwakeningStore on userId / sign-out / reconnect
+  useEffect(() => {
+    PetAwakeningStore.syncForUser(local.profile?.userId, isOffline).catch(() => {});
+  }, [local.profile?.userId, isOffline]);
 
   // Flush outboxes whenever online state or newly loaded postcards allow pending items to send
   useEffect(() => {

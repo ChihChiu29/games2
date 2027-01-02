@@ -4,6 +4,9 @@ import { PlatformBridge } from '../platformBridge';
 import type { GachaSeason, GachaSkin, PawPartyState } from '../types';
 import { onAppResume } from '../utils/appLifecycle';
 import { ConnectivityService, useIsOffline } from './connectivityService';
+import { MAX_AWAKENING_LEVEL, PetAwakeningStore } from './petAwakeningStore';
+import { flushDirtyPetHearts, mirrorServerHeartGrant } from './petCareStore';
+import { MAX_HEARTS } from '../utils/petBoost';
 
 type GachaRollData = NonNullable<PawPartyState['lastGachaRoll']>;
 
@@ -326,8 +329,9 @@ export async function drawFromBanner(
   drawInFlight = true;
   try {
     // Wait only if a native-only gacha mutation (giftSnack/pin) fired in the last 1.2s;
-    // both pet pokes and snack feeds now coalesce directly via PlatformBridge.fs and never stall draws.
+    // flush any pending coalesced pokes/feeds first so duplicate +0.50♥ never races stale hearts.
     await waitForNativeGachaSettle(1200);
+    await flushDirtyPetHearts(uid);
 
     const docPath = `users/${uid}/gacha/state`;
     const doc = await PlatformBridge.fs.getDoc<{
@@ -335,6 +339,8 @@ export async function drawFromBanner(
       bonusTickets?: unknown;
       unlockedSkinIds?: unknown;
       stepsPerDrawOverride?: unknown;
+      petCopies?: Record<string, unknown>;
+      petHearts?: Record<string, { hearts?: unknown; pokedTodayDate?: unknown; pokedTodayGain?: unknown }>;
     }>(docPath);
 
     if (!doc.exists || !doc.data || typeof doc.data.spentSteps !== 'number') {
@@ -403,7 +409,80 @@ export async function drawFromBanner(
       updates.spentSteps = PlatformBridge.fs.increment(cost);
     }
 
+    // Duplicate Star / Awakening compensation (#4):
+    // - Tracks petCopies.<skinId> (★1 -> ★5 MAX)
+    // - Grants +0.50♥ instant affection on level-up (if < 5♥), or a rarity-matched bonus snack when 5♥ / ★5 MAX
+    let awakeningFrom: number | undefined;
+    let awakeningTo: number | undefined;
+    let totalCopies: number | undefined;
+    let heartBonus = 0;
+    let nextHeartValue: number | null = null;
+    let bonusFoodId: string | null = null;
+
+    if (!isNew) {
+      const rawCopiesMap =
+        doc.data.petCopies && typeof doc.data.petCopies === 'object' ? doc.data.petCopies : {};
+      const serverCopyRaw = rawCopiesMap[chosen.id];
+      const hasServerCopy =
+        typeof serverCopyRaw === 'number' && Number.isFinite(serverCopyRaw) && serverCopyRaw >= 1;
+      const prevCopies = hasServerCopy ? Math.floor(serverCopyRaw) : 1;
+      const nextCopies = prevCopies + 1;
+      awakeningFrom = Math.min(MAX_AWAKENING_LEVEL, prevCopies);
+      awakeningTo = Math.min(MAX_AWAKENING_LEVEL, nextCopies);
+      totalCopies = nextCopies;
+
+      updates[`petCopies.${chosen.id}`] = hasServerCopy
+        ? PlatformBridge.fs.increment(1)
+        : 2;
+
+      const serverPh =
+        doc.data.petHearts && typeof doc.data.petHearts === 'object'
+          ? doc.data.petHearts[chosen.id]
+          : undefined;
+      const currentHearts =
+        typeof serverPh?.hearts === 'number' && Number.isFinite(serverPh.hearts)
+          ? Math.max(0, Math.min(MAX_HEARTS, serverPh.hearts))
+          : Math.max(0, Math.min(MAX_HEARTS, state.gachaState.petHearts[chosen.id]?.hearts ?? 0));
+
+      if (currentHearts < 4.995 && prevCopies < MAX_AWAKENING_LEVEL) {
+        const nextH = Math.min(MAX_HEARTS, Math.round((currentHearts + 0.5) * 1000) / 1000);
+        heartBonus = Math.max(0, Math.round((nextH - currentHearts) * 1000) / 1000);
+        nextHeartValue = nextH;
+        updates[`petHearts.${chosen.id}`] = {
+          hearts: nextH,
+          lastUpdatedMs: nowMs,
+          pokedTodayDate: typeof serverPh?.pokedTodayDate === 'string' ? serverPh.pokedTodayDate : '',
+          pokedTodayGain:
+            typeof serverPh?.pokedTodayGain === 'number' && Number.isFinite(serverPh.pokedTodayGain)
+              ? serverPh.pokedTodayGain
+              : 0,
+        };
+      } else {
+        const targetRarity = chosen.rarity === 'common' ? 'rare' : chosen.rarity;
+        const candidates = state.foodCatalog.filter(f => f.rarity === targetRarity);
+        const poolFoods = candidates.length > 0 ? candidates : state.foodCatalog;
+        if (poolFoods.length > 0) {
+          bonusFoodId = poolFoods[Math.floor(Math.random() * poolFoods.length)].id;
+        } else {
+          bonusFoodId = 'boba';
+        }
+        updates[`foodInventory.${bonusFoodId}`] = PlatformBridge.fs.increment(1);
+      }
+    }
+
     await PlatformBridge.fs.updateDoc(docPath, updates);
+    if (!isNew && totalCopies !== undefined) {
+      PetAwakeningStore.recordCopies(uid, chosen.id, totalCopies);
+    }
+    if (nextHeartValue !== null && heartBonus > 0) {
+      mirrorServerHeartGrant(chosen.id, nextHeartValue);
+      const squad =
+        state.profile.equippedPetIds ??
+        (state.profile.avatarType === 'preset' ? [state.profile.avatarId] : []);
+      if (squad.includes(chosen.id)) {
+        PawPartyBridge.syncSteps();
+      }
+    }
     PawPartyBridge.loadGachaData();
     return {
       ok: true,
@@ -411,6 +490,11 @@ export async function drawFromBanner(
         skin: chosen,
         isNew,
         guaranteedByPity: false,
+        awakeningFrom,
+        awakeningTo,
+        totalCopies,
+        heartBonus: heartBonus > 0 ? heartBonus : undefined,
+        bonusFoodId,
       },
       spentBonus: useBonus,
       spentCost: useBonus ? 0 : cost,

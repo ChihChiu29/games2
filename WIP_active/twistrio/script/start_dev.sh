@@ -30,9 +30,11 @@ fi
 
 LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 echo "[Twistrio] Starting LAN edit-and-refresh dev server on 0.0.0.0:$PORT ($PROTO)..."
-echo "  Local:  ${PROTO}://localhost:${PORT}"
+echo "  Local:        ${PROTO}://localhost:${PORT}/"
+echo "  Local (Edit): ${PROTO}://localhost:${PORT}/?edit=1"
 if [ -n "$LAN_IP" ]; then
-  echo "  Phone:  ${PROTO}://${LAN_IP}:${PORT}"
+  echo "  Phone:        ${PROTO}://${LAN_IP}:${PORT}/"
+  echo "  Phone (Edit): ${PROTO}://${LAN_IP}:${PORT}/?edit=1"
 fi
 echo "  (Note: accept the self-signed cert once on Android Chrome to enable Gyro/Accel sensors)"
 

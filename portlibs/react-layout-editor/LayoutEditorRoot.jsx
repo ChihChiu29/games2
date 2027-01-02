@@ -177,10 +177,15 @@ function LayoutEditorRootDev({
     return undefined;
   }, [name]);
 
-  // Dev-only: Alt+E keyboard shortcut to toggle edit mode on any screen
+  // Dev-only: Alt+E (Option+E on macOS) keyboard shortcut to toggle edit mode on any screen
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'e') {
+      if (
+        e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        (e.code === 'KeyE' || e.key.toLowerCase() === 'e')
+      ) {
         e.preventDefault();
         setEditMode((prev) => !prev);
       }
@@ -188,6 +193,13 @@ function LayoutEditorRootDev({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  // Clear selection whenever edit mode exits so navigating screens never leaves a stale selector
+  useEffect(() => {
+    if (!editMode) {
+      setSelectedSelector(null);
+    }
+  }, [editMode]);
 
   // Dev-only lazy load of LayoutEditorOverlay
   useEffect(() => {

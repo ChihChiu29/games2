@@ -29,6 +29,39 @@ function safeQuery(selector) {
   }
 }
 
+function getAncestorScale(el) {
+  let scaleX = 1;
+  let scaleY = 1;
+  if (!el || typeof window === 'undefined') return { scaleX, scaleY };
+  let cur = el.parentElement;
+  while (cur && cur !== document.documentElement) {
+    const style = window.getComputedStyle(cur);
+    const t = style.transform;
+    if (t && t !== 'none') {
+      try {
+        const m = new DOMMatrixReadOnly(t);
+        const sx = Math.hypot(m.a, m.b);
+        const sy = Math.hypot(m.c, m.d);
+        if (sx > 0) scaleX *= sx;
+        if (sy > 0) scaleY *= sy;
+      } catch {
+        // ignore unparseable transform
+      }
+    }
+    if (style.scale && style.scale !== 'none') {
+      const parts = style.scale.trim().split(/\s+/).map(Number);
+      if (Number.isFinite(parts[0]) && parts[0] > 0) scaleX *= parts[0];
+      const sy = parts.length > 1 ? parts[1] : parts[0];
+      if (Number.isFinite(sy) && sy > 0) scaleY *= sy;
+    }
+    cur = cur.parentElement;
+  }
+  return {
+    scaleX: Math.max(0.05, scaleX),
+    scaleY: Math.max(0.05, scaleY),
+  };
+}
+
 function findMatchingSavedSelector(el, layout) {
   if (!el || !layout) return null;
   for (const sel of Object.keys(layout)) {
@@ -75,7 +108,7 @@ function NumericField({
   };
 
   latestCommitRef.current = () => {
-    if (!committedRef.current && changedRef.current) {
+    if (!committedRef.current && value !== initialValueRef.current) {
       committedRef.current = true;
       changedRef.current = false;
       onCommit(value, true);
@@ -99,7 +132,7 @@ function NumericField({
       return;
     }
     const clamped = round(Math.max(min, Math.min(max, parsed)));
-    const didChange = changedRef.current || clamped !== initialValueRef.current;
+    const didChange = clamped !== initialValueRef.current;
     setDraft(String(clamped));
     changedRef.current = false;
     committedRef.current = true;
@@ -281,9 +314,11 @@ export function LayoutEditorOverlay() {
       }
 
       const list = [];
+      let selectedStillMounted = !selectedSelector;
       for (const sel of selectors) {
         const el = safeQuery(sel);
         if (!el) continue;
+        if (sel === selectedSelector) selectedStillMounted = true;
         const r = el.getBoundingClientRect();
         if (r.width <= 0 && r.height <= 0) continue;
         list.push({
@@ -295,6 +330,9 @@ export function LayoutEditorOverlay() {
           height: r.height,
           area: r.width * r.height,
         });
+      }
+      if (!selectedStillMounted) {
+        setSelectedSelector(null);
       }
       // Render larger items first so smaller/nested items sit on top for clicking
       list.sort((a, b) => b.area - a.area);
@@ -371,6 +409,7 @@ export function LayoutEditorOverlay() {
       setHoverRect(null);
 
       const startT = getItemTransform(selector);
+      const { scaleX, scaleY } = getAncestorScale(safeQuery(selector));
       const centerX = rect.left + rect.width / 2;
       const centerY = rect.top + rect.height / 2;
       const startDist = Math.max(12, Math.hypot(e.clientX - centerX, e.clientY - centerY));
@@ -389,6 +428,8 @@ export function LayoutEditorOverlay() {
         startClientX: e.clientX,
         startClientY: e.clientY,
         startT,
+        scaleX,
+        scaleY,
         centerX,
         centerY,
         startDist,
@@ -408,8 +449,8 @@ export function LayoutEditorOverlay() {
         }
 
         if (d.mode === 'move') {
-          let dx = ev.clientX - d.startClientX;
-          let dy = ev.clientY - d.startClientY;
+          let dx = (ev.clientX - d.startClientX) / d.scaleX;
+          let dy = (ev.clientY - d.startClientY) / d.scaleY;
           if (ev.shiftKey) {
             if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
             else dx = 0;

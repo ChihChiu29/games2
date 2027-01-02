@@ -142,10 +142,13 @@ function LayoutEditorRootDev({
   const [editMode, setEditMode] = useState(false);
   const [selectedSelector, setSelectedSelector] = useState(null);
   const [OverlayComponent, setOverlayComponent] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Sync with Vite HMR updates to initialLayout (and in-place custom HMR broadcasts)
   const initialJsonRef = useRef(JSON.stringify(normalizeLayoutMap(initialLayout)));
-  const pendingSaveJsonRef = useRef(null);
+  const pendingSavesRef = useRef(new Map());
+  const inFlightSavesRef = useRef(0);
+  const saveSeqRef = useRef(0);
 
   useEffect(() => {
     const nextNorm = normalizeLayoutMap(initialLayout);
@@ -162,8 +165,10 @@ function LayoutEditorRootDev({
         if (!payload || payload.name !== name) return;
         const nextNorm = normalizeLayoutMap(payload.layout);
         const nextJson = JSON.stringify(nextNorm);
-        if (nextJson === initialJsonRef.current || nextJson === pendingSaveJsonRef.current) {
-          initialJsonRef.current = nextJson;
+        if (nextJson === initialJsonRef.current || pendingSavesRef.current.has(nextJson)) {
+          if (inFlightSavesRef.current === 0) {
+            initialJsonRef.current = nextJson;
+          }
           return;
         }
         initialJsonRef.current = nextJson;
@@ -311,7 +316,10 @@ function LayoutEditorRootDev({
       layout: exportLayout(),
     };
     const payloadJson = JSON.stringify(payload.layout);
-    pendingSaveJsonRef.current = payloadJson;
+    const seq = ++saveSeqRef.current;
+    pendingSavesRef.current.set(payloadJson, (pendingSavesRef.current.get(payloadJson) || 0) + 1);
+    inFlightSavesRef.current += 1;
+    setIsSaving(true);
     try {
       const resp = await fetch(saveEndpoint, {
         method: 'POST',
@@ -322,10 +330,19 @@ function LayoutEditorRootDev({
       if (!resp.ok || !data?.ok) {
         throw new Error(data?.error || (resp.ok ? 'Invalid server response' : `HTTP ${resp.status}`));
       }
-      initialJsonRef.current = payloadJson;
+      if (seq === saveSeqRef.current) {
+        initialJsonRef.current = payloadJson;
+      }
       return data;
     } finally {
-      pendingSaveJsonRef.current = null;
+      const rem = (pendingSavesRef.current.get(payloadJson) || 1) - 1;
+      if (rem <= 0) {
+        pendingSavesRef.current.delete(payloadJson);
+      } else {
+        pendingSavesRef.current.set(payloadJson, rem);
+      }
+      inFlightSavesRef.current = Math.max(0, inFlightSavesRef.current - 1);
+      setIsSaving(inFlightSavesRef.current > 0);
     }
   }, [exportLayout, name, saveEndpoint]);
 
@@ -340,6 +357,7 @@ function LayoutEditorRootDev({
       selectedSelector,
       setSelectedSelector,
       canUndo: history.length > 0,
+      isSaving,
       getItemTransform,
       updateItem,
       commitHistorySnapshot,
@@ -355,6 +373,7 @@ function LayoutEditorRootDev({
       editMode,
       selectedSelector,
       history.length,
+      isSaving,
       getItemTransform,
       updateItem,
       commitHistorySnapshot,

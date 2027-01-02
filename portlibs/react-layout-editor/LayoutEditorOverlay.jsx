@@ -29,10 +29,27 @@ function safeQuery(selector) {
   }
 }
 
+function parseCssRotateMatrix(rotateVal) {
+  const parts = rotateVal.trim().split(/\s+/);
+  if (parts.length === 1) {
+    return new DOMMatrixReadOnly(`rotate(${parts[0]})`);
+  }
+  if (parts.length === 2) {
+    const axis = parts[0].toLowerCase();
+    if (axis === 'x') return new DOMMatrixReadOnly(`rotateX(${parts[1]})`);
+    if (axis === 'y') return new DOMMatrixReadOnly(`rotateY(${parts[1]})`);
+    if (axis === 'z') return new DOMMatrixReadOnly(`rotateZ(${parts[1]})`);
+  }
+  if (parts.length === 4) {
+    return new DOMMatrixReadOnly(`rotate3d(${parts[0]}, ${parts[1]}, ${parts[2]}, ${parts[3]})`);
+  }
+  return new DOMMatrixReadOnly(`rotate(${rotateVal})`);
+}
+
 function getAncestorMatrix(el) {
   let mat = new DOMMatrix();
   if (!el || typeof window === 'undefined' || typeof DOMMatrix === 'undefined') {
-    return { mat, inv: mat };
+    return { mat, inv: mat, det: 1 };
   }
   const ancestors = [];
   let cur = el.parentElement;
@@ -44,7 +61,7 @@ function getAncestorMatrix(el) {
     const style = window.getComputedStyle(ancestors[i]);
     if (style.rotate && style.rotate !== 'none') {
       try {
-        mat = mat.multiply(new DOMMatrixReadOnly(`rotate(${style.rotate})`));
+        mat = mat.multiply(parseCssRotateMatrix(style.rotate));
       } catch {
         // ignore unparseable rotate
       }
@@ -70,9 +87,9 @@ function getAncestorMatrix(el) {
   const det = linear.a * linear.d - linear.b * linear.c;
   if (!Number.isFinite(det) || Math.abs(det) < 1e-4) {
     const id = new DOMMatrix();
-    return { mat: id, inv: id };
+    return { mat: id, inv: id, det: 1 };
   }
-  return { mat: linear, inv: linear.inverse() };
+  return { mat: linear, inv: linear.inverse(), det };
 }
 
 function findMatchingSavedSelector(el, layout) {
@@ -220,6 +237,7 @@ export function LayoutEditorOverlay() {
     undo,
     exportLayout,
     saveToDisk,
+    isSaving,
   } = ctx;
 
   const [rects, setRects] = useState([]);
@@ -424,7 +442,10 @@ export function LayoutEditorOverlay() {
       setHoverRect(null);
 
       const startT = getItemTransform(selector);
-      const { mat: ancestorMat, inv: ancestorInv } = getAncestorMatrix(safeQuery(selector));
+      const { mat: ancestorMat, inv: ancestorInv, det: ancestorDet } = getAncestorMatrix(
+        safeQuery(selector)
+      );
+      const rotSign = ancestorDet < 0 ? -1 : 1;
       const centerX = rect.left + rect.width / 2;
       const centerY = rect.top + rect.height / 2;
       const startDist = Math.max(12, Math.hypot(e.clientX - centerX, e.clientY - centerY));
@@ -445,6 +466,7 @@ export function LayoutEditorOverlay() {
         startT,
         ancestorMat,
         ancestorInv,
+        rotSign,
         centerX,
         centerY,
         startDist,
@@ -482,7 +504,9 @@ export function LayoutEditorOverlay() {
 
           if (Math.abs(nextX) <= SNAP_CENTER_THRESHOLD) {
             nextX = 0;
-            setSnapGuideX(d.centerX - d.ancestorMat.a * d.startT.x);
+            const isAxisAligned =
+              Math.abs(d.ancestorMat.b) < 1e-3 && Math.abs(d.ancestorMat.c) < 1e-3;
+            setSnapGuideX(isAxisAligned ? d.centerX - d.ancestorMat.a * d.startT.x : null);
           } else {
             setSnapGuideX(null);
           }
@@ -504,7 +528,7 @@ export function LayoutEditorOverlay() {
           let delta = curAngle - d.prevAngle;
           if (delta > 180) delta -= 360;
           else if (delta < -180) delta += 360;
-          d.accumAngle += delta;
+          d.accumAngle += delta * d.rotSign;
           d.prevAngle = curAngle;
           let nextRot = round1(d.startT.rotate + d.accumAngle);
           if (ev.shiftKey) {
@@ -869,8 +893,9 @@ export function LayoutEditorOverlay() {
               type="button"
               className="rle-btn rle-btn-primary rle-btn-save"
               onClick={handleSave}
+              disabled={isSaving}
             >
-              Save
+              {isSaving ? 'Saving…' : 'Save'}
             </button>
           </>
         )}

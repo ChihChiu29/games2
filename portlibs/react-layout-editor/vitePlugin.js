@@ -53,8 +53,11 @@ export function viteLayoutSavePlugin({ layout, layouts = {}, projectRoot = proce
       try {
         const text = fs.readFileSync(file, 'utf8');
         const recent = lastSelfWrite.get(absFile);
-        if (recent && recent.text === text && Date.now() - recent.ts < 2000) {
-          return [];
+        if (recent) {
+          lastSelfWrite.delete(absFile);
+          if (recent.text === text && Date.now() - recent.ts < 2000) {
+            return [];
+          }
         }
         const raw = JSON.parse(text);
         const cleaned = {};
@@ -118,6 +121,14 @@ export function viteLayoutSavePlugin({ layout, layouts = {}, projectRoot = proce
 
         let body = '';
         let aborted = false;
+        req.on('error', () => {
+          aborted = true;
+          if (!res.writableEnded) {
+            res.statusCode = 400;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ ok: false, error: 'Request stream error' }));
+          }
+        });
         req.on('data', (chunk) => {
           if (aborted) return;
           body += chunk;

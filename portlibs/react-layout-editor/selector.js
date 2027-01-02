@@ -302,6 +302,22 @@ export function resolveEditableElement(rawEl) {
   return el;
 }
 
+function isEffectivelyHidden(el) {
+  let cur = el;
+  while (cur && cur !== document.documentElement) {
+    const style = window.getComputedStyle(cur);
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      Number(style.opacity) === 0
+    ) {
+      return true;
+    }
+    cur = cur.parentElement;
+  }
+  return false;
+}
+
 /**
  * Pick the topmost real DOM element at viewport coordinates (x, y),
  * ignoring the layout editor overlay and root containers.
@@ -314,8 +330,7 @@ export function pickElementAtPoint(x, y) {
   let fallback = null;
   for (const el of stack) {
     if (isEditorNode(el) || isRootContainer(el)) continue;
-    const style = window.getComputedStyle(el);
-    if (style.visibility === 'hidden' || style.opacity === '0') continue;
+    if (isEffectivelyHidden(el)) continue;
 
     const resolved = resolveEditableElement(el);
     if (!resolved) continue;

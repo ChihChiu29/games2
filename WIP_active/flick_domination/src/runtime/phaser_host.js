@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { TacticalFlickScene } from './battle_scene.js';
 
 export class PhaserBattleHost {
-  constructor(parentEl) {
+  constructor(parentEl, { onStateChange } = {}) {
     this.game = new Phaser.Game({
       type: Phaser.AUTO,
       parent: parentEl,
@@ -16,13 +16,30 @@ export class PhaserBattleHost {
       input: {
         activePointers: 2,
       },
-      scene: [TacticalFlickScene],
+      scene: [],
     });
+
+    this.game.scene.add('tactical-flick', TacticalFlickScene, true, { onStateChange });
   }
 
-  resetBoard() {
-    const scene = this.game?.scene?.getScene('tactical-flick');
-    scene?.resetPositions?.();
+  _scene() {
+    return this.game?.scene?.getScene('tactical-flick');
+  }
+
+  setActionMode(mode) {
+    this._scene()?.setActionMode?.(mode);
+  }
+
+  focusWorldPoint(wx, wy) {
+    this._scene()?.focusWorldPoint?.(wx, wy);
+  }
+
+  endTurn() {
+    this._scene()?.endTurn?.(false);
+  }
+
+  resetBoard(opts = { rerollMap: true }) {
+    this._scene()?.resetBoard?.(opts);
   }
 
   destroy() {

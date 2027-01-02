@@ -13,6 +13,7 @@
   - **Sprite Quality Gate:** Generate bespoke PNG sprites on a solid contrasting chroma-key background (e.g. `#9B2B5B` for olive/green units; `#2B5B84` for tan/warm props). Audit alpha solidity on split contrasting backgrounds (never white-only) and verify crisp top-down silhouette, limb count, and facing orientation before wiring.
 
 ## 2. One Source of Truth (No Duplication)
+- `docs/GAME_DESIGN.md` — live Game Design Document (keep updated whenever rules, terrain/biomes, unit types, or grand-strategy mechanics evolve).
 - `FlickInput` (`src/core/flick_input.js`) — ballistic flick gesture detection, velocity windowing, anti-line-drawing guards.
 - `BattleScene` / `PhaserBattleHost` (`src/runtime/`) — tactical physics simulation, collisions, friction, and battle lifecycle.
 - `TabletopSfx` (`src/core/tabletop_sfx.js`) — synthesized tabletop plastic/wood clack audio.

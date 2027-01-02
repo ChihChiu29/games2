@@ -1,5 +1,5 @@
 /**
- * Synthesized Tabletop Acoustics (Plastic Clacks, Felt Slide, Walnut Cushion)
+ * Synthesized Tabletop Acoustics (Plastic Clacks, Felt Slide, Walnut Cushion, Rifle Shot & Splash)
  */
 
 class TabletopSfx {
@@ -27,7 +27,6 @@ class TabletopSfx {
     const now = ctx.currentTime;
     const dur = 0.075 + power * 0.04;
 
-    // Short filtered noise burst for finger-on-felt swoosh
     const bufSize = Math.floor(ctx.sampleRate * dur);
     const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -55,13 +54,93 @@ class TabletopSfx {
     noise.stop(now + dur);
   }
 
+  playShot(power = 0.6) {
+    const ctx = this._ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Punchy low-mid thump + crisp crack noise burst
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(320 + power * 140, now);
+    osc.frequency.exponentialRampToValueAtTime(68, now + 0.09);
+
+    const oGain = ctx.createGain();
+    oGain.gain.setValueAtTime(0.22 + power * 0.1, now);
+    oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    osc.connect(oGain);
+    oGain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.11);
+
+    const dur = 0.11;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i += 1) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 2.2);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(1100, now);
+
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.24, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(hp);
+    hp.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + dur);
+  }
+
+  playShellHit(isMetalOrStone = false) {
+    const ctx = this._ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    if (isMetalOrStone) {
+      // Crisp stone ricochet ping
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(2400, now);
+      osc.frequency.exponentialRampToValueAtTime(980, now + 0.08);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+      return;
+    }
+
+    // Explosive tabletop pop on enemy unit hit
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(185, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.16);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.32, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.18);
+
+    this.playPlasticClack(0.95);
+  }
+
   playPlasticClack(intensity = 0.6) {
     const ctx = this._ensureCtx();
     if (!ctx) return;
     const now = ctx.currentTime;
     const vol = Math.max(0.05, Math.min(0.32, 0.07 + intensity * 0.25));
 
-    // Dual high-Q resonant clicks mimicking molded polyethylene discs colliding
     const freqs = [1750 + intensity * 450, 3150 + intensity * 600];
     freqs.forEach((freq, idx) => {
       const osc = ctx.createOscillator();
@@ -99,6 +178,37 @@ class TabletopSfx {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.075);
+  }
+
+  playSplash() {
+    const ctx = this._ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dur = 0.14;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i += 1) {
+      data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufSize) * Math.PI);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(650, now);
+    bp.frequency.exponentialRampToValueAtTime(1500, now + dur);
+    bp.Q.value = 2.2;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(bp);
+    bp.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + dur);
   }
 
   playFizzle() {

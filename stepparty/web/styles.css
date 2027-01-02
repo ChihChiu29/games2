@@ -16,6 +16,7 @@ html[data-theme="glass"] {
   --muted: #6e5549;
   --accent: #eb5e40;
   --accent-dark: #c44228;
+  --accent-fg: #fff;
   --accent-soft: rgba(235, 94, 64, 0.13);
   --mint: #2bb384;
   --gold: #e79e1b;
@@ -64,6 +65,7 @@ html[data-theme="celestial"] {
   --muted: #b6aed8;
   --accent: #f3c86a;
   --accent-dark: #c9993a;
+  --accent-fg: #1a1336;
   --accent-soft: rgba(243, 200, 106, 0.18);
   --mint: #7de2d1;
   --gold: #ffe08a;
@@ -364,7 +366,7 @@ html[data-theme="sketch"] .card-surface {
 
 .lang-btn.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
 }
 
 /* Buttons */
@@ -387,7 +389,7 @@ html[data-theme="sketch"] .card-surface {
 
 .btn-primary {
   background: linear-gradient(135deg, var(--accent), var(--accent-dark));
-  color: #fff;
+  color: var(--accent-fg);
   box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 36%, transparent);
 }
 
@@ -776,7 +778,7 @@ html[data-theme="sketch"] .card-surface {
 .banner-tab.active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
   box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 32%, transparent);
 }
 
@@ -861,7 +863,7 @@ html[data-theme="sketch"] .card-surface {
 .filter-pill.active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
 }
 
 .pet-grid {

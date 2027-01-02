@@ -361,8 +361,19 @@ function applyTranslations() {
   renderThemePicker();
   renderDemoLanes();
   renderBannerTabs();
+  renderHeroLiveBadge();
   renderActiveBanner();
   renderDownloadParade();
+}
+
+function renderHeroLiveBadge() {
+  const heroBadge = document.getElementById('hero-live-badge');
+  if (!heroBadge) return;
+  const liveMeta = BANNERS.find((b) => b.live);
+  const liveSeason = liveMeta ? seasonCache.get(liveMeta.key) : null;
+  if (!liveSeason) return;
+  const localizedTitle = pickLocal(liveSeason, 'title');
+  heroBadge.textContent = `${liveSeason.themeIcon || '✨'} ${t('statusLive')} · ${localizedTitle}`;
 }
 
 /* ---------- Theme Switcher ---------- */
@@ -503,7 +514,6 @@ function renderActiveBanner() {
   const titleEl = document.getElementById('banner-title');
   const statusEl = document.getElementById('banner-status-pill');
   const rulesEl = document.getElementById('banner-rules');
-  const heroBadge = document.getElementById('hero-live-badge');
 
   const localizedTitle = pickLocal(season, 'title');
   if (iconEl) iconEl.textContent = season.themeIcon || '✨';
@@ -514,9 +524,7 @@ function renderActiveBanner() {
       .replace('{steps}', (season.stepsPerDraw || 10000).toLocaleString())
       .replace('{pity}', String(season.pityThreshold || 3));
   }
-  if (heroBadge && meta && meta.live) {
-    heroBadge.textContent = `${season.themeIcon || '✨'} ${t('statusLive')} · ${localizedTitle}`;
-  }
+  renderHeroLiveBadge();
 
   const allSkins = Array.isArray(season.skins) ? season.skins : [];
   const totalWeight = allSkins.reduce((acc, s) => acc + (Number(s.weight) || 1), 0) || 1;

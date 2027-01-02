@@ -48,9 +48,10 @@ export default function Minimap({ snapshot, onJump }) {
       ctx.restore();
     }
 
-    // Stone bridge
+    // Stone bridge (skip destroyed)
     ctx.fillStyle = '#b4ab98';
     for (const b of map.bridges || []) {
+      if (b.destroyed) continue;
       ctx.save();
       ctx.translate(b.x * sx, b.y * sy);
       ctx.rotate(b.angle);
@@ -58,19 +59,22 @@ export default function Minimap({ snapshot, onJump }) {
       ctx.restore();
     }
 
-    // Stone walls
-    ctx.fillStyle = '#8d9294';
+    // Stone walls (skip destroyed; tall walls rendered slightly darker/thicker)
     for (const w of map.walls || []) {
+      if (w.destroyed) continue;
+      ctx.fillStyle = w.kind === 'tall' ? '#5f6669' : '#969c9e';
       ctx.save();
       ctx.translate(w.x * sx, w.y * sy);
       ctx.rotate(w.angle);
-      ctx.fillRect((-w.w * 0.5) * sx, (-w.h * 0.5) * sy, w.w * sx, Math.max(2.5, w.h * sy));
+      const mh = w.kind === 'tall' ? Math.max(3.6, w.h * sy * 1.15) : Math.max(2.4, w.h * sy);
+      ctx.fillRect((-w.w * 0.5) * sx, -mh * 0.5, w.w * sx, mh);
       ctx.restore();
     }
 
-    // Tree clusters
+    // Tree clusters (skip destroyed)
     ctx.fillStyle = '#304020';
     for (const t of map.trees || []) {
+      if (t.destroyed) continue;
       ctx.beginPath();
       ctx.arc(t.x * sx, t.y * sy, t.r * sx, 0, Math.PI * 2);
       ctx.fill();

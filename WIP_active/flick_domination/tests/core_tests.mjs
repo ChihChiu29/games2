@@ -10,8 +10,13 @@ import {
   sampleTerrainAt,
   getShooterRangeMultiplier,
   getShellRangeCostMultiplier,
+  getShellAltitudeAtProgress,
   getTargetKnockbackMultiplier,
+  doesObstacleBlockShot,
+  damageTerrainObject,
   resolveCircleWallCollision,
+  resolveCircleRiverCollision,
+  TERRAIN_HEIGHTS,
 } from '../src/core/terrain_map.js';
 import {
   createTurnState,
@@ -22,6 +27,7 @@ import {
   teamHasActionsRemaining,
   advanceTurnState,
 } from '../src/core/turn_rules.js';
+import { evaluateShotLine, chooseAiAction, simulateAiShootFlick } from '../src/core/tactical_ai.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -127,11 +133,12 @@ test('TerrainMap detects terraced hill slope, high-ground shot bonus, and forest
   const hill = map.hills[0];
   const hillCrest = sampleTerrainAt(map, hill.x, hill.y);
   assert.equal(hillCrest.type, 'hill');
-  assert.equal(hillCrest.elevation, 1.0);
+  assert.equal(hillCrest.elevation, TERRAIN_HEIGHTS.hillCrest);
 
-  const rangeBonus = getShooterRangeMultiplier(map, hill.x, hill.y);
+  const rangeBonus = getShooterRangeMultiplier(map, hill.x, hill.y, 1.0);
   assert.equal(rangeBonus.highGround, true);
-  assert.ok(rangeBonus.multiplier > 1.2);
+  assert.ok(rangeBonus.multiplier > 1.4, `expected >1.4x range on hill crest, got ${rangeBonus.multiplier}`);
+  assert.equal(rangeBonus.shotAltitude, 3.0);
 
   // Sample hill flank (rotated along local +X axis at 75% radius)
   const flankX = hill.x + Math.cos(hill.angle) * hill.rx * 0.75;
@@ -145,9 +152,22 @@ test('TerrainMap detects terraced hill slope, high-ground shot bonus, and forest
   assert.equal(forest.type, 'trees');
   assert.ok(forest.dragMultiplier > 2.2);
 
-  const shellCost = getShellRangeCostMultiplier(map, tree.x, tree.y, 0);
+  const shellCost = getShellRangeCostMultiplier(map, tree.x, tree.y, 0, 1.0);
   assert.equal(shellCost.inForest, true);
   assert.ok(shellCost.cost > 1.5);
+
+  // High-ground shot (altitude 3.0) clears treetops (1.8) cleanly
+  const overTrees = getShellRangeCostMultiplier(map, tree.x, tree.y, 2.0, 3.0);
+  assert.equal(overTrees.inForest, false);
+  assert.equal(overTrees.cost, 1.0);
+
+  // Ground shot (altitude 1.0) is blocked by a hill crest (elevation 2.0)
+  const blockedHill = getShellRangeCostMultiplier(map, hill.x, hill.y, 0, 1.0);
+  assert.equal(blockedHill.blockedByHill, true);
+
+  // High-ground shot (altitude 3.0) clears hill crest (elevation 2.0)
+  const overHill = getShellRangeCostMultiplier(map, hill.x, hill.y, 2.0, 3.0);
+  assert.equal(overHill.blockedByHill, false);
 
   const coverKb = getTargetKnockbackMultiplier(map, tree.x, tree.y);
   assert.equal(coverKb.inCover, true);
@@ -219,6 +239,126 @@ test('TurnRules detects victory when opposing squad is eliminated', () => {
   assert.equal(res.ended, true);
   assert.equal(res.winner, 'green');
   assert.equal(turn.winner, 'green');
+});
+
+test('TacticalAI shoots when enemy is in clear line of sight and prioritizes low HP', () => {
+  const map = generateBattleMap(101, 'plains');
+  map.walls = [];
+  const units = [
+    { id: 't1', team: 'tan', x: 750, y: 600, hp: 3, alive: true, movesLeft: 1, shotsLeft: 1 },
+    { id: 'g1', team: 'green', x: 750, y: 1100, hp: 3, alive: true, movesLeft: 0, shotsLeft: 0 },
+    { id: 'g2', team: 'green', x: 920, y: 1100, hp: 1, alive: true, movesLeft: 0, shotsLeft: 0 },
+  ];
+  const turn = createTurnState('tan');
+  const plan = chooseAiAction(map, units, turn, () => 0.5);
+  assert.equal(plan.action, 'flick');
+  assert.equal(plan.mode, 'shoot');
+  assert.equal(plan.unitId, 't1');
+  // Aiming toward g2 (x=920 > 750), so dirX should be positive
+  assert.ok(plan.dirX > 0.2, `expected AI to prioritize 1-HP target g2, got dirX=${plan.dirX}`);
+});
+
+test('Altitude & destructible terrain: shot altitude drops over distance (short walls clear up close, block from far)', () => {
+  const map = generateBattleMap(101, 'plains');
+  map.hills = [];
+  map.trees = [];
+  const shortWallClose = { id: 'w-short-near', kind: 'short', x: 750, y: 840, w: 240, h: 40, height: TERRAIN_HEIGHTS.shortWall, hp: 6, maxHp: 6, destroyed: false, angle: 0 };
+  const shortWallFar = { id: 'w-short-far', kind: 'short', x: 750, y: 1220, w: 240, h: 40, height: TERRAIN_HEIGHTS.shortWall, hp: 6, maxHp: 6, destroyed: false, angle: 0 };
+  const tallWall = { id: 'w-tall', kind: 'tall', x: 750, y: 840, w: 240, h: 52, height: TERRAIN_HEIGHTS.tallWall, hp: 2, maxHp: 8, destroyed: false, angle: 0 };
+  const shooter = { id: 't1', team: 'tan', x: 750, y: 600, hp: 3, height: 1.0, alive: true, movesLeft: 1, shotsLeft: 1 };
+  const nearTarget = { id: 'g1', team: 'green', x: 750, y: 1120, hp: 3, height: 1.0, alive: true, movesLeft: 0, shotsLeft: 0 };
+  const farTarget = { id: 'g2', team: 'green', x: 750, y: 1420, hp: 3, height: 1.0, alive: true, movesLeft: 0, shotsLeft: 0 };
+
+  // Altitude drops parabolically with traveled distance
+  assert.ok(getShellAltitudeAtProgress(1.0, 200, 980) > TERRAIN_HEIGHTS.shortWall);
+  assert.ok(getShellAltitudeAtProgress(1.0, 620, 980) < TERRAIN_HEIGHTS.shortWall);
+
+  // Close short wall (240px away): ground infantry clears it cleanly
+  map.walls = [shortWallClose];
+  const overCloseShort = evaluateShotLine(map, [shooter, nearTarget], shooter, nearTarget);
+  assert.equal(overCloseShort.clear, true);
+
+  // Distant short wall (620px away): shell altitude has dropped below 0.75, so short wall blocks it!
+  map.walls = [shortWallFar];
+  const intoFarShort = evaluateShotLine(map, [shooter, farTarget], shooter, farTarget);
+  assert.equal(intoFarShort.clear, false);
+  assert.equal(intoFarShort.blockedBy, 'wall');
+
+  // Tall wall (1.65) blocks ground infantry (1.0) even up close
+  map.walls = [tallWall];
+  const intoTall = evaluateShotLine(map, [shooter, nearTarget], shooter, nearTarget);
+  assert.equal(intoTall.clear, false);
+  assert.equal(intoTall.blockedBy, 'wall');
+
+  // High-ground shooter (altitude 3.0) clears tall wall (1.65)
+  assert.equal(doesObstacleBlockShot(3.0, tallWall.height), false);
+
+  // Damaging tall wall down to 0 destroys it and opens line of sight
+  const r1 = damageTerrainObject(tallWall, 1);
+  assert.equal(r1.destroyed, false);
+  assert.equal(tallWall.hp, 1);
+  const r2 = damageTerrainObject(tallWall, 1);
+  assert.equal(r2.destroyed, true);
+  assert.equal(tallWall.destroyed, true);
+  const afterBreach = evaluateShotLine(map, [shooter, nearTarget], shooter, nearTarget);
+  assert.equal(afterBreach.clear, true);
+});
+
+test('River is impassable except across an intact stone bridge', () => {
+  const map = generateBattleMap(104729, 'river_crossing');
+  const bridge = map.bridges[0];
+
+  // Unit on intact stone bridge is NOT blocked by river
+  const onBridge = resolveCircleRiverCollision(bridge.x, bridge.y, 0, 400, 46, map, 0.45);
+  assert.equal(onBridge.hit, false);
+
+  // Unit trying to enter river away from bridge is blocked and bounced back
+  const riverPt = map.river.points[0];
+  const inRiver = resolveCircleRiverCollision(riverPt.x + 80, riverPt.y, 0, 400, 46, map, 0.45);
+  assert.equal(inRiver.hit, true);
+
+  // Once the bridge is destroyed, crossing that spot is blocked by the river
+  bridge.destroyed = true;
+  const onCollapsedBridge = resolveCircleRiverCollision(bridge.x, bridge.y, 0, 400, 46, map, 0.45);
+  assert.equal(onCollapsedBridge.hit, true);
+});
+
+test('TacticalAI uses simulated physical flicks with range-scaled variance', () => {
+  let seed = 17;
+  const rng = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+  let closeErrSum = 0;
+  let farErrSum = 0;
+  const samples = 40;
+  for (let i = 0; i < samples; i += 1) {
+    const closeFlick = simulateAiShootFlick(0, 0.7, 0.15, rng);
+    const farFlick = simulateAiShootFlick(0, 0.7, 0.9, rng);
+    closeErrSum += Math.abs(closeFlick.angleError);
+    farErrSum += Math.abs(farFlick.angleError);
+  }
+  assert.ok(closeErrSum > 0.2, 'AI flicks should have realistic angular imperfection');
+  assert.ok(farErrSum > closeErrSum, 'Long-range AI flicks should have wider scatter than close shots');
+});
+
+test('TacticalAI moves forward when enemies are out of shot range and avoids tall-wall-blocked shots', () => {
+  const map = generateBattleMap(101, 'plains');
+  map.walls = [{ id: 'w1', kind: 'tall', x: 750, y: 900, w: 240, h: 52, height: TERRAIN_HEIGHTS.tallWall, hp: 8, maxHp: 8, destroyed: false, angle: 0 }];
+  const units = [
+    { id: 't1', team: 'tan', x: 750, y: 500, hp: 3, height: 1.0, alive: true, movesLeft: 1, shotsLeft: 1 },
+    { id: 'g1', team: 'green', x: 750, y: 1300, hp: 3, height: 1.0, alive: true, movesLeft: 0, shotsLeft: 0 },
+  ];
+  const line = evaluateShotLine(map, units, units[0], units[1]);
+  assert.equal(line.clear, false);
+  assert.equal(line.blockedBy, 'wall');
+
+  const turn = createTurnState('tan');
+  const plan = chooseAiAction(map, units, turn, () => 0.5);
+  assert.equal(plan.action, 'flick');
+  assert.equal(plan.mode, 'move');
+  assert.equal(plan.unitId, 't1');
+  assert.ok(plan.dirY > 0.3, `expected southward advance, got dirY=${plan.dirY}`);
 });
 
 if (!process.exitCode) {

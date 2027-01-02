@@ -6,8 +6,14 @@ import {
   sampleTerrainAt,
   getShooterRangeMultiplier,
   getShellRangeCostMultiplier,
+  getShellAltitudeAtProgress,
   getTargetKnockbackMultiplier,
+  doesObstacleBlockShot,
+  damageTerrainObject,
   resolveCircleWallCollision,
+  resolveCircleRiverCollision,
+  UNIT_HEIGHTS,
+  SHOT_TERRAIN_RULES,
 } from '../core/terrain_map.js';
 import {
   createTurnState,
@@ -21,6 +27,7 @@ import {
   checkBattleWinner,
   advanceTurnState,
 } from '../core/turn_rules.js';
+import { chooseAiAction } from '../core/tactical_ai.js';
 import { tabletopSfx } from '../core/tabletop_sfx.js';
 import { vibrateTick } from '../core/haptics.js';
 
@@ -42,10 +49,10 @@ const PHYSICS = {
   stopSpeed: 16,
   wallRestitution: 0.68,
   discRestitution: 0.86,
-  shotMinSpeed: 980,
-  shotMaxSpeed: 1920,
+  shotMinSpeed: 1080,
+  shotMaxSpeed: 1960,
   shotMaxRange: 980,
-  shotKnockback: 620,
+  shotKnockback: 740,
 };
 
 export class TacticalFlickScene extends Phaser.Scene {
@@ -57,14 +64,25 @@ export class TacticalFlickScene extends Phaser.Scene {
     this.projectiles = [];
     this.rings = [];
     this.particles = [];
+    this.shrapnel = [];
+    this.blastStars = [];
+    this.muzzleFlashes = [];
+    this.aiFlickStreaks = [];
+    this.scorchMarks = [];
     this.terrainObjects = [];
+    this.wallSprites = [];
+    this.bridgeSprites = [];
     this.treeSprites = [];
+    this.hitstopMs = 0;
 
     this.selectedUnitId = 'green-1';
     this.actionMode = 'move'; // 'move' | 'shoot'
     this.turn = createTurnState('green');
+    this.aiEnabled = true;
+    this.aiTeam = 'tan';
     this.pendingTurnCheck = false;
     this.autoTurnTimer = null;
+    this.aiActionTimer = null;
     this.turnBannerSeq = 0;
     this.followTarget = null; // unit or projectile currently followed by camera
 
@@ -79,6 +97,7 @@ export class TacticalFlickScene extends Phaser.Scene {
 
     this.vfxLow = null;
     this.vfxHigh = null;
+    this.scorchGfx = null;
     this.hintText = null;
     this.hintTween = null;
   }
@@ -106,6 +125,7 @@ export class TacticalFlickScene extends Phaser.Scene {
 
     this._buildFeltAndWalnutBoard();
 
+    this.scorchGfx = this.add.graphics().setDepth(1.9);
     this.vfxLow = this.add.graphics().setDepth(5);
     this.vfxHigh = this.add.graphics().setDepth(14);
 
@@ -198,6 +218,8 @@ export class TacticalFlickScene extends Phaser.Scene {
       if (obj && !obj.destroyed) obj.destroy();
     }
     this.terrainObjects = [];
+    this.wallSprites = [];
+    this.bridgeSprites = [];
     this.treeSprites = [];
   }
 
@@ -250,7 +272,8 @@ export class TacticalFlickScene extends Phaser.Scene {
       this.terrainObjects.push(img);
     }
 
-    // Stone bridge over river
+    // Stone bridge over river (destructible)
+    this.bridgeSprites = [];
     for (const bridge of this.map.bridges) {
       const shadow = this.add.graphics().setDepth(2.6);
       shadow.fillStyle(0x11171b, 0.36);
@@ -267,14 +290,17 @@ export class TacticalFlickScene extends Phaser.Scene {
         .setRotation(bridge.angle)
         .setDepth(3);
       this.terrainObjects.push(img);
+      this.bridgeSprites.push({ obj: bridge, sprite: img, shadow });
     }
 
-    // Solid gray stone barricade walls
+    // Solid gray stone barricade walls (short = blocks movement only; tall = blocks low shots too)
+    this.wallSprites = [];
     for (const wall of this.map.walls) {
+      const isTall = wall.kind === 'tall';
       const shadow = this.add.graphics().setDepth(3.6);
-      shadow.fillStyle(0x16110b, 0.42);
+      shadow.fillStyle(0x16110b, isTall ? 0.58 : 0.36);
       shadow.save();
-      shadow.translateCanvas(wall.x + 6, wall.y + 8);
+      shadow.translateCanvas(wall.x + (isTall ? 11 : 5), wall.y + (isTall ? 14 : 7));
       shadow.rotateCanvas(wall.angle);
       shadow.fillRect(-wall.w * 0.5, -wall.h * 0.5, wall.w, wall.h);
       shadow.restore();
@@ -282,10 +308,14 @@ export class TacticalFlickScene extends Phaser.Scene {
 
       const img = this.add
         .image(wall.x, wall.y, 'terrain-wall')
-        .setDisplaySize(wall.w, wall.h * 1.18)
+        .setDisplaySize(wall.w, wall.h * (isTall ? 1.28 : 1.12))
         .setRotation(wall.angle)
-        .setDepth(4);
+        .setDepth(isTall ? 4.4 : 4);
+      if (isTall) {
+        img.setTint(0xd0cbc0);
+      }
       this.terrainObjects.push(img);
+      this.wallSprites.push({ obj: wall, sprite: img, shadow });
     }
   }
 
@@ -302,7 +332,7 @@ export class TacticalFlickScene extends Phaser.Scene {
         .setDepth(9);
       this.terrainObjects.push(sprite);
 
-      return { cluster, sprite };
+      return { cluster, sprite, shadow };
     });
   }
 
@@ -320,7 +350,7 @@ export class TacticalFlickScene extends Phaser.Scene {
         .setOrigin(0.5, 0.5)
         .setDepth(7);
 
-      const hpGfx = this.add.graphics().setDepth(8);
+      const hpGfx = this.add.graphics().setDepth(9.5);
 
       return {
         id: spawn.id,
@@ -338,6 +368,7 @@ export class TacticalFlickScene extends Phaser.Scene {
         recoilY: 0,
         hp: 3,
         maxHp: 3,
+        height: UNIT_HEIGHTS.infantry,
         movesLeft: 0,
         shotsLeft: 0,
         alive: true,
@@ -354,12 +385,30 @@ export class TacticalFlickScene extends Phaser.Scene {
       const nextSeed = seed ?? ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
       this.map = generateBattleMap(nextSeed, biome);
       this._buildTerrainForCurrentMap();
+    } else {
+      for (const list of [this.map.walls, this.map.trees, this.map.bridges]) {
+        for (const obj of list || []) {
+          if (typeof obj.maxHp === 'number') {
+            obj.hp = obj.maxHp;
+            obj.destroyed = false;
+          }
+        }
+      }
+      this._buildTerrainForCurrentMap();
     }
 
     this.projectiles = [];
     this.rings = [];
     this.particles = [];
+    this.shrapnel = [];
+    this.blastStars = [];
+    this.muzzleFlashes = [];
+    this.aiFlickStreaks = [];
+    this.scorchMarks = [];
+    if (this.scorchGfx) this.scorchGfx.clear();
+    this.hitstopMs = 0;
     this.flick.cancel();
+    this._cancelAiTimer();
     if (this.autoTurnTimer) {
       this.autoTurnTimer.remove(false);
       this.autoTurnTimer = null;
@@ -396,6 +445,92 @@ export class TacticalFlickScene extends Phaser.Scene {
     this._emitState(true);
   }
 
+  _isAiTurn() {
+    return Boolean(this.aiEnabled && !this.turn.winner && this.turn.activeTeam === this.aiTeam);
+  }
+
+  _cancelAiTimer() {
+    if (this.aiActionTimer) {
+      this.aiActionTimer.remove(false);
+      this.aiActionTimer = null;
+    }
+  }
+
+  setAiEnabled(enabled) {
+    const next = Boolean(enabled);
+    if (this.aiEnabled === next) return;
+    this.aiEnabled = next;
+    this._cancelAiTimer();
+    if (this._isAiTurn() && !this._isPhysicsActive()) {
+      this._scheduleAiStep(450);
+    }
+    vibrateTick('light');
+    this._emitState(true);
+  }
+
+  _scheduleAiStep(delayMs = 520) {
+    this._cancelAiTimer();
+    if (!this._isAiTurn()) return;
+
+    this.aiActionTimer = this.time.delayedCall(delayMs, () => {
+      this.aiActionTimer = null;
+      if (!this._isAiTurn() || this._isPhysicsActive()) return;
+
+      const plan = chooseAiAction(this.map, this.units, this.turn);
+      if (plan.action === 'end_turn') {
+        this.aiActionTimer = this.time.delayedCall(340, () => {
+          this.aiActionTimer = null;
+          if (this._isAiTurn()) this.endTurn(true);
+        });
+        return;
+      }
+
+      const unit = this.units.find((u) => u.id === plan.unitId && u.alive);
+      if (!unit || !canUnitAct(this.turn, unit, plan.mode)) {
+        this.endTurn(true);
+        return;
+      }
+
+      // Highlight chosen Tan soldier briefly so the player sees the intent before the flick
+      this.selectedUnitId = unit.id;
+      this.actionMode = plan.mode;
+      this.focusWorldPoint(unit.x, unit.y);
+      this._spawnRing(
+        unit.x,
+        unit.y,
+        PHYSICS.discRadius * 0.85,
+        PHYSICS.discRadius * 1.55,
+        plan.mode === 'shoot' ? 0xe8613a : 0xe5c67a,
+        0.85,
+        360,
+      );
+      this._emitState(true);
+
+      this.aiActionTimer = this.time.delayedCall(430, () => {
+        this.aiActionTimer = null;
+        if (!this._isAiTurn() || !unit.alive || !canUnitAct(this.turn, unit, plan.mode)) return;
+        spendUnitAction(unit, plan.mode);
+        this.pendingTurnCheck = true;
+        // Show the AI's simulated flick swipe across the disc so its physical gesture is readable
+        this.aiFlickStreaks.push({
+          x: unit.x,
+          y: unit.y,
+          dirX: plan.dirX,
+          dirY: plan.dirY,
+          len: 95 + (plan.power || 0.6) * 85,
+          color: plan.mode === 'shoot' ? 0xff7b36 : 0xf0d285,
+          age: 0,
+          durationMs: 280,
+        });
+        if (plan.mode === 'shoot') {
+          this._executeShootFlick(unit, plan);
+        } else {
+          this._executeMoveFlick(unit, plan);
+        }
+      });
+    });
+  }
+
   _isPhysicsActive() {
     if (this.projectiles.length > 0) return true;
     return this.units.some((u) => u.alive && Math.hypot(u.vx, u.vy) > 12);
@@ -403,7 +538,8 @@ export class TacticalFlickScene extends Phaser.Scene {
 
   endTurn(auto = false) {
     if (this.turn.winner) return;
-    if (!auto && this._isPhysicsActive()) return;
+    if (!auto && (this._isPhysicsActive() || this._isAiTurn())) return;
+    this._cancelAiTimer();
     if (this.autoTurnTimer) {
       this.autoTurnTimer.remove(false);
       this.autoTurnTimer = null;
@@ -439,6 +575,10 @@ export class TacticalFlickScene extends Phaser.Scene {
     }
     vibrateTick('light');
     this._emitState(true);
+
+    if (this._isAiTurn()) {
+      this._scheduleAiStep(720);
+    }
   }
 
   setActionMode(mode) {
@@ -506,17 +646,60 @@ export class TacticalFlickScene extends Phaser.Scene {
     }
 
     if (isActiveTeam) {
-      const badgeY = vy - PHYSICS.discRadius - 10;
-      // Left dot: MOVE ready (olive), Right dot: SHOOT ready (crimson-amber)
-      u.hpGfx.fillStyle(u.movesLeft > 0 ? 0x8eb354 : 0x2a1d14, u.movesLeft > 0 ? 0.98 : 0.72);
-      u.hpGfx.lineStyle(1.5, u.movesLeft > 0 ? 0xe5c67a : 0x5c4430, 0.95);
-      u.hpGfx.fillCircle(vx - 8, badgeY, 4.5);
-      u.hpGfx.strokeCircle(vx - 8, badgeY, 4.5);
+      const isSelected = u.id === this.selectedUnitId;
+      const badgeY = vy - PHYSICS.discRadius - 20;
+      const pillW = 62;
+      const pillH = 26;
 
-      u.hpGfx.fillStyle(u.shotsLeft > 0 ? 0xe5643c : 0x2a1d14, u.shotsLeft > 0 ? 0.98 : 0.72);
-      u.hpGfx.lineStyle(1.5, u.shotsLeft > 0 ? 0xf6c27b : 0x5c4430, 0.95);
-      u.hpGfx.fillCircle(vx + 8, badgeY, 4.5);
-      u.hpGfx.strokeCircle(vx + 8, badgeY, 4.5);
+      // Walnut-and-brass miniature action tray above each active soldier
+      u.hpGfx.fillStyle(0x241811, 0.92);
+      u.hpGfx.fillRoundedRect(vx - pillW * 0.5, badgeY - pillH * 0.5, pillW, pillH, 13);
+      u.hpGfx.lineStyle(isSelected ? 2.2 : 1.5, isSelected ? 0xf6d88c : 0x9c7938, isSelected ? 1 : 0.85);
+      u.hpGfx.strokeRoundedRect(vx - pillW * 0.5, badgeY - pillH * 0.5, pillW, pillH, 13);
+
+      // Left token: MOVE (forward arrow)
+      const moveX = vx - 14;
+      const moveReady = u.movesLeft > 0;
+      const moveActive = isSelected && moveReady && this.actionMode === 'move';
+      u.hpGfx.fillStyle(moveReady ? 0x7ba145 : 0x1b120d, moveReady ? 0.98 : 0.85);
+      u.hpGfx.fillCircle(moveX, badgeY, 9.5);
+      u.hpGfx.lineStyle(moveActive ? 2.4 : 1.3, moveActive ? 0xfff3c4 : moveReady ? 0xe5c67a : 0x523c2a, 0.95);
+      u.hpGfx.strokeCircle(moveX, badgeY, 9.5);
+
+      // Crisp upward chevron / arrow glyph for MOVE
+      u.hpGfx.lineStyle(2.2, moveReady ? 0xfff8e6 : 0x6b5642, moveReady ? 1 : 0.5);
+      u.hpGfx.beginPath();
+      u.hpGfx.moveTo(moveX, badgeY - 4.8);
+      u.hpGfx.lineTo(moveX, badgeY + 4.8);
+      u.hpGfx.moveTo(moveX - 4.2, badgeY - 0.6);
+      u.hpGfx.lineTo(moveX, badgeY - 4.8);
+      u.hpGfx.lineTo(moveX + 4.2, badgeY - 0.6);
+      u.hpGfx.strokePath();
+
+      // Right token: SHOOT (crosshair)
+      const shootX = vx + 14;
+      const shootReady = u.shotsLeft > 0;
+      const shootActive = isSelected && shootReady && this.actionMode === 'shoot';
+      u.hpGfx.fillStyle(shootReady ? 0xd9532f : 0x1b120d, shootReady ? 0.98 : 0.85);
+      u.hpGfx.fillCircle(shootX, badgeY, 9.5);
+      u.hpGfx.lineStyle(shootActive ? 2.4 : 1.3, shootActive ? 0xfff3c4 : shootReady ? 0xf6c27b : 0x523c2a, 0.95);
+      u.hpGfx.strokeCircle(shootX, badgeY, 9.5);
+
+      // Crisp crosshair reticle glyph for SHOOT
+      const shootGlyphColor = shootReady ? 0xfff8e6 : 0x6b5642;
+      const shootGlyphAlpha = shootReady ? 1 : 0.5;
+      u.hpGfx.lineStyle(1.7, shootGlyphColor, shootGlyphAlpha);
+      u.hpGfx.strokeCircle(shootX, badgeY, 3.8);
+      u.hpGfx.beginPath();
+      u.hpGfx.moveTo(shootX - 6.2, badgeY);
+      u.hpGfx.lineTo(shootX - 2.4, badgeY);
+      u.hpGfx.moveTo(shootX + 2.4, badgeY);
+      u.hpGfx.lineTo(shootX + 6.2, badgeY);
+      u.hpGfx.moveTo(shootX, badgeY - 6.2);
+      u.hpGfx.lineTo(shootX, badgeY - 2.4);
+      u.hpGfx.moveTo(shootX, badgeY + 2.4);
+      u.hpGfx.lineTo(shootX, badgeY + 6.2);
+      u.hpGfx.strokePath();
     }
   }
 
@@ -545,6 +728,7 @@ export class TacticalFlickScene extends Phaser.Scene {
       const selected = this.units.find((u) => u.id === this.selectedUnitId && u.alive);
       if (
         !this.turn.winner &&
+        !this._isAiTurn() &&
         !this._isPhysicsActive() &&
         selected &&
         selected.team === this.turn.activeTeam &&
@@ -613,7 +797,7 @@ export class TacticalFlickScene extends Phaser.Scene {
       if (intent === 'tap-unit' && this.tapCandidateId) {
         const tapped = this.units.find((u) => u.id === this.tapCandidateId && u.alive);
         this.tapCandidateId = null;
-        if (!tapped || this.turn.winner) return;
+        if (!tapped || this.turn.winner || this._isAiTurn()) return;
         if (tapped.team !== this.turn.activeTeam) {
           tabletopSfx.playFizzle();
           vibrateTick('light');
@@ -701,23 +885,56 @@ export class TacticalFlickScene extends Phaser.Scene {
     unit.rot = aimAngle + Math.PI / 2;
     unit.targetRot = unit.rot;
 
-    // Distinct SHOOT animation: soldier stays planted with punchy recoil kick + muzzle flash
-    const recoilDist = 11 + res.power * 5;
+    // Brutal SHOOT animation: violent recoil kick + muzzle flash illumination + punchy camera kick
+    const recoilDist = 22 + res.power * 10;
     unit.recoilX = -res.dirX * recoilDist;
     unit.recoilY = -res.dirY * recoilDist;
+    unit.sprite.setTint(0xfff1c9);
+    this.time.delayedCall(75, () => {
+      if (unit.sprite && unit.alive) unit.sprite.clearTint();
+    });
+    this.cameras.main?.shake(155, 0.0075 + res.power * 0.0035);
 
-    const muzzleX = unit.x + res.dirX * (PHYSICS.discRadius * 0.92);
-    const muzzleY = unit.y + res.dirY * (PHYSICS.discRadius * 0.92);
+    const muzzleX = unit.x + res.dirX * (PHYSICS.discRadius * 0.96);
+    const muzzleY = unit.y + res.dirY * (PHYSICS.discRadius * 0.96);
 
-    const shooterTerrain = sampleTerrainAt(this.map, unit.x, unit.y);
-    const { multiplier: rangeMult, highGround } = getShooterRangeMultiplier(this.map, unit.x, unit.y);
+    const {
+      multiplier: rangeMult,
+      highGround,
+      groundElevation,
+      shotAltitude,
+    } = getShooterRangeMultiplier(this.map, unit.x, unit.y, unit.height ?? UNIT_HEIGHTS.infantry);
 
-    // Muzzle flash ring + bright spark burst + gunpowder smoke
-    this._spawnRing(muzzleX, muzzleY, 8, highGround ? 46 : 38, highGround ? 0xfff099 : 0xffd26a, 0.95, 160);
-    this._spawnBurst(muzzleX, muzzleY, 10, 0xffe49c, 220, 210);
-    this._spawnBurst(muzzleX, muzzleY, 5, 0xc9c2b4, 70, 380);
+    // Jagged white-hot directional muzzle blast cone + violent sparks + heavy black gunsmoke
+    this.muzzleFlashes.push({
+      x: muzzleX,
+      y: muzzleY,
+      angle: aimAngle,
+      length: (highGround ? 96 : 82) + res.power * 24,
+      width: 34 + res.power * 10,
+      age: 0,
+      durationMs: 95,
+    });
+    this._spawnRing(muzzleX, muzzleY, 6, highGround ? 64 : 52, 0xfff6c4, 1.0, 140);
+    this._spawnRing(muzzleX, muzzleY, 14, highGround ? 92 : 76, 0xff4e17, 0.9, 230);
+    this._spawnShrapnel(muzzleX, muzzleY, res.dirX, res.dirY, 11, 0xffe07d, 580, 190, 0.44);
+    this._spawnDirectionalBurst(muzzleX, muzzleY, res.dirX, res.dirY, 14, 0xff621a, 420, 230, 0.52);
+    this._spawnDirectionalBurst(muzzleX, muzzleY, res.dirX, res.dirY, 12, 0x26211c, 190, 640, 0.68);
+    // Spinning brass casing ejecting hard to the right
+    this.particles.push({
+      x: unit.x + res.dirX * 14,
+      y: unit.y + res.dirY * 14,
+      vx: -res.dirY * 240 + (Math.random() - 0.5) * 70,
+      vy: res.dirX * 240 + (Math.random() - 0.5) * 70,
+      r: 3.6,
+      color: 0xf7d165,
+      age: 0,
+      durationMs: 420,
+    });
+
     if (highGround) {
-      this._showHint(unit.x, unit.y - PHYSICS.discRadius - 22, 'HIGH GROUND +RANGE');
+      const pct = Math.round((rangeMult - 1) * 100);
+      this._showHint(unit.x, unit.y - PHYSICS.discRadius - 26, `HIGH GROUND +${pct}% RANGE`);
     }
 
     const shotSpeed =
@@ -732,8 +949,12 @@ export class TacticalFlickScene extends Phaser.Scene {
       vy: res.dirY * shotSpeed,
       traveled: 0,
       maxRange: PHYSICS.shotMaxRange * rangeMult,
-      originElevation: shooterTerrain.elevation || 0,
+      originElevation: groundElevation,
+      shotAltitude,
+      currentAltitude: shotAltitude,
+      hitTreeIds: new Set(),
       leafTick: 0,
+      smokeTick: 0,
       bounces: 0,
       trail: [{ x: muzzleX, y: muzzleY }],
     };
@@ -743,6 +964,169 @@ export class TacticalFlickScene extends Phaser.Scene {
     tabletopSfx.playShot(res.power);
     vibrateTick('heavy');
     this._emitState(true);
+  }
+
+  _spawnShrapnel(x, y, dirX, dirY, count, color, maxSpeed, durationMs, spreadRad = Math.PI) {
+    const baseAngle = Math.atan2(dirY, dirX);
+    for (let i = 0; i < count; i += 1) {
+      const a = baseAngle + (Math.random() - 0.5) * 2 * spreadRad;
+      const spd = (0.45 + Math.random() * 0.65) * maxSpeed;
+      this.shrapnel.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        len: 14 + Math.random() * 20,
+        width: 2.2 + Math.random() * 2.2,
+        color,
+        age: 0,
+        durationMs: durationMs * (0.65 + Math.random() * 0.5),
+      });
+    }
+  }
+
+  _addScorchMark(x, y, radius = 26) {
+    if (!this.scorchGfx) return;
+    this.scorchMarks.push({ x, y, r: radius });
+    if (this.scorchMarks.length > 65) {
+      this.scorchMarks.shift();
+      this.scorchGfx.clear();
+      for (const m of this.scorchMarks) this._drawScorchMark(m.x, m.y, m.r);
+      return;
+    }
+    this._drawScorchMark(x, y, radius);
+  }
+
+  _drawScorchMark(x, y, r) {
+    // Charred soot halo + dark crater core on the felt
+    this.scorchGfx.fillStyle(0x140e0a, 0.36);
+    this.scorchGfx.fillCircle(x, y, r * 1.35);
+    this.scorchGfx.fillStyle(0x0b0705, 0.52);
+    this.scorchGfx.fillCircle(x, y, r * 0.72);
+    this.scorchGfx.lineStyle(2, 0x2e1f14, 0.45);
+    this.scorchGfx.strokeCircle(x, y, r * 0.95);
+  }
+
+  _spawnDirectionalBurst(x, y, dirX, dirY, count, color, maxSpeed, durationMs, spreadRad = 0.55) {
+    const baseAngle = Math.atan2(dirY, dirX);
+    for (let i = 0; i < count; i += 1) {
+      const a = baseAngle + (Math.random() - 0.5) * 2 * spreadRad;
+      const spd = (0.35 + Math.random() * 0.65) * maxSpeed;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        r: 2.8 + Math.random() * 4.5,
+        color,
+        age: 0,
+        durationMs: durationMs * (0.65 + Math.random() * 0.45),
+      });
+    }
+  }
+
+  _spawnExplosion(x, y, scale = 1.0, primaryColor = 0xff4e17, scorch = true) {
+    if (scorch) {
+      this._addScorchMark(x, y, 22 * scale);
+    }
+    // Jagged white-hot + crimson detonation star
+    this.blastStars.push({
+      x,
+      y,
+      radius: 44 * scale,
+      spikes: 9 + Math.floor(Math.random() * 4),
+      rot: Math.random() * Math.PI * 2,
+      color: primaryColor,
+      age: 0,
+      durationMs: 165 * Math.max(0.8, scale * 0.85),
+    });
+    // Shockwave rings (white flash + fiery blast + dark pressure wave)
+    this._spawnRing(x, y, 8 * scale, 64 * scale, 0xfff7d1, 1.0, 175);
+    this._spawnRing(x, y, 16 * scale, 108 * scale, primaryColor, 0.95, 310);
+    this._spawnRing(x, y, 22 * scale, 134 * scale, 0x1e1612, 0.65, 380);
+    // Razor shrapnel streaks + hot embers + thick black billowing battle smoke
+    this._spawnShrapnel(x, y, 1, 0, Math.round(14 * scale), 0xffe48a, 540 * scale, 260, Math.PI);
+    this._spawnShrapnel(x, y, 1, 0, Math.round(10 * scale), primaryColor, 420 * scale, 300, Math.PI);
+    this._spawnBurst(x, y, Math.round(16 * scale), 0xffae38, 340 * scale, 310);
+    this._spawnBurst(x, y, Math.round(16 * scale), 0x211b17, 175 * scale, 760);
+  }
+
+  _damageTerrain(obj, amount, hitX, hitY, kindLabel = null) {
+    const res = damageTerrainObject(obj, amount);
+    if (!res.damaged) return res;
+
+    const entry =
+      this.wallSprites.find((w) => w.obj === obj) ||
+      this.bridgeSprites.find((b) => b.obj === obj) ||
+      this.treeSprites.find((t) => t.cluster === obj);
+
+    if (entry?.sprite && !res.destroyed) {
+      const baseTint = obj.kind === 'tall' ? 0xd0cbc0 : 0xffffff;
+      entry.sprite.setTint(0xff9a66);
+      this.time.delayedCall(110, () => {
+        if (!entry.sprite || obj.destroyed) return;
+        if (baseTint === 0xffffff) entry.sprite.clearTint();
+        else entry.sprite.setTint(baseTint);
+      });
+    }
+
+    if (res.destroyed) {
+      if (entry?.sprite) entry.sprite.setVisible(false);
+      if (entry?.shadow) entry.shadow.setVisible(false);
+      const isBridge = Boolean(this.bridgeSprites.find((b) => b.obj === obj));
+      const debrisColor = obj.r ? 0x5c7538 : 0xb8b2a4;
+      this._spawnExplosion(obj.x, obj.y, 1.4, 0xff4514);
+      this._spawnBurst(obj.x, obj.y, 26, debrisColor, 360, 560);
+      tabletopSfx.playTerrainDestroy();
+      this.cameras.main?.shake(280, 0.02);
+      this.cameras.main?.flash(65, 255, 210, 150, false);
+      this.hitstopMs = Math.max(this.hitstopMs, 75);
+      vibrateTick('heavy');
+      // If a bridge collapsed under a unit, throw it back onto the nearest bank
+      if (isBridge) {
+        for (const u of this.units) {
+          if (!u.alive) continue;
+          const pushed = resolveCircleRiverCollision(u.x, u.y, u.vx, u.vy, PHYSICS.discRadius, this.map, 0.45);
+          if (pushed.hit) {
+            u.x = pushed.x;
+            u.y = pushed.y;
+            u.vx = pushed.vx;
+            u.vy = pushed.vy;
+            tabletopSfx.playSplash();
+            this._spawnBurst(u.x, u.y, 10, 0xbbe6f7, 160, 320);
+          }
+        }
+      }
+      const label =
+        kindLabel ||
+        (obj.r ? 'FOREST CLEARED!' : isBridge ? 'BRIDGE COLLAPSED!' : 'WALL BREACHED!');
+      this._showHint(hitX ?? obj.x, (hitY ?? obj.y) - 24, label);
+      this._emitState(true);
+    }
+    return res;
+  }
+
+  _applyBlastSplash(x, y, radius = SHOT_TERRAIN_RULES.blastSplashRadius, skipObj = null) {
+    for (const wall of this.map.walls || []) {
+      if (wall.destroyed || wall === skipObj) continue;
+      const hit = resolveCircleWallCollision(x, y, 0, 0, radius, wall, 0.5);
+      if (hit.hit) {
+        this._damageTerrain(wall, 1, hit.hitX, hit.hitY, 'WALL BREACHED!');
+      }
+    }
+    for (const cluster of this.map.trees || []) {
+      if (cluster.destroyed || cluster === skipObj) continue;
+      if (Math.hypot(x - cluster.x, y - cluster.y) <= cluster.r + radius * 0.6) {
+        this._damageTerrain(cluster, 1, cluster.x, cluster.y, 'FOREST CLEARED!');
+      }
+    }
+    for (const bridge of this.map.bridges || []) {
+      if (bridge.destroyed || bridge === skipObj) continue;
+      const hit = resolveCircleWallCollision(x, y, 0, 0, radius * 0.75, bridge, 0.5);
+      if (hit.hit) {
+        this._damageTerrain(bridge, 1, hit.hitX, hit.hitY, 'BRIDGE COLLAPSED!');
+      }
+    }
   }
 
   _showHint(x, y, label) {
@@ -784,6 +1168,13 @@ export class TacticalFlickScene extends Phaser.Scene {
   update(_time, deltaMs) {
     const dt = Math.min(0.033, deltaMs / 1000);
     this.pulseClock += dt;
+
+    if (this.hitstopMs > 0) {
+      this.hitstopMs = Math.max(0, this.hitstopMs - deltaMs);
+      this._renderVfx(deltaMs * 0.35);
+      return;
+    }
+
     const stepDt = dt / PHYSICS.substeps;
 
     for (let s = 0; s < PHYSICS.substeps; s += 1) {
@@ -806,6 +1197,7 @@ export class TacticalFlickScene extends Phaser.Scene {
 
     // Soften tree canopy opacity when any unit is beneath it so soldiers stay visible
     for (const { cluster, sprite } of this.treeSprites) {
+      if (cluster.destroyed) continue;
       let unitInside = false;
       for (const u of this.units) {
         if (u.alive && Math.hypot(u.x - cluster.x, u.y - cluster.y) < cluster.r + PHYSICS.discRadius * 0.5) {
@@ -864,6 +1256,12 @@ export class TacticalFlickScene extends Phaser.Scene {
           this.endTurn(true);
         });
       }
+      this._emitState(true);
+      return;
+    }
+
+    if (this._isAiTurn()) {
+      this._scheduleAiStep(460);
       this._emitState(true);
       return;
     }
@@ -953,8 +1351,24 @@ export class TacticalFlickScene extends Phaser.Scene {
         vibrateTick(intensity > 0.6 ? 'medium' : 'light');
       }
 
-      // Stone barricade wall collisions
+      // Impassable river bank collision (only intact stone bridges allow crossing)
+      const riverHit = resolveCircleRiverCollision(u.x, u.y, u.vx, u.vy, r, this.map, 0.45);
+      if (riverHit.hit) {
+        u.x = riverHit.x;
+        u.y = riverHit.y;
+        u.vx = riverHit.vx;
+        u.vy = riverHit.vy;
+        if (riverHit.impactSpeed > 70) {
+          tabletopSfx.playSplash();
+          vibrateTick('light');
+          this._spawnRing(riverHit.hitX, riverHit.hitY, r * 0.35, r * 1.3, 0x9bd2e8, 0.78, 280);
+          this._spawnBurst(riverHit.hitX, riverHit.hitY, 9, 0xbbe6f7, 150, 300);
+        }
+      }
+
+      // Stone barricade wall collisions (both short and tall walls block movement; heavy rams chip HP)
       for (const wall of this.map.walls) {
+        if (wall.destroyed) continue;
         const hit = resolveCircleWallCollision(u.x, u.y, u.vx, u.vy, r, wall, 0.72);
         if (hit.hit) {
           u.x = hit.x;
@@ -966,6 +1380,9 @@ export class TacticalFlickScene extends Phaser.Scene {
             tabletopSfx.playPlasticClack(intensity);
             vibrateTick(intensity > 0.55 ? 'medium' : 'light');
             this._spawnBurst(hit.hitX, hit.hitY, 5, 0xd4d0c5, 110, 200);
+            if (hit.impactSpeed > 640) {
+              this._damageTerrain(wall, 1, hit.hitX, hit.hitY, 'WALL BREACHED!');
+            }
           }
         }
       }
@@ -1026,51 +1443,104 @@ export class TacticalFlickScene extends Phaser.Scene {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
-      const { cost, inForest } = getShellRangeCostMultiplier(
+      const maxRange = p.maxRange || PHYSICS.shotMaxRange;
+      const currentAlt = getShellAltitudeAtProgress(
+        p.shotAltitude ?? UNIT_HEIGHTS.infantry,
+        p.traveled,
+        maxRange,
+      );
+      p.currentAltitude = currentAlt;
+
+      const { cost, inForest, blockedByHill, terrainObject } = getShellRangeCostMultiplier(
         this.map,
         p.x,
         p.y,
         p.originElevation || 0,
+        currentAlt,
       );
+
+      // Higher hill ridge blocks low-altitude shots with a brutal dirt/turf detonation
+      if (blockedByHill) {
+        tabletopSfx.playShellHit(true);
+        vibrateTick('heavy');
+        this.cameras.main?.shake(180, 0.011);
+        this._spawnExplosion(p.x, p.y, 1.0, 0xe86b1a);
+        this._spawnBurst(p.x, p.y, 16, 0x6b5a3a, 270, 380);
+        this._showHint(p.x, p.y - 24, 'BLOCKED BY HILL');
+        this._applyBlastSplash(p.x, p.y);
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+
       p.traveled += stepDist * cost;
 
+      // Shed gritty black smoke & burning embers in flight
+      p.smokeTick = (p.smokeTick || 0) + dt;
+      if (p.smokeTick >= 0.018) {
+        p.smokeTick = 0;
+        this.particles.push({
+          x: p.x + (Math.random() - 0.5) * 6,
+          y: p.y + (Math.random() - 0.5) * 6,
+          vx: (Math.random() - 0.5) * 45,
+          vy: (Math.random() - 0.5) * 45,
+          r: 3.5 + Math.random() * 3.5,
+          color: Math.random() < 0.3 ? 0xff9b3d : 0x2a231e,
+          age: 0,
+          durationMs: 260 + Math.random() * 160,
+        });
+      }
+
+      // Low-altitude shells tear through tree canopies, spraying leaves and chipping tree HP
       if (inForest) {
         p.leafTick = (p.leafTick || 0) + dt;
-        if (p.leafTick >= 0.035) {
+        if (p.leafTick >= 0.032) {
           p.leafTick = 0;
-          this._spawnBurst(p.x, p.y, 2, 0x5c7538, 85, 220);
+          this._spawnBurst(p.x, p.y, 5, 0x5c7538, 160, 290);
+        }
+        if (terrainObject && p.hitTreeIds && !p.hitTreeIds.has(terrainObject.id)) {
+          p.hitTreeIds.add(terrainObject.id);
+          this._damageTerrain(terrainObject, 1, p.x, p.y, 'FOREST CLEARED!');
         }
       }
 
       p.trail.push({ x: p.x, y: p.y });
-      if (p.trail.length > 10) p.trail.shift();
+      if (p.trail.length > 16) p.trail.shift();
 
-      // Max range fizzle
-      if (p.traveled >= (p.maxRange || PHYSICS.shotMaxRange)) {
-        this._spawnBurst(p.x, p.y, 4, 0xd8c8a2, 60, 180);
+      // Max range ground detonation
+      if (p.traveled >= maxRange) {
+        tabletopSfx.playShellHit(true);
+        this._spawnExplosion(p.x, p.y, 0.78, 0xff621a);
+        this._applyBlastSplash(p.x, p.y, SHOT_TERRAIN_RULES.blastSplashRadius * 0.75);
         this.projectiles.splice(i, 1);
         continue;
       }
 
       // Outer walnut wall stop
       if (p.x < minX + shellRadius || p.x > maxX - shellRadius || p.y < minY + shellRadius || p.y > maxY - shellRadius) {
-        tabletopSfx.playWoodBounce(0.6);
-        this._spawnBurst(p.x, p.y, 6, 0xe8c47a, 140, 200);
+        tabletopSfx.playWoodBounce(0.85);
+        this._spawnExplosion(p.x, p.y, 0.75, 0xff8c2b, false);
         this.projectiles.splice(i, 1);
         continue;
       }
 
-      // Stone wall ricochet (1 bounce) or stop
+      // Stone wall altitude check using distance-dropping altitude:
+      // Short walls (0.75) clear when close (alt > 0.75), but block distant shots once altitude drops!
       let hitWall = false;
       for (const wall of this.map.walls) {
+        if (wall.destroyed) continue;
+        const wallTop = Math.max(0, sampleTerrainAt(this.map, wall.x, wall.y).elevation) + (wall.height ?? 0.75);
+        if (!doesObstacleBlockShot(currentAlt, wallTop)) continue;
+
         const res = resolveCircleWallCollision(p.x, p.y, p.vx, p.vy, shellRadius, wall, 0.82);
         if (res.hit) {
           hitWall = true;
           tabletopSfx.playShellHit(true);
-          vibrateTick('light');
-          this._spawnRing(res.hitX, res.hitY, 4, 28, 0xffe49c, 0.85, 180);
-          this._spawnBurst(res.hitX, res.hitY, 8, 0xfff0be, 220, 210);
-          if (p.bounces < 1) {
+          vibrateTick('heavy');
+          this.cameras.main?.shake(165, 0.01);
+          this._spawnExplosion(res.hitX, res.hitY, 0.95, 0xff6e1f);
+          this._spawnBurst(res.hitX, res.hitY, 16, 0xc8c2b4, 290, 310);
+          const dmgRes = this._damageTerrain(wall, 1, res.hitX, res.hitY, 'WALL BREACHED!');
+          if (!dmgRes.destroyed && p.bounces < 1) {
             p.x = res.x;
             p.y = res.y;
             p.vx = res.vx;
@@ -1084,7 +1554,7 @@ export class TacticalFlickScene extends Phaser.Scene {
       }
       if (hitWall && !this.projectiles[i]) continue;
 
-      // Unit impact
+      // Unit impact (brutal explosion + screen flash + heavy hitstop + violent camera shake)
       let hitUnit = false;
       for (const u of this.units) {
         if (!u.alive || u.id === p.ownerId) continue;
@@ -1099,25 +1569,30 @@ export class TacticalFlickScene extends Phaser.Scene {
 
           tabletopSfx.playShellHit(false);
           vibrateTick('heavy');
-          this._spawnRing(p.x, p.y, 10, PHYSICS.discRadius * 1.65, 0xff9f43, 0.95, 290);
-          this._spawnBurst(p.x, p.y, 14, 0xffc86b, 260, 300);
+          const ko = u.hp <= 0;
+          this._spawnExplosion(p.x, p.y, ko ? 1.65 : 1.22, ko ? 0xff2a0a : 0xff5114);
+          this.cameras.main?.shake(ko ? 320 : 220, ko ? 0.024 : 0.015);
+          this.cameras.main?.flash(ko ? 85 : 50, 255, ko ? 175 : 220, ko ? 110 : 165, false);
+          this.hitstopMs = Math.max(this.hitstopMs, ko ? 90 : 58);
+          this._applyBlastSplash(p.x, p.y);
 
-          // Hit flash
-          u.sprite.setTint(0xffb48a);
-          this.time.delayedCall(120, () => {
+          // Scorching hit flash
+          u.sprite.setTint(0xff6b42);
+          this.time.delayedCall(170, () => {
             if (u.sprite) u.sprite.clearTint();
           });
 
-          if (u.hp <= 0) {
+          if (ko) {
             u.alive = false;
-            this._showHint(u.x, u.y - PHYSICS.discRadius - 14, 'KNOCKED OUT!');
-            this._spawnBurst(u.x, u.y, 18, u.team === 'green' ? 0x6b8247 : 0xcfa96e, 240, 420);
+            this._showHint(u.x, u.y - PHYSICS.discRadius - 18, 'OBLITERATED!');
+            this._spawnBurst(u.x, u.y, 32, u.team === 'green' ? 0x6b8247 : 0xcfa96e, 410, 580);
+            this._spawnShrapnel(u.x, u.y, 1, 0, 14, u.team === 'green' ? 0x8ea85c : 0xe8c47a, 460, 420, Math.PI);
             if (this.selectedUnitId === u.id) {
               const nextAlive = this.units.find((other) => other.alive);
               this.selectedUnitId = nextAlive ? nextAlive.id : null;
             }
           } else {
-            this._showHint(u.x, u.y - PHYSICS.discRadius - 14, inCover ? '-1 COVER' : '-1 HIT');
+            this._showHint(u.x, u.y - PHYSICS.discRadius - 18, inCover ? '-1 COVER' : '-1 DIRECT HIT!');
           }
 
           this.projectiles.splice(i, 1);
@@ -1190,19 +1665,167 @@ export class TacticalFlickScene extends Phaser.Scene {
       this.vfxHigh.fillCircle(pt.x, pt.y, pt.r * (0.5 + 0.5 * alpha));
     }
 
-    // Active ballistic shells + glowing brass tracer tails
+    // AI simulated flick gesture streaks
+    for (let i = this.aiFlickStreaks.length - 1; i >= 0; i -= 1) {
+      const s = this.aiFlickStreaks[i];
+      s.age += deltaMs;
+      if (s.age >= s.durationMs) {
+        this.aiFlickStreaks.splice(i, 1);
+        continue;
+      }
+      const t = s.age / s.durationMs;
+      const alpha = (1 - t) * 0.85;
+      const tailX = s.x - s.dirX * (s.len * 0.35);
+      const tailY = s.y - s.dirY * (s.len * 0.35);
+      const headX = s.x + s.dirX * (s.len * (0.35 + 0.65 * t));
+      const headY = s.y + s.dirY * (s.len * (0.35 + 0.65 * t));
+      this.vfxHigh.lineStyle(7 * (1 - t * 0.5), s.color, alpha);
+      this.vfxHigh.lineBetween(tailX, tailY, headX, headY);
+      this.vfxHigh.fillStyle(0xfff5d1, alpha);
+      this.vfxHigh.fillCircle(headX, headY, 6 * (1 - t * 0.4));
+    }
+
+    // Jagged white-hot directional muzzle blast cones
+    for (let i = this.muzzleFlashes.length - 1; i >= 0; i -= 1) {
+      const mf = this.muzzleFlashes[i];
+      mf.age += deltaMs;
+      if (mf.age >= mf.durationMs) {
+        this.muzzleFlashes.splice(i, 1);
+        continue;
+      }
+      const t = mf.age / mf.durationMs;
+      const alpha = 1 - t;
+      const scale = 0.75 + 0.35 * (1 - t);
+      const cos = Math.cos(mf.angle);
+      const sin = Math.sin(mf.angle);
+      const px = -sin;
+      const py = cos;
+      const len = mf.length * scale;
+      const wid = mf.width * scale;
+
+      // Outer crimson/orange jagged blast cone
+      this.vfxHigh.fillStyle(0xff4e14, alpha * 0.92);
+      this.vfxHigh.beginPath();
+      this.vfxHigh.moveTo(mf.x, mf.y);
+      this.vfxHigh.lineTo(mf.x + cos * (len * 0.45) + px * wid, mf.y + sin * (len * 0.45) + py * wid);
+      this.vfxHigh.lineTo(mf.x + cos * (len * 0.32) + px * (wid * 0.35), mf.y + sin * (len * 0.32) + py * (wid * 0.35));
+      this.vfxHigh.lineTo(mf.x + cos * len, mf.y + sin * len);
+      this.vfxHigh.lineTo(mf.x + cos * (len * 0.32) - px * (wid * 0.35), mf.y + sin * (len * 0.32) - py * (wid * 0.35));
+      this.vfxHigh.lineTo(mf.x + cos * (len * 0.45) - px * wid, mf.y + sin * (len * 0.45) - py * wid);
+      this.vfxHigh.closePath();
+      this.vfxHigh.fillPath();
+
+      // Blinding white-gold inner core spike
+      this.vfxHigh.fillStyle(0xfffbe0, alpha);
+      this.vfxHigh.beginPath();
+      this.vfxHigh.moveTo(mf.x, mf.y);
+      this.vfxHigh.lineTo(mf.x + cos * (len * 0.3) + px * (wid * 0.42), mf.y + sin * (len * 0.3) + py * (wid * 0.42));
+      this.vfxHigh.lineTo(mf.x + cos * (len * 0.68), mf.y + sin * (len * 0.68));
+      this.vfxHigh.lineTo(mf.x + cos * (len * 0.3) - px * (wid * 0.42), mf.y + sin * (len * 0.3) - py * (wid * 0.42));
+      this.vfxHigh.closePath();
+      this.vfxHigh.fillPath();
+    }
+
+    // Jagged detonation blast stars
+    for (let i = this.blastStars.length - 1; i >= 0; i -= 1) {
+      const bs = this.blastStars[i];
+      bs.age += deltaMs;
+      if (bs.age >= bs.durationMs) {
+        this.blastStars.splice(i, 1);
+        continue;
+      }
+      const t = bs.age / bs.durationMs;
+      const alpha = 1 - t;
+      const outerR = bs.radius * (0.55 + 0.75 * t);
+      const innerR = outerR * 0.38;
+
+      this.vfxHigh.fillStyle(bs.color, alpha * 0.94);
+      this.vfxHigh.beginPath();
+      for (let k = 0; k < bs.spikes * 2; k += 1) {
+        const ang = bs.rot + (k * Math.PI) / bs.spikes;
+        const rad = k % 2 === 0 ? outerR : innerR;
+        const vx = bs.x + Math.cos(ang) * rad;
+        const vy = bs.y + Math.sin(ang) * rad;
+        if (k === 0) this.vfxHigh.moveTo(vx, vy);
+        else this.vfxHigh.lineTo(vx, vy);
+      }
+      this.vfxHigh.closePath();
+      this.vfxHigh.fillPath();
+
+      this.vfxHigh.fillStyle(0xfffbe0, alpha);
+      this.vfxHigh.fillCircle(bs.x, bs.y, innerR * 0.8);
+    }
+
+    // High-velocity glowing shrapnel streaks
+    for (let i = this.shrapnel.length - 1; i >= 0; i -= 1) {
+      const sh = this.shrapnel[i];
+      sh.age += deltaMs;
+      if (sh.age >= sh.durationMs) {
+        this.shrapnel.splice(i, 1);
+        continue;
+      }
+      sh.x += sh.vx * dt;
+      sh.y += sh.vy * dt;
+      sh.vx *= Math.exp(-3.8 * dt);
+      sh.vy *= Math.exp(-3.8 * dt);
+      const alpha = 1 - sh.age / sh.durationMs;
+      const spd = Math.hypot(sh.vx, sh.vy) || 1;
+      const tx = sh.x - (sh.vx / spd) * sh.len * alpha;
+      const ty = sh.y - (sh.vy / spd) * sh.len * alpha;
+      this.vfxHigh.lineStyle(sh.width, sh.color, alpha);
+      this.vfxHigh.lineBetween(tx, ty, sh.x, sh.y);
+    }
+
+    // Damaged destructible terrain health bars (only shown once damaged to keep board clean)
+    const drawTerrainHpBar = (x, y, hp, maxHp) => {
+      if (hp >= maxHp || hp <= 0) return;
+      const bw = 54;
+      const bh = 7;
+      const bx = x - bw * 0.5;
+      const by = y;
+      this.vfxHigh.fillStyle(0x241811, 0.88);
+      this.vfxHigh.fillRoundedRect(bx - 2, by - 2, bw + 4, bh + 4, 4);
+      this.vfxHigh.lineStyle(1, 0xe5c67a, 0.7);
+      this.vfxHigh.strokeRoundedRect(bx - 2, by - 2, bw + 4, bh + 4, 4);
+      const frac = Math.max(0, hp / maxHp);
+      this.vfxHigh.fillStyle(frac > 0.45 ? 0xe5a23c : 0xd94b2b, 0.96);
+      this.vfxHigh.fillRoundedRect(bx, by, bw * frac, bh, 3);
+    };
+
+    for (const w of this.map.walls || []) {
+      if (!w.destroyed && w.hp < w.maxHp) drawTerrainHpBar(w.x, w.y - w.h * 0.5 - 16, w.hp, w.maxHp);
+    }
+    for (const t of this.map.trees || []) {
+      if (!t.destroyed && t.hp < t.maxHp) drawTerrainHpBar(t.x, t.y - t.r - 12, t.hp, t.maxHp);
+    }
+    for (const b of this.map.bridges || []) {
+      if (!b.destroyed && b.hp < b.maxHp) drawTerrainHpBar(b.x, b.y - 12, b.hp, b.maxHp);
+    }
+
+    // Active ballistic shells + altitude shadow + brutal blazing tracer tails
     for (const p of this.projectiles) {
+      // Ground shadow converges toward shell as altitude drops over distance
+      const alt = Math.max(0, p.currentAltitude ?? 0);
+      const shadowOffset = 4 + alt * 11;
+      this.vfxLow.fillStyle(0x120c08, 0.35);
+      this.vfxLow.fillEllipse(p.x + shadowOffset * 0.55, p.y + shadowOffset, 15, 10);
+
       if (p.trail.length >= 2) {
         for (let t = 1; t < p.trail.length; t += 1) {
           const frac = t / p.trail.length;
-          this.vfxHigh.lineStyle(6 * frac, 0xffc65c, frac * 0.72);
+          this.vfxHigh.lineStyle(18 * frac, 0xff3b0a, frac * 0.45);
+          this.vfxHigh.lineBetween(p.trail[t - 1].x, p.trail[t - 1].y, p.trail[t].x, p.trail[t].y);
+          this.vfxHigh.lineStyle(8.5 * frac, 0xffe896, frac * 0.94);
           this.vfxHigh.lineBetween(p.trail[t - 1].x, p.trail[t - 1].y, p.trail[t].x, p.trail[t].y);
         }
       }
-      this.vfxHigh.fillStyle(0xfff4cf, 1);
-      this.vfxHigh.fillCircle(p.x, p.y, 7);
-      this.vfxHigh.lineStyle(2, 0xd97828, 0.95);
-      this.vfxHigh.strokeCircle(p.x, p.y, 7);
+      const altScale = 1 + Math.min(0.45, alt * 0.14);
+      this.vfxHigh.fillStyle(0xff4a12, 0.52);
+      this.vfxHigh.fillCircle(p.x, p.y, 16 * altScale);
+      this.vfxHigh.fillStyle(0xfffbe6, 1);
+      this.vfxHigh.fillCircle(p.x, p.y, 9 * altScale);
+      this.vfxHigh.lineStyle(2.8, 0xff621a, 1);
+      this.vfxHigh.strokeCircle(p.x, p.y, 9.5 * altScale);
     }
   }
 
@@ -1227,6 +1850,8 @@ export class TacticalFlickScene extends Phaser.Scene {
       activeTeam: this.turn.activeTeam,
       turnNumber: this.turn.turnNumber,
       winner: this.turn.winner,
+      aiEnabled: this.aiEnabled,
+      isAiTurn: this._isAiTurn(),
       turnBannerSeq: this.turnBannerSeq,
       resolving: this._isPhysicsActive(),
       mode: this.actionMode,

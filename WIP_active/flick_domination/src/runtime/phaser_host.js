@@ -38,6 +38,10 @@ export class PhaserBattleHost {
     this._scene()?.endTurn?.(false);
   }
 
+  setAiEnabled(enabled) {
+    this._scene()?.setAiEnabled?.(enabled);
+  }
+
   resetBoard(opts = { rerollMap: true }) {
     this._scene()?.resetBoard?.(opts);
   }

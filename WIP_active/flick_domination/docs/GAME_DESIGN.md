@@ -41,7 +41,7 @@ Owned by `src/core/turn_rules.js`:
 - **Alternating Turns:** Olive Green (`T1`) → Warm Sand Tan (`T1`) → Olive Green (`T2`) → …
 - **Per-Unit Action Budget (Infantry):**
   - **1 `MOVE` flick** + **1 `SHOOT` flick** per unit per turn (order is free: move-then-shoot or shoot-then-move).
-  - Visual readiness dots above each active soldier: **olive dot = move ready**, **crimson dot = shoot ready**; spent actions darken and exhaust the corresponding button (`MOVE ✓` / `SHOOT ✓`).
+  - Visual action badges above each active soldier: walnut-and-brass tray with **olive arrow token (`MOVE`)** and **crimson-amber crosshair token (`SHOOT`)** (highlighted on the active mode, dimmed when spent), mirrored by matching icons + count/`✓` pips on the bottom `MOVE` | `SHOOT` bar.
   - Auto-switches mode to the unit's remaining action after each flick settles; auto-advances to the next actionable teammate or next turn once all actions are spent.
   - Manual **`END`** button in the top Turn Plaque lets players end a turn early without wasting moves/shots.
 - **Action Modes & Feedback:**
@@ -67,16 +67,27 @@ Owned by `src/core/terrain_map.js` (`generateBattleMap(seed, biome)`):
 
 ---
 
-## 6. Terrain Effects on Movement & Shooting
+## 6. Altitude, Destructible Terrain & Brutal War Effects
 
-| Terrain | Movement Physics | Shooting Physics |
-|---|---|---|
-| **Wool Felt** | `1.0×` baseline friction | Normal range & knockback |
-| **Stone Bridge** | `0.85×` friction (fast lane, overrides river) | Normal range & knockback |
-| **Stone Wall** | Solid hard bounce (`0.72` restitution) | **Hard Cover:** shells ricochet once (`0.82` restitution); 2nd hit stops shell |
-| **Terraced Hill** | `2.15×` drag + outward climb slope (`220`) on flanks; flat plateau on crest (`norm <= 0.48`) | **High Ground:** firing from crest grants **+25% range**; shells climbing uphill burn range `1.35×` faster |
-| **Forest (Trees)** | `2.6×` heavy brush drag; canopy fades to `55%` alpha when occupied | **Soft Cover:** shells passing through canopy burn range `1.8×` faster (+ leaf flecks); targets inside trees take **50% less knockback** |
-| **River** | `3.9×` heavy water drag + splash VFX/SFX | Shells fly cleanly over water (`1.0×`) |
+- **Ballistic Altitude Drop (`src/core/terrain_map.js`):**
+  - Every unit has standing height (`infantry = 1.0`); `initialAltitude = max(0, groundElevation) + unitHeight` (`1.0` on flat felt, `3.0` on a terraced hill crest).
+  - **Altitude Drops Over Distance:** As a shell travels `0 → maxRange`, gravity pulls it down parabolically: `currentAltitude = initialAltitude * (1 - (traveled / maxRange)²)`.
+  - **Short Wall Cutoff:** Ground infantry (`1.0`) shoot cleanly over a **short wall (`0.75`)** when close (`< ~50%` max range), but from a distance (`>= 50%` max range) the shell has dropped below `0.75` and slams into the wall.
+  - **Altitude Range Bonus:** `+22%` max shot range per unit of ground elevation (`+44%` from a hill crest at `2.0`).
+- **Impassable Rivers:** Units cannot wade into rivers — discs bounce cleanly off riverbanks with a water spray and must cross via intact **Stone Bridges** (shells still fly over water). Collapsing a bridge throws any unit on it back onto the nearest bank.
+- **Destructible Terrain:** Walls, tree clusters, and stone bridges carry structural HP and show a compact brass-framed damage bar once hit; direct impacts, blast splash (`82px`), and high-speed rams chip HP until the terrain crumbles with a rubble/splinter explosion.
+- **Brutal Shooting Feel:** Jagged white-hot/crimson muzzle blast cones, heavy black gunsmoke, incandescent tracers shedding smoke & embers, high-velocity shrapnel streaks, spiky detonation stars, **persistent charred scorch craters** burned onto the felt, camera flash + violent shake, `58–90ms` hitstop, and wave-shaped distorted cannon/detonation WebAudio SFX.
+- **AI Simulated Flicks (`src/core/tactical_ai.js`):** The Tan AI simulates physical thumb flicks with range-scaled bell-curve angle & power variance (`simulateAiShootFlick`) and displays a quick flick swipe streak on the board so it plays like a fallible human opponent.
+
+| Terrain | Height / Elevation | Health | Movement Physics | Shooting Physics |
+|---|---|---|---|---|
+| **Wool Felt** | `0.0` | — | `1.0×` baseline friction | Normal range & knockback |
+| **Stone Bridge** | `0.15` | `8 HP` | `0.85×` fast crossing corridor over river (until collapsed) | Takes blast splash damage; collapses into impassable river at `0 HP` |
+| **Short Stone Wall** | `0.75` | `6 HP` | Solid hard bounce (`0.72`); heavy rams chip HP | **Cleared by close ground shots (`alt > 0.75`)**; blocks distant shots after altitude drops |
+| **Tall Stone Wall** | `1.65` | `8 HP` | Solid hard bounce (`0.72`) | **Blocks low shots (`1.0 < 1.65`)** with ricochet & `1` structural damage; high-ground shots (`3.0`) fire over |
+| **Forest (Trees)** | `1.8` | `5 HP` | `2.6×` heavy drag; canopy fades to `55%` when occupied | Intercepts low shots (`1.75×` range burn, `1` HP damage/shot, `50%` target knockback); high-ground shots clear treetops |
+| **Terraced Hill** | `0.6 → 2.0` | — | `2.15×` drag + outward flank slope (`220`); flat crest (`2.0`) | **High Ground:** `+44%` range from crest; hill ridges above `currentAltitude` block shots with turf blast |
+| **River** | `-0.2` | — | **Impassable** — discs bounce off banks with water spray (use Stone Bridge) | Shells fly cleanly over water (`1.0×`) |
 
 ---
 
@@ -86,6 +97,8 @@ Owned by `src/core/terrain_map.js` (`generateBattleMap(seed, biome)`):
 - [x] `v0.3.x` — Large `1500×2400` battlefield, interactive minimap, 4 Golden Style terrain types, `MOVE` / `SHOOT` modes.
 - [x] `v0.4.0` — True turn-based combat (1 move + 1 shoot per unit per turn, Turn Plaque, Victory overlay).
 - [x] `v0.5.0` — Dynamic seeded procedural terrain + 5 biomes + Hill/Forest shooting modifiers.
-- [ ] **Next — Tactical AI Opponent:** Single-player AI for Warm Sand Tan squad (evaluates cover, high ground, move + shoot flicks).
+- [x] `v0.6.x` — Tactical AI Opponent (`src/core/tactical_ai.js`) + `AI` / `2P` toggle + upgraded walnut-and-brass `MOVE` / `SHOOT` icon badges.
+- [x] `v0.7.0` — Altitude & height physics (unit & terrain heights, altitude-scaled range, short walls cleared by ground infantry, tall walls/hills/trees blocking low shots), destructible terrain HP with rubble explosions, and fierce shooting VFX/SFX/hitstop/camera shake.
+- [x] `v0.8.0` — Brutal war shooting effects (jagged muzzle cones, shrapnel streaks, scorch craters, screen flash, distorted SFX), parabolic shot altitude drop over distance, impassable rivers, and AI simulated physical flicks.
 - [ ] **Next — Additional Plastic Unit Types:** Tank (heavy mass, high HP, armored ram/cannon), Artillery (long-range lobbed shell, slow move), Scout (fast slide, 2 moves).
 - [ ] **Next — Grand Strategy World Map:** Vintage parchment Risk-style territory map with molded plastic armies; attacking a territory launches a seeded tactical flick battle matching that territory's biome and army count.

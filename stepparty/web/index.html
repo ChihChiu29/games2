@@ -5,14 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PawParty — Walk Together, Collect Cute Pets</title>
   <meta name="description" content="Turn your daily steps into a cozy walking party with friends. Collect animated pets, unlock illustrated postcards, and explore 7 handcrafted themes on Android — 100% free, zero ads." />
+  <meta name="theme-color" content="#f6e1d3" id="meta-theme-color" />
+  <link rel="canonical" href="https://pawparty-en9.pages.dev/" />
+  <meta property="og:site_name" content="PawParty" />
+  <meta property="og:url" content="https://pawparty-en9.pages.dev/" />
   <meta property="og:title" content="PawParty — Walk Together, Collect Cute Pets" />
   <meta property="og:description" content="Cozy group step-tracking game with animated pet companions, monthly gacha banners, 5-heart postcards, and 7 artistic UI themes. Free on Android." />
   <meta property="og:type" content="website" />
-  <meta property="og:image" content="./assets/icon.png" />
+  <meta property="og:image" content="https://pawparty-en9.pages.dev/assets/icon.png" />
+  <meta property="og:image:width" content="192" />
+  <meta property="og:image:height" content="192" />
+  <meta property="og:image:alt" content="PawParty app icon" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="PawParty — Walk Together, Collect Cute Pets" />
+  <meta name="twitter:description" content="Cozy group step-tracking game with animated pet companions, monthly gacha banners, 5-heart postcards, and 7 artistic UI themes. Free on Android." />
+  <meta name="twitter:image" content="https://pawparty-en9.pages.dev/assets/icon.png" />
   <link rel="icon" type="image/png" href="./assets/icon.png" />
+  <link rel="apple-touch-icon" href="./assets/icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&family=Noto+Sans+TC:wght@500;700;900&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -40,9 +53,9 @@
 
       <div class="header-controls">
         <div class="lang-switch" role="group" aria-label="Language">
-          <button type="button" class="lang-btn" data-lang="en">EN</button>
-          <button type="button" class="lang-btn" data-lang="zh">繁中</button>
-          <button type="button" class="lang-btn" data-lang="ko">한국어</button>
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+          <button type="button" class="lang-btn" data-lang="zh" aria-pressed="false">繁中</button>
+          <button type="button" class="lang-btn" data-lang="ko" aria-pressed="false">한국어</button>
         </div>
       </div>
     </div>
@@ -82,7 +95,7 @@
         </div>
 
         <!-- INTERACTIVE MINI PARTY STAGE -->
-        <div class="hero-stage card-surface" aria-label="Interactive PawParty demo track">
+        <div class="hero-stage card-surface" id="hero-stage" aria-label="Interactive PawParty demo track">
           <div class="stage-header">
             <div class="stage-title-row">
               <span class="stage-badge" data-i18n="demoBadge">LIVE PREVIEW</span>
@@ -163,21 +176,23 @@
               <span class="banner-theme-icon" id="banner-theme-icon">⛩️</span>
               <div>
                 <div class="banner-title-line">
-                  <h3 id="banner-title">Loading banner…</h3>
-                  <span class="banner-status-pill" id="banner-status-pill">LIVE</span>
+                  <h3 id="banner-title" data-i18n="loadingBanner">Loading banner…</h3>
+                  <span class="banner-status-pill" id="banner-status-pill" data-i18n="statusLive">CURRENT SEASON</span>
                 </div>
-                <p class="banner-rules" id="banner-rules">10,000 steps / pull · Guaranteed Rare+ every 3 pulls</p>
+                <p class="banner-rules" id="banner-rules"></p>
               </div>
             </div>
 
             <div class="rarity-filters" id="rarity-filters" role="group" aria-label="Filter by rarity">
-              <button type="button" class="filter-pill active" data-rarity="all" data-i18n="filterAll">All (12)</button>
-              <button type="button" class="filter-pill rarity-legend" data-rarity="legend">★★★ <span data-i18n="rarityLegend">Legend</span></button>
-              <button type="button" class="filter-pill rarity-epic" data-rarity="epic">★★ <span data-i18n="rarityEpic">Epic</span></button>
-              <button type="button" class="filter-pill rarity-rare" data-rarity="rare">★ <span data-i18n="rarityRare">Rare</span></button>
-              <button type="button" class="filter-pill rarity-common" data-rarity="common" data-i18n="rarityCommon">Common</button>
+              <button type="button" class="filter-pill active" data-rarity="all" aria-pressed="true" data-i18n="filterAll">All</button>
+              <button type="button" class="filter-pill rarity-legend" data-rarity="legend" aria-pressed="false">★★★ <span data-i18n="rarityLegend">Legend</span></button>
+              <button type="button" class="filter-pill rarity-epic" data-rarity="epic" aria-pressed="false">★★ <span data-i18n="rarityEpic">Epic</span></button>
+              <button type="button" class="filter-pill rarity-rare" data-rarity="rare" aria-pressed="false">★ <span data-i18n="rarityRare">Rare</span></button>
+              <button type="button" class="filter-pill rarity-common" data-rarity="common" aria-pressed="false" data-i18n="rarityCommon">Common</button>
             </div>
           </div>
+
+          <div id="pet-grid-note" class="pet-grid-note" hidden></div>
 
           <div class="pet-grid" id="pet-grid" aria-live="polite">
             <!-- Populated dynamically from GitHub season.json -->
@@ -247,11 +262,11 @@
             <div class="version-pills">
               <div class="version-pill">
                 <span class="v-label" data-i18n="dlShellLabel">Android APK</span>
-                <strong id="dl-apk-version">v4.45</strong>
+                <strong id="dl-apk-version" data-i18n="dlVersionLatest">Latest</strong>
               </div>
               <div class="version-pill">
                 <span class="v-label" data-i18n="dlOtaLabel">Live Content OTA</span>
-                <strong id="dl-ota-version">v1.148</strong>
+                <strong id="dl-ota-version" data-i18n="dlVersionLatest">Latest</strong>
               </div>
               <div class="version-pill">
                 <span class="v-label" data-i18n="dlPriceLabel">Price</span>
@@ -259,7 +274,7 @@
               </div>
             </div>
             <div class="download-actions">
-              <a id="dl-primary-link" href="https://github.com/ChihChiu29/games2/releases" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+              <a id="dl-primary-link" href="https://github.com/ChihChiu29/games2/releases/latest" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
                 <span aria-hidden="true">⬇️</span>
                 <span id="dl-primary-text" data-i18n="dlBtn">Download Latest APK</span>
               </a>
@@ -274,7 +289,7 @@
 
           <div class="download-showcase" aria-hidden="true">
             <div class="showcase-parade" id="download-parade">
-              <!-- Animated running legendary pets populated by app.js -->
+              <!-- Animated running featured pets populated by app.js -->
             </div>
           </div>
         </div>

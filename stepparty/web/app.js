@@ -2,6 +2,8 @@
 
 const RAW_BASE = 'https://raw.githubusercontent.com/ChihChiu29/games2/main/stepparty';
 const RELEASES_API = 'https://api.github.com/repos/ChihChiu29/games2/releases/latest';
+const RELEASE_CACHE_KEY = 'pawparty_release_cache_v1';
+const RELEASE_CACHE_TTL_MS = 60 * 60 * 1000;
 
 // Detect whether we're being served from the local games2 repo root so local edits preview instantly
 const IS_LOCAL_REPO =
@@ -23,17 +25,20 @@ const BANNERS = [
 ];
 
 const UI_THEMES = [
-  { id: 'glass', swatch: '#f4d9c8', en: 'Frosted Glass', zh: '霧面玻璃', ko: '프로스트 글래스' },
-  { id: 'darkglass', swatch: '#142347', en: 'Midnight Glass', zh: '暗夜琉璃', ko: '미드나잇 글래스' },
-  { id: 'celestial', swatch: '#2b2060', en: 'Celestial Night', zh: '秘境星空', ko: '별빛 밤하늘' },
-  { id: 'relief', swatch: '#e7dcd0', en: 'Carved Relief', zh: '溫潤浮雕', ko: '양각 부조' },
-  { id: 'sketch', swatch: '#fff2cc', en: 'Scrapbook', zh: '手帳風', ko: '스크랩북' },
-  { id: 'classic', swatch: '#ffdfc0', en: 'Classic Cozy', zh: '經典暖色', ko: '클래식 코지' },
-  { id: 'ukiyoe', swatch: '#355c7d', en: 'Ukiyo-e', zh: '浮世繪', ko: '우키요에' },
+  { id: 'glass', swatch: '#f4d9c8', metaColor: '#f6e1d3', en: 'Frosted Glass', zh: '霧面玻璃', ko: '프로스트 글래스' },
+  { id: 'darkglass', swatch: '#142347', metaColor: '#070c1b', en: 'Midnight Glass', zh: '暗夜琉璃', ko: '미드나잇 글래스' },
+  { id: 'celestial', swatch: '#2b2060', metaColor: '#0b0d24', en: 'Celestial Night', zh: '秘境星空', ko: '별빛 밤하늘' },
+  { id: 'relief', swatch: '#e7dcd0', metaColor: '#ece3d8', en: 'Carved Relief', zh: '溫潤浮雕', ko: '양각 부조' },
+  { id: 'sketch', swatch: '#fff2cc', metaColor: '#fbf6ec', en: 'Scrapbook', zh: '手帳風', ko: '스크랩북' },
+  { id: 'classic', swatch: '#ffdfc0', metaColor: '#fff3e6', en: 'Classic Cozy', zh: '經典暖色', ko: '클래식 코지' },
+  { id: 'ukiyoe', swatch: '#355c7d', metaColor: '#efe7d6', en: 'Ukiyo-e', zh: '浮世繪', ko: '우키요에' },
 ];
 
 const I18N = {
   en: {
+    pageTitle: 'PawParty — Walk Together, Collect Cute Pets',
+    pageDesc:
+      'Turn your daily steps into a cozy walking party with friends. Collect animated pets, unlock illustrated postcards, and explore 7 handcrafted themes on Android — 100% free, zero ads.',
     brandSub: 'Walk Together',
     navHow: 'How It Works',
     navBanners: 'Pet Banners',
@@ -49,6 +54,7 @@ const I18N = {
     metaNoAds: 'No Ads',
     metaPrivacy: 'Privacy First',
     metaNoLogin: 'No Account Needed',
+    demoAria: 'Interactive PawParty demo track',
     demoBadge: 'LIVE PREVIEW',
     demoCaption: 'Sample Party Track (Not real players)',
     demoCheer: 'Cheer!',
@@ -72,6 +78,11 @@ const I18N = {
     bannerSectionTitle: 'Monthly Pet Banners & Postcards',
     bannerSectionSub:
       'Up to 3 featured pets are revealed per season — the rest stay as mystery silhouettes to discover in-game. Tap revealed pets for their 5♥ souvenir postcard!',
+    bannerTabsAria: 'Seasonal banners',
+    loadingBanner: 'Loading banner…',
+    loadingText: 'Loading…',
+    loadError: 'Could not load banner ({error}).',
+    liveTagShort: 'LIVE',
     filterAll: 'All',
     rarityLegend: 'Legend',
     rarityEpic: 'Epic',
@@ -80,6 +91,8 @@ const I18N = {
     postcardHint: 'Tap for 5♥ postcard 💌',
     mysteryName: '???',
     mysteryHint: 'Discover in-game 🔒',
+    allMysteryNote: 'All pets in this rarity tier stay as mystery silhouettes — discover them in-game!',
+    emptyRarityNote: 'No pets in this rarity tier for this season.',
     statusLive: 'CURRENT SEASON',
     statusArchive: 'PAST / FEATURED',
     bannerRules: '{steps} steps / pull · Guaranteed Rare+ every {pity} pulls',
@@ -112,17 +125,22 @@ const I18N = {
     dlShellLabel: 'Android APK',
     dlOtaLabel: 'Live Content OTA',
     dlPriceLabel: 'Price',
+    dlVersionLatest: 'Latest',
     dlFreeVal: '$0 · No Ads',
     dlBtn: 'Download Latest APK',
     dlAllReleases: 'View All Releases',
     dlNote:
       'Requires Android 8.0+ · Optional Health Connect permission for step syncing · Zero trackers or personal data collection.',
     footerNote: 'Built with love for daily walkers · Zero ads · Zero personal data shown on this site.',
+    modalCloseAria: 'Close postcard preview',
     modalSub: '5♥ Affection Souvenir Postcard',
     cheerFeedback: '👏 Sent a cheer! Pets picked up the pace!',
     snackFeedback: '🍡 Dropped a warm snack! +1♥ affection boost!',
   },
   zh: {
+    pageTitle: 'PawParty — 一起散步、收集可愛寵物',
+    pageDesc:
+      '把每天的步數變成和好友一起玩的可愛競走派對。收集動態寵物、解鎖手繪明信片、暢享 7 款原創主題——Android 完全免費、零廣告。',
     brandSub: '一起散步吧',
     navHow: '玩法介紹',
     navBanners: '寵物卡池',
@@ -138,6 +156,7 @@ const I18N = {
     metaNoAds: '零廣告',
     metaPrivacy: '重視隱私',
     metaNoLogin: '免註冊帳號',
+    demoAria: 'PawParty 互動示範賽道',
     demoBadge: '互動預覽',
     demoCaption: '範例賽道（非真實玩家資料）',
     demoCheer: '加油！',
@@ -156,6 +175,11 @@ const I18N = {
     bannerEyebrow: '季節限定圖鑑',
     bannerSectionTitle: '當季寵物卡池與 5♥ 明信片',
     bannerSectionSub: '每季公開 3 隻主打寵物，其餘保留神秘輪廓等你進遊戲親自抽卡揭曉！點擊已公開寵物可預覽 5♥ 紀念明信片。',
+    bannerTabsAria: '季節卡池分頁',
+    loadingBanner: '載入卡池中…',
+    loadingText: '載入中…',
+    loadError: '無法載入卡池（{error}）。',
+    liveTagShort: '當季',
     filterAll: '全部',
     rarityLegend: '傳說',
     rarityEpic: '史詩',
@@ -164,6 +188,8 @@ const I18N = {
     postcardHint: '點擊看 5♥ 明信片 💌',
     mysteryName: '？？？',
     mysteryHint: '進遊戲抽卡解鎖 🔒',
+    allMysteryNote: '此稀有度的寵物皆保留為神秘輪廓，快進遊戲親自抽卡揭曉吧！',
+    emptyRarityNote: '本季卡池中此稀有度尚無寵物。',
     statusLive: '當季開放中',
     statusArchive: '精選 / 歷史卡池',
     bannerRules: '每 {steps} 步抽 1 次 · 每 {pity} 抽保底稀有以上',
@@ -188,16 +214,21 @@ const I18N = {
     dlShellLabel: 'Android APK',
     dlOtaLabel: '即時內容版本',
     dlPriceLabel: '價格',
+    dlVersionLatest: '最新版',
     dlFreeVal: '免費 · 零廣告',
     dlBtn: '下載最新 APK',
     dlAllReleases: '查看所有版本',
     dlNote: '支援 Android 8.0 以上 · 可選 Health Connect 計步權限 · 零廣告追蹤、本網站不展示任何個人資料。',
     footerNote: '獻給每天散步的你 · 零廣告 · 本網站不包含任何玩家個人資料。',
+    modalCloseAria: '關閉明信片預覽',
     modalSub: '5♥ 好感度紀念明信片',
     cheerFeedback: '👏 送出加油！寵物們跑得更起勁了！',
     snackFeedback: '🍡 放下熱呼呼的點心！好感度 +1♥！',
   },
   ko: {
+    pageTitle: 'PawParty — 함께 걷고 귀여운 펫을 모아요',
+    pageDesc:
+      '일상의 걸음을 친구들과 함께하는 포근한 파티로. 움직이는 펫 수집, 5♥ 일러스트 엽서, 7가지 핸드크래프트 테마 — Android 완전 무료, 광고 없음.',
     brandSub: '함께 걸어요',
     navHow: '게임 방법',
     navBanners: '펫 배너',
@@ -213,6 +244,7 @@ const I18N = {
     metaNoAds: '광고 없음',
     metaPrivacy: '프라이버시 우선',
     metaNoLogin: '회원가입 불필요',
+    demoAria: 'PawParty 인터랙티브 데모 트랙',
     demoBadge: '라이브 미리보기',
     demoCaption: '샘플 파티 트랙 (실제 유저 데이터 아님)',
     demoCheer: '응원!',
@@ -231,6 +263,11 @@ const I18N = {
     bannerEyebrow: '시즌 컬렉션',
     bannerSectionTitle: '이달의 펫 배너 & 5♥ 엽서',
     bannerSectionSub: '시즌별 대표 펫 3종만 공개되며, 나머지는 게임에서 직접 뽑아 확인하는 실루엣으로 숨겨져 있어요. 공개된 펫을 눌러 5♥ 엽서를 미리 보세요!',
+    bannerTabsAria: '시즌 배너 탭',
+    loadingBanner: '배너 불러오는 중…',
+    loadingText: '불러오는 중…',
+    loadError: '배너를 불러올 수 없습니다 ({error}).',
+    liveTagShort: 'LIVE',
     filterAll: '전체',
     rarityLegend: '전설',
     rarityEpic: '에픽',
@@ -239,6 +276,8 @@ const I18N = {
     postcardHint: '5♥ 엽서 보기 💌',
     mysteryName: '???',
     mysteryHint: '게임에서 뽑아 공개 🔒',
+    allMysteryNote: '이 등급의 펫은 모두 비밀 실루엣입니다 — 게임에서 직접 뽑아 만나보세요!',
+    emptyRarityNote: '이번 시즌에는 이 등급의 펫이 없습니다.',
     statusLive: '진행 중 시즌',
     statusArchive: '추천 / 지난 배너',
     bannerRules: '{steps}보당 1회 뽑기 · {pity}회마다 레어+ 확정',
@@ -263,32 +302,49 @@ const I18N = {
     dlShellLabel: 'Android APK',
     dlOtaLabel: '라이브 OTA 버전',
     dlPriceLabel: '가격',
+    dlVersionLatest: '최신 버전',
     dlFreeVal: '무료 · 광고 없음',
     dlBtn: '최신 APK 다운로드',
     dlAllReleases: '모든 릴리즈 보기',
     dlNote: 'Android 8.0 이상 지원 · Health Connect 선택 연동 · 광고 추적 및 개인정보 노출 없음.',
     footerNote: '매일 걷는 모두를 위해 · 광고 없음 · 이 사이트에는 개인정보가 표시되지 않습니다.',
+    modalCloseAria: '엽서 미리보기 닫기',
     modalSub: '5♥ 애정 기념 엽서',
     cheerFeedback: '👏 응원을 보냈어요! 펫들이 신나게 달립니다!',
     snackFeedback: '🍡 따뜻한 간식을 놓았어요! 애정도 +1♥!',
   },
 };
 
+// Generic spoiler-free mystery pet silhouette SVG (zero sprite filename or asset leak)
+const MYSTERY_SILHOUETTE_SVG = `
+  <svg class="silhouette-svg" viewBox="0 0 80 80" fill="currentColor" aria-hidden="true">
+    <path d="M23 30c-3-10-1-18 4-19 5-1 10 6 13 11 3-5 8-12 13-11 5 1 7 9 4 19 6 5 10 13 10 21 0 13-11 21-27 21S13 64 13 51c0-8 4-16 10-21z" />
+    <circle cx="31" cy="48" r="3" fill="var(--bg)" opacity="0.65" />
+    <circle cx="49" cy="48" r="3" fill="var(--bg)" opacity="0.65" />
+  </svg>
+`;
+
 // State
 let currentLang = detectLang();
 let activeBannerKey = BANNERS[0].key;
 let activeRarity = 'all';
 const seasonCache = new Map();
+const preloadedImages = new Set();
+const loadedFontLangs = new Set();
 let spriteFrame = 0;
+let bubbleTick = 0;
+let demoLaneRefs = [];
+let lastFocusedBeforeModal = null;
+let liveVersionsLoaded = false;
 
-// Sample demo lanes (fictional mascots — zero PII)
+// Sample demo lanes — strictly uses the 3 revealed pets of the active season (zero spoilers, zero PII)
 const demoRunners = [
   {
-    name: { en: 'Snow Dragon', zh: '雪見湯龍', ko: '설경 온천용' },
+    name: { en: 'Snow Red-Crowned Crane', zh: '雪鶴仙子', ko: '눈두루미 선녀' },
     steps: 48200,
     pct: 82,
-    f1: `${ASSET_BASE}/banners/2027-01-onsen-shrine/sprites/ic_char_onsen_snow_dragon_1.png`,
-    f2: `${ASSET_BASE}/banners/2027-01-onsen-shrine/sprites/ic_char_onsen_snow_dragon_2.png`,
+    f1: `${ASSET_BASE}/banners/2027-01-onsen-shrine/sprites/ic_char_onsen_snow_crane_1.png`,
+    f2: `${ASSET_BASE}/banners/2027-01-onsen-shrine/sprites/ic_char_onsen_snow_crane_2.png`,
     bubbles: {
       en: ['Warm springs ahead! ♨️', 'Feeling unstoppable! ✨', 'Let’s hit 50k! 🐾'],
       zh: ['前面就是溫泉啦！♨️', '今天狀態超好！✨', '目標 5 萬步！🐾'],
@@ -308,15 +364,15 @@ const demoRunners = [
     },
   },
   {
-    name: { en: 'Yuzu Capybara', zh: '柚子水豚', ko: '유자 카피바라' },
+    name: { en: 'Shrine Shiba', zh: '參拜柴犬', ko: '신사 시바견' },
     steps: 31400,
     pct: 54,
-    f1: `${ASSET_BASE}/banners/2027-01-onsen-shrine/sprites/ic_char_onsen_yuzu_capy_1.png`,
-    f2: `${ASSET_BASE}/banners/2027-01-onsen-shrine/sprites/ic_char_onsen_yuzu_capy_2.png`,
+    f1: `${ASSET_BASE}/banners/2027-01-onsen-shrine/sprites/ic_char_onsen_shiba_hakama_1.png`,
+    f2: `${ASSET_BASE}/banners/2027-01-onsen-shrine/sprites/ic_char_onsen_shiba_hakama_2.png`,
     bubbles: {
-      en: ['Chill pace today 🍊', 'Vibing with friends 💛', 'Wait for me~ 🐾'],
-      zh: ['今天悠閒散步 🍊', '大家一起走真開心 💛', '等等我呀～🐾'],
-      ko: ['오늘은 여유롭게 🍊', '함께 걸어 행복해 💛', '기다려줘요~ 🐾'],
+      en: ['Chill pace today ⛩️', 'Vibing with friends 💛', 'Wait for me~ 🐾'],
+      zh: ['今天悠閒散步 ⛩️', '大家一起走真開心 💛', '等等我呀～🐾'],
+      ko: ['오늘은 여유롭게 ⛩️', '함께 걸어 행복해 💛', '기다려줘요~ 🐾'],
     },
   },
 ];
@@ -328,6 +384,23 @@ function detectLang() {
   if (nav.startsWith('zh')) return 'zh';
   if (nav.startsWith('ko')) return 'ko';
   return 'en';
+}
+
+function ensureCjkFont(lang) {
+  if ((lang !== 'zh' && lang !== 'ko') || loadedFontLangs.has(lang)) return;
+  loadedFontLangs.add(lang);
+  const family = lang === 'zh' ? 'Noto+Sans+TC:wght@500;700;900' : 'Noto+Sans+KR:wght@500;700;900';
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = `https://fonts.googleapis.com/css2?family=${family}&display=swap`;
+  document.head.appendChild(link);
+}
+
+function preloadSprite(url) {
+  if (!url || preloadedImages.has(url) || typeof Image === 'undefined') return;
+  preloadedImages.add(url);
+  const img = new Image();
+  img.src = url;
 }
 
 function t(key) {
@@ -356,16 +429,31 @@ function rarityLabel(rarity) {
 }
 
 function applyTranslations() {
+  ensureCjkFont(currentLang);
   document.documentElement.lang = currentLang === 'zh' ? 'zh-Hant' : currentLang;
+  document.title = t('pageTitle');
+  const descMeta = document.querySelector('meta[name="description"]');
+  if (descMeta) descMeta.setAttribute('content', t('pageDesc'));
+
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
-    if (key) el.textContent = t(key);
+    if (!key) return;
+    if (liveVersionsLoaded && (el.id === 'dl-apk-version' || el.id === 'dl-ota-version')) return;
+    el.textContent = t(key);
   });
+
+  document.getElementById('hero-stage')?.setAttribute('aria-label', t('demoAria'));
+  document.getElementById('banner-tabs')?.setAttribute('aria-label', t('bannerTabsAria'));
+  document.getElementById('modal-close')?.setAttribute('aria-label', t('modalCloseAria'));
+
   document.querySelectorAll('.lang-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.lang === currentLang);
+    const isActive = btn.dataset.lang === currentLang;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', String(isActive));
   });
+
   renderThemePicker();
-  renderDemoLanes();
+  updateDemoLanes();
   renderBannerTabs();
   renderHeroLiveBadge();
   renderActiveBanner();
@@ -386,6 +474,11 @@ function renderHeroLiveBadge() {
 function applyTheme(themeId) {
   document.documentElement.setAttribute('data-theme', themeId);
   localStorage.setItem('pawparty_web_theme', themeId);
+  const themeDef = UI_THEMES.find((th) => th.id === themeId);
+  const metaTheme = document.getElementById('meta-theme-color');
+  if (themeDef && metaTheme) {
+    metaTheme.setAttribute('content', themeDef.metaColor);
+  }
   renderThemePicker();
 }
 
@@ -395,45 +488,83 @@ function renderThemePicker() {
   const active = document.documentElement.getAttribute('data-theme') || 'glass';
   container.innerHTML = '';
   UI_THEMES.forEach((th) => {
+    const isActive = active === th.id;
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `theme-chip${active === th.id ? ' active' : ''}`;
+    btn.className = `theme-chip${isActive ? ' active' : ''}`;
+    btn.setAttribute('aria-pressed', String(isActive));
     btn.innerHTML = `<span class="theme-swatch" style="background:${th.swatch}"></span><span>${th[currentLang] || th.en}</span>`;
     btn.addEventListener('click', () => applyTheme(th.id));
     container.appendChild(btn);
   });
 }
 
-/* ---------- Interactive Hero Demo Track ---------- */
-let bubbleTick = 0;
-
-function renderDemoLanes(burstEmoji = '') {
+/* ---------- Interactive Hero Demo Track (In-Place DOM Updates) ---------- */
+function ensureDemoLanesBuilt() {
   const wrap = document.getElementById('demo-race-lanes');
-  if (!wrap) return;
+  if (!wrap || demoLaneRefs.length === demoRunners.length) return;
   wrap.innerHTML = '';
-  demoRunners.forEach((r, idx) => {
-    const bubbles = r.bubbles[currentLang] || r.bubbles.en;
-    const bubbleText = bubbles[(bubbleTick + idx) % bubbles.length];
+  demoLaneRefs = demoRunners.map((r, idx) => {
+    preloadSprite(r.f2);
     const lane = document.createElement('div');
     lane.className = 'race-lane';
     lane.innerHTML = `
       <div class="lane-top">
         <span class="lane-rank">
           <span class="rank-pill ${idx === 0 ? 'rank-1' : ''}">#${idx + 1}</span>
-          <span>${r.name[currentLang] || r.name.en}</span>
+          <span class="lane-name"></span>
         </span>
-        <span class="lane-steps">${r.steps.toLocaleString()}</span>
+        <span class="lane-steps"></span>
       </div>
       <div class="lane-track">
-        <div class="lane-fill" style="width:${r.pct}%"></div>
-        <div class="lane-runner" style="left:${Math.max(12, Math.min(88, r.pct))}%">
-          <span class="lane-bubble">${bubbleText}</span>
-          <img class="lane-sprite anim-sprite" data-f1="${r.f1}" data-f2="${r.f2}" src="${spriteFrame === 0 ? r.f1 : r.f2}" alt="${r.name.en}" />
+        <div class="lane-fill"></div>
+        <div class="lane-runner">
+          <span class="lane-bubble"></span>
+          <img class="lane-sprite anim-sprite" data-f1="${r.f1}" data-f2="${r.f2}" src="${r.f1}" alt="" />
         </div>
-        ${burstEmoji ? `<span class="lane-burst">${burstEmoji}</span>` : ''}
       </div>
     `;
     wrap.appendChild(lane);
+    return {
+      nameEl: lane.querySelector('.lane-name'),
+      stepsEl: lane.querySelector('.lane-steps'),
+      trackEl: lane.querySelector('.lane-track'),
+      fillEl: lane.querySelector('.lane-fill'),
+      runnerEl: lane.querySelector('.lane-runner'),
+      bubbleEl: lane.querySelector('.lane-bubble'),
+      spriteEl: lane.querySelector('.lane-sprite'),
+    };
+  });
+}
+
+function updateDemoLanes(burstEmoji = '') {
+  ensureDemoLanesBuilt();
+  demoRunners.forEach((r, idx) => {
+    const ref = demoLaneRefs[idx];
+    if (!ref) return;
+    const bubbles = r.bubbles[currentLang] || r.bubbles.en;
+    const bubbleText = bubbles[(bubbleTick + idx) % bubbles.length];
+    const clampedPct = Math.max(12, Math.min(88, r.pct));
+    const displayName = r.name[currentLang] || r.name.en;
+
+    if (ref.nameEl) ref.nameEl.textContent = displayName;
+    if (ref.stepsEl) ref.stepsEl.textContent = r.steps.toLocaleString();
+    if (ref.fillEl) ref.fillEl.style.width = `${r.pct}%`;
+    if (ref.runnerEl) {
+      ref.runnerEl.style.left = `${clampedPct}%`;
+      ref.runnerEl.classList.toggle('bubble-align-right', clampedPct > 62);
+    }
+    if (ref.bubbleEl) ref.bubbleEl.textContent = bubbleText;
+    if (ref.spriteEl) ref.spriteEl.alt = displayName;
+
+    if (burstEmoji && ref.trackEl) {
+      const burst = document.createElement('span');
+      burst.className = 'lane-burst';
+      burst.textContent = burstEmoji;
+      burst.setAttribute('aria-hidden', 'true');
+      ref.trackEl.appendChild(burst);
+      window.setTimeout(() => burst.remove(), 950);
+    }
   });
 }
 
@@ -444,14 +575,13 @@ function triggerDemoAction(type) {
     r.steps += gain;
     r.pct = Math.min(88, r.pct + 2.5);
     if (r.pct >= 88 && idx === 0) {
-      // Gently loop so visitors can click as many times as they like
       demoRunners.forEach((x, j) => {
         x.pct = 74 - j * 13;
       });
     }
   });
   bubbleTick += 1;
-  renderDemoLanes(type === 'cheer' ? '👏✨' : '🍡♥');
+  updateDemoLanes(type === 'cheer' ? '👏✨' : '🍡♥');
   if (toast) toast.textContent = type === 'cheer' ? t('cheerFeedback') : t('snackFeedback');
 }
 
@@ -459,7 +589,7 @@ function triggerDemoAction(type) {
 async function fetchSeason(key) {
   if (seasonCache.has(key)) return seasonCache.get(key);
   const url = `${ASSET_BASE}/banners/${key}/season.json`;
-  const resp = await fetch(url, { cache: 'no-cache' });
+  const resp = await fetch(url);
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   const data = await resp.json();
   seasonCache.set(key, data);
@@ -473,11 +603,13 @@ function renderBannerTabs() {
   BANNERS.forEach((b) => {
     const cached = seasonCache.get(b.key);
     const label = cached ? `${cached.themeIcon || '✨'} ${pickLocal(cached, 'title')}` : b.key;
+    const isActive = b.key === activeBannerKey;
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.role = 'tab';
-    btn.className = `banner-tab${b.key === activeBannerKey ? ' active' : ''}`;
-    btn.innerHTML = `<span>${label}</span>${b.live ? `<span class="tab-live-tag">LIVE</span>` : ''}`;
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-selected', String(isActive));
+    btn.className = `banner-tab${isActive ? ' active' : ''}`;
+    btn.innerHTML = `<span>${label}</span>${b.live ? `<span class="tab-live-tag">${t('liveTagShort')}</span>` : ''}`;
     btn.addEventListener('click', () => {
       activeBannerKey = b.key;
       activeRarity = 'all';
@@ -491,14 +623,16 @@ function renderBannerTabs() {
 
 function updateFilterPills() {
   document.querySelectorAll('#rarity-filters .filter-pill').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.rarity === activeRarity);
+    const isActive = btn.dataset.rarity === activeRarity;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', String(isActive));
   });
 }
 
 async function loadAndRenderBanner(key) {
   const grid = document.getElementById('pet-grid');
   if (grid && !seasonCache.has(key)) {
-    grid.innerHTML = `<p style="color:var(--muted);font-weight:700;">Loading…</p>`;
+    grid.innerHTML = `<p class="pet-grid-empty">${t('loadingText')}</p>`;
   }
   try {
     await fetchSeason(key);
@@ -506,7 +640,7 @@ async function loadAndRenderBanner(key) {
     renderActiveBanner();
   } catch (err) {
     if (grid) {
-      grid.innerHTML = `<p style="color:var(--muted);">Could not load banner (${err.message}).</p>`;
+      grid.innerHTML = `<p class="pet-grid-empty">${t('loadError').replace('{error}', err.message)}</p>`;
     }
   }
 }
@@ -520,6 +654,7 @@ function renderActiveBanner() {
   const titleEl = document.getElementById('banner-title');
   const statusEl = document.getElementById('banner-status-pill');
   const rulesEl = document.getElementById('banner-rules');
+  const noteEl = document.getElementById('pet-grid-note');
 
   const localizedTitle = pickLocal(season, 'title');
   if (iconEl) iconEl.textContent = season.themeIcon || '✨';
@@ -544,7 +679,6 @@ function renderActiveBanner() {
   if (!grid) return;
   grid.innerHTML = '';
 
-  // Sort legend -> epic -> rare -> common for visual punch
   const order = { legend: 0, epic: 1, rare: 2, common: 3 };
   const allSorted = [...allSkins].sort((a, b) => (order[a.rarity] ?? 9) - (order[b.rarity] ?? 9));
 
@@ -567,14 +701,27 @@ function renderActiveBanner() {
     return (order[a.rarity] ?? 9) - (order[b.rarity] ?? 9);
   });
 
+  if (sorted.length === 0) {
+    if (noteEl) noteEl.hidden = true;
+    grid.innerHTML = `<p class="pet-grid-empty">${t('emptyRarityNote')}</p>`;
+    return;
+  }
+
+  const allHiddenInView = sorted.every((s) => !revealedIds.has(s.id));
+  if (noteEl) {
+    noteEl.hidden = !allHiddenInView;
+    if (allHiddenInView) noteEl.textContent = t('allMysteryNote');
+  }
+
   sorted.forEach((skin) => {
-    const f1 = localizeAssetUrl(skin.frame1Url);
-    const f2 = localizeAssetUrl(skin.frame2Url || skin.frame1Url);
-    const pc = localizeAssetUrl(skin.souvenirPostcardUrl);
     const pct = (((Number(skin.weight) || 1) / totalWeight) * 100).toFixed(1);
     const isRevealed = revealedIds.has(skin.id);
 
     if (isRevealed) {
+      const f1 = localizeAssetUrl(skin.frame1Url);
+      const f2 = localizeAssetUrl(skin.frame2Url || skin.frame1Url);
+      const pc = localizeAssetUrl(skin.souvenirPostcardUrl);
+      preloadSprite(f2);
       const petName = pickLocal(skin, 'name');
       const card = document.createElement('button');
       card.type = 'button';
@@ -595,7 +742,7 @@ function renderActiveBanner() {
       card.className = `pet-card is-silhouette rarity-${skin.rarity || 'common'}`;
       card.innerHTML = `
         <div class="pet-sprite-stage">
-          <img class="pet-sprite-img silhouette-img" loading="lazy" draggable="false" src="${f1}" alt="${t('mysteryName')}" />
+          ${MYSTERY_SILHOUETTE_SVG}
           <span class="silhouette-q" aria-hidden="true">?</span>
         </div>
         <span class="rarity-badge badge-${skin.rarity || 'common'}">${rarityLabel(skin.rarity)}</span>
@@ -608,13 +755,13 @@ function renderActiveBanner() {
   });
 }
 
-/* ---------- Download Parade ---------- */
+/* ---------- Download Parade (Strictly Revealed Legend Pets — Zero Spoilers) ---------- */
 function renderDownloadParade() {
   const wrap = document.getElementById('download-parade');
   if (!wrap) return;
   const items = [
     {
-      name: { en: 'Snow Crane', zh: '雪鶴仙子', ko: '눈두루미 선녀' },
+      name: { en: 'Snow Red-Crowned Crane', zh: '雪鶴仙子', ko: '눈두루미 선녀' },
       f1: `${ASSET_BASE}/banners/2027-01-onsen-shrine/sprites/ic_char_onsen_snow_crane_1.png`,
       f2: `${ASSET_BASE}/banners/2027-01-onsen-shrine/sprites/ic_char_onsen_snow_crane_2.png`,
     },
@@ -624,29 +771,31 @@ function renderDownloadParade() {
       f2: `${ASSET_BASE}/banners/2027-01-starlight-fluff/sprites/ic_char_sf_dawn_stag_2.png`,
     },
     {
-      name: { en: 'Lumina Fin', zh: '深海流光鯉', ko: '심해 빛잉어' },
-      f1: `${ASSET_BASE}/banners/2027-01-starlight-fluff/sprites/ic_char_sf_tide_koi_1.png`,
-      f2: `${ASSET_BASE}/banners/2027-01-starlight-fluff/sprites/ic_char_sf_tide_koi_2.png`,
-    },
-    {
       name: { en: 'Unicorn Cat', zh: '獨角獸貓', ko: '유니콘 고양이' },
       f1: `${ASSET_BASE}/banners/2026-12-pusheen-cats/sprites/ic_char_push_unicorn_1.png`,
       f2: `${ASSET_BASE}/banners/2026-12-pusheen-cats/sprites/ic_char_push_unicorn_2.png`,
     },
+    {
+      name: { en: 'Santa Penguin', zh: '聖誕老人企鵝', ko: '산타 펭귄' },
+      f1: `${ASSET_BASE}/banners/2026-12-santa-fluffy/sprites/ic_char_santa_penguin_1.png`,
+      f2: `${ASSET_BASE}/banners/2026-12-santa-fluffy/sprites/ic_char_santa_penguin_2.png`,
+    },
   ];
   wrap.innerHTML = '';
   items.forEach((it) => {
+    preloadSprite(it.f2);
     const tile = document.createElement('div');
     tile.className = 'parade-tile';
+    const localizedName = it.name[currentLang] || it.name.en;
     tile.innerHTML = `
-      <img class="anim-sprite" loading="lazy" data-f1="${it.f1}" data-f2="${it.f2}" src="${spriteFrame === 0 ? it.f1 : it.f2}" alt="${it.name.en}" />
-      <span>${it.name[currentLang] || it.name.en}</span>
+      <img class="anim-sprite" loading="lazy" data-f1="${it.f1}" data-f2="${it.f2}" src="${spriteFrame === 0 ? it.f1 : it.f2}" alt="${localizedName}" />
+      <span>${localizedName}</span>
     `;
     wrap.appendChild(tile);
   });
 }
 
-/* ---------- Postcard Modal ---------- */
+/* ---------- Postcard Modal (Scroll Lock + Focus Trap + Fallback) ---------- */
 function openPostcardModal(skin, spriteUrl, postcardUrl) {
   const modal = document.getElementById('postcard-modal');
   const img = document.getElementById('modal-postcard-img');
@@ -654,26 +803,67 @@ function openPostcardModal(skin, spriteUrl, postcardUrl) {
   const rar = document.getElementById('modal-pet-rarity');
   const name = document.getElementById('modal-pet-name');
   const sub = document.getElementById('modal-pet-sub');
+  const closeBtn = document.getElementById('modal-close');
   if (!modal || !img || !sp || !rar || !name || !sub) return;
 
+  lastFocusedBeforeModal = document.activeElement;
+  const localizedName = pickLocal(skin, 'name');
+
+  img.classList.add('is-loading');
+  img.onload = () => img.classList.remove('is-loading');
+  img.onerror = () => {
+    img.onerror = null;
+    img.classList.remove('is-loading');
+    if (img.src !== spriteUrl) img.src = spriteUrl;
+  };
   img.src = postcardUrl || spriteUrl;
-  img.alt = pickLocal(skin, 'name');
+  img.alt = localizedName;
   sp.src = spriteUrl;
-  sp.alt = pickLocal(skin, 'name');
+  sp.alt = localizedName;
   rar.className = `rarity-badge badge-${skin.rarity || 'common'}`;
   rar.textContent = rarityLabel(skin.rarity);
-  name.textContent = pickLocal(skin, 'name');
+  name.textContent = localizedName;
   sub.textContent = t('modalSub');
 
   modal.hidden = false;
+  document.body.style.overflow = 'hidden';
+  if (closeBtn) closeBtn.focus();
 }
 
 function closePostcardModal() {
   const modal = document.getElementById('postcard-modal');
-  if (modal) modal.hidden = true;
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  document.body.style.overflow = '';
+  if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+    lastFocusedBeforeModal.focus();
+  }
+  lastFocusedBeforeModal = null;
 }
 
-/* ---------- Live Version Metadata (APK + OTA) ---------- */
+/* ---------- Live Version Metadata (APK + OTA + Cached GitHub Release) ---------- */
+function readCachedRelease() {
+  try {
+    const raw = localStorage.getItem(RELEASE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.ts !== 'number' || Date.now() - parsed.ts > RELEASE_CACHE_TTL_MS) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedRelease(payload) {
+  try {
+    localStorage.setItem(RELEASE_CACHE_KEY, JSON.stringify({ ...payload, ts: Date.now() }));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 async function loadLiveVersions() {
   const apkEl = document.getElementById('dl-apk-version');
   const otaEl = document.getElementById('dl-ota-version');
@@ -685,7 +875,7 @@ async function loadLiveVersions() {
   let otaVer = '';
 
   try {
-    const manifestResp = await fetch(`${ASSET_BASE}/ota/v4/manifest.json`, { cache: 'no-cache' });
+    const manifestResp = await fetch(`${ASSET_BASE}/ota/v4/manifest.json`);
     if (manifestResp.ok) {
       const m = await manifestResp.json();
       if (m.bundleVersion) {
@@ -694,11 +884,11 @@ async function loadLiveVersions() {
       }
     }
   } catch {
-    // Keep default fallback
+    // Keep neutral fallback
   }
 
   try {
-    const verResp = await fetch(`${ASSET_BASE}/VERSION`, { cache: 'no-cache' });
+    const verResp = await fetch(`${ASSET_BASE}/VERSION`);
     if (verResp.ok) {
       const rawVer = (await verResp.text()).trim();
       if (rawVer) {
@@ -707,64 +897,117 @@ async function loadLiveVersions() {
       }
     }
   } catch {
-    // Keep default fallback
+    // Keep neutral fallback
   }
 
-  try {
-    const relResp = await fetch(RELEASES_API, {
-      headers: { Accept: 'application/vnd.github+json' },
-    });
-    if (relResp.ok) {
-      const rel = await relResp.json();
-      const apkAsset = Array.isArray(rel.assets)
-        ? rel.assets.find((a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.apk'))
-        : null;
-      if (apkAsset && apkAsset.browser_download_url) {
-        if (dlLink) dlLink.href = apkAsset.browser_download_url;
-        if (heroDl) {
-          heroDl.href = apkAsset.browser_download_url;
-          heroDl.setAttribute('target', '_blank');
-          heroDl.setAttribute('rel', 'noopener noreferrer');
+  let apkDownloadUrl = '';
+  let cachedRel = readCachedRelease();
+  if (cachedRel) {
+    apkDownloadUrl = cachedRel.apkUrl || '';
+    if (!apkVer && cachedRel.tag) {
+      apkVer = cachedRel.tag;
+      if (apkEl) apkEl.textContent = apkVer;
+    }
+  } else {
+    try {
+      const relResp = await fetch(RELEASES_API, {
+        headers: { Accept: 'application/vnd.github+json' },
+      });
+      if (relResp.ok) {
+        const rel = await relResp.json();
+        const apkAsset = Array.isArray(rel.assets)
+          ? rel.assets.find((a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.apk'))
+          : null;
+        apkDownloadUrl = (apkAsset && apkAsset.browser_download_url) || '';
+        const tag = rel.tag_name || '';
+        writeCachedRelease({ apkUrl: apkDownloadUrl, tag });
+        if (tag && !apkVer) {
+          apkVer = tag;
+          if (apkEl) apkEl.textContent = apkVer;
         }
       }
-      if (rel.tag_name && !apkVer) {
-        apkVer = rel.tag_name;
-        if (apkEl) apkEl.textContent = apkVer;
-      }
+    } catch {
+      // GitHub API rate-limit or offline preview: fallback link already points to /releases/latest
     }
-  } catch {
-    // GitHub API rate-limit or offline preview: keep fallback link to Releases page
   }
 
-  if (heroChip && (apkVer || otaVer)) {
-    heroChip.textContent = `APK ${apkVer || 'v4.45'} · OTA ${otaVer || 'v1.148'}`;
+  if (apkDownloadUrl) {
+    if (dlLink) dlLink.href = apkDownloadUrl;
+    if (heroDl) {
+      heroDl.href = apkDownloadUrl;
+      heroDl.setAttribute('target', '_blank');
+      heroDl.setAttribute('rel', 'noopener noreferrer');
+    }
+  }
+
+  if (apkVer || otaVer) {
+    liveVersionsLoaded = true;
+    if (heroChip) {
+      const parts = [];
+      if (apkVer) parts.push(`APK ${apkVer}`);
+      if (otaVer) parts.push(`OTA ${otaVer}`);
+      heroChip.textContent = parts.join(' · ');
+    }
   }
 }
 
-/* ---------- 2-Frame Sprite Animator ---------- */
+/* ---------- 2-Frame Sprite Animator (Visibility & Reduced-Motion Aware) ---------- */
 function startSpriteLoop() {
-  window.setInterval(() => {
-    spriteFrame = spriteFrame === 0 ? 1 : 0;
-    document.querySelectorAll('img.anim-sprite').forEach((img) => {
-      const next = spriteFrame === 0 ? img.dataset.f1 : img.dataset.f2;
-      if (next && img.getAttribute('src') !== next) {
-        img.setAttribute('src', next);
-      }
-    });
-  }, 420);
+  const prefersReducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (prefersReducedMotion) return;
 
-  window.setInterval(() => {
-    bubbleTick += 1;
-    renderDemoLanes();
-  }, 4800);
+  let spriteTimer = null;
+  let bubbleTimer = null;
+
+  const startTimers = () => {
+    if (!spriteTimer) {
+      spriteTimer = window.setInterval(() => {
+        spriteFrame = spriteFrame === 0 ? 1 : 0;
+        document.querySelectorAll('img.anim-sprite').forEach((img) => {
+          const next = spriteFrame === 0 ? img.dataset.f1 : img.dataset.f2;
+          if (next && img.getAttribute('src') !== next) {
+            img.setAttribute('src', next);
+          }
+        });
+      }, 420);
+    }
+    if (!bubbleTimer) {
+      bubbleTimer = window.setInterval(() => {
+        bubbleTick += 1;
+        updateDemoLanes();
+      }, 4800);
+    }
+  };
+
+  const stopTimers = () => {
+    if (spriteTimer) {
+      window.clearInterval(spriteTimer);
+      spriteTimer = null;
+    }
+    if (bubbleTimer) {
+      window.clearInterval(bubbleTimer);
+      bubbleTimer = null;
+    }
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopTimers();
+    else startTimers();
+  });
+
+  if (!document.hidden) startTimers();
 }
 
 /* ---------- Init ---------- */
 function init() {
   const savedTheme = localStorage.getItem('pawparty_web_theme');
-  if (savedTheme && UI_THEMES.some((th) => th.id === savedTheme)) {
-    document.documentElement.setAttribute('data-theme', savedTheme);
-  }
+  const initialTheme = savedTheme && UI_THEMES.some((th) => th.id === savedTheme) ? savedTheme : 'glass';
+  document.documentElement.setAttribute('data-theme', initialTheme);
+  const themeDef = UI_THEMES.find((th) => th.id === initialTheme);
+  const metaTheme = document.getElementById('meta-theme-color');
+  if (themeDef && metaTheme) metaTheme.setAttribute('content', themeDef.metaColor);
 
   document.querySelectorAll('.lang-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -793,20 +1036,37 @@ function init() {
     if (e.target === e.currentTarget) closePostcardModal();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closePostcardModal();
+    const modal = document.getElementById('postcard-modal');
+    if (!modal || modal.hidden) return;
+    if (e.key === 'Escape') {
+      closePostcardModal();
+    } else if (e.key === 'Tab') {
+      const closeBtn = document.getElementById('modal-close');
+      if (closeBtn) {
+        e.preventDefault();
+        closeBtn.focus();
+      }
+    }
   });
 
   applyTranslations();
   startSpriteLoop();
   loadLiveVersions();
 
-  // Preload active banner first, then warm remaining banner tabs in background
+  // Preload active banner first, then warm remaining banner tabs when idle
   loadAndRenderBanner(activeBannerKey).then(() => {
-    BANNERS.slice(1).forEach((b) => {
-      fetchSeason(b.key)
-        .then(() => renderBannerTabs())
-        .catch(() => {});
-    });
+    const warmRemaining = () => {
+      BANNERS.slice(1).forEach((b) => {
+        fetchSeason(b.key)
+          .then(() => renderBannerTabs())
+          .catch(() => {});
+      });
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(warmRemaining, { timeout: 2500 });
+    } else {
+      window.setTimeout(warmRemaining, 800);
+    }
   });
 }
 
